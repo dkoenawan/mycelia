@@ -21,7 +21,7 @@ From the repository root, after `task deps:node`:
 | Group | Commands | Reference |
 |---|---|---|
 | `goals` | `validate <path>`, `session <year> [--continue]`, `save-draft <year> [<json>]`, `sign-off <year>` | [Year-goals note format](year-goals/format.md#commands) |
-| `know` | `check`, `hubs` | [Note format](note-format.md#mycelia-know-check) |
+| `know` | `check`, `hubs`, `map [l1]`, `find "words"`, `near slug`, `open slug [heading]` | [Note format](note-format.md#mycelia-know-check), [Bounded reader](know-reader.md) |
 
 `mycelia`, `mycelia help`, `mycelia --help` or `mycelia -h` prints the groups.
 `mycelia <group>` with no command prints that group's commands.
@@ -34,7 +34,7 @@ groups yet. Moving them is #47.
 
 | Code | Meaning |
 |---|---|
-| The group's own | A group's exit code is passed through unchanged. For `goals`: 0 success, 1 refused, 2 usage error or can't start. For `know`: 0 clean, 1 problems found or a hub skipped, 2 usage error |
+| The group's own | A group's exit code is passed through unchanged. For `goals`: 0 success, 1 refused, 2 usage error or can't start. For `know`: 0 clean, 1 problems found, a hub skipped, or a read that found nothing or hit the session limit, 2 usage error |
 | 2 | Usage error from the dispatcher: no group, `help`, or an unknown group |
 | 3 | An unexpected failure in a group (an uncaught error). The stack is printed to stderr |
 

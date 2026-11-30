@@ -45,6 +45,12 @@ at most 2,500 tokens, one owning note per topic. The format and examples are in
 [`docs/reference/note-format.md`](docs/reference/note-format.md); `mycelia know check`
 enforces it (ADR-0011).
 
+**Reading the vault.** An agent that needs knowledge from the vault uses
+`mycelia know map | find | near | open --session <id>` instead of bulk Read, Glob or Grep. Replies are capped, the
+session has a budget of 12,000 tokens and 5 opens, and at the limit the agent answers from
+what it has or states what is missing. Never route around the limit by reading files directly
+([`docs/reference/know-reader.md`](docs/reference/know-reader.md)).
+
 **Linking rule.** Use `[[wikilinks]]` inside one L1 branch of `30-resources/`. Between
 branches use `related:` frontmatter with plain slugs, never a wikilink. Links to areas and
 projects are fine anywhere.

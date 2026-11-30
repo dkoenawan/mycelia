@@ -37,7 +37,7 @@ function walk(root: string, top: string, kind: NoteKind, notes: KnowNote[], fold
         if (e.name.startsWith(".") || SKIPPED_DIRS.has(e.name)) continue;
         if (kind === "resource") folders.push({ path: child, depth: dirs.length + 1 });
         visit(child, [...dirs, e.name]);
-      } else if (e.name.endsWith(".md") && e.name.toLowerCase() !== "readme.md") {
+      } else if (e.name.endsWith(".md") && !e.name.startsWith(".") && e.name.toLowerCase() !== "readme.md") {
         notes.push(readNote(root, child, kind, kind === "resource" ? dirs : []));
       }
     }
