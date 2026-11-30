@@ -33,7 +33,7 @@ test("vault index: mirrors Obsidian, resolves stems and filenames, skips dot-dir
     "docs/diagram.png": "png",
     ".obsidian/hidden.md": "x",
     ".git/HEAD": "x",
-    "node_modules/pkg/readme.md": "pkg docs",
+    "node_modules/pkg/pkgdocs.md": "pkg docs",
     "10-projects/node.js.md": "dots in a stem",
   });
   try {
@@ -47,7 +47,7 @@ test("vault index: mirrors Obsidian, resolves stems and filenames, skips dot-dir
     assert.equal(idx.resolves("post"), false);
     assert.deepEqual(idx.matches("diagram.png"), ["docs/diagram.png"]);
     assert.equal(idx.resolves("hidden"), false, "dot-directories aren't indexed");
-    assert.equal(idx.resolves("readme"), true, "node_modules stems count as taken");
+    assert.equal(idx.resolves("pkgdocs"), false, "node_modules is not part of the vault (#50)");
     assert.deepEqual(idx.matches("node.js"), ["10-projects/node.js.md"]);
     assert.equal(idx.stemPaths("linked-dir").length, 0);
   } finally { v.done(); }
@@ -114,5 +114,20 @@ test("target index: lists area and project notes, keeps unparseable ones, leaves
     const scope = idx.readScope();
     assert.equal(scope.root, v.root);
     assert.deepEqual(scope.excluded, ["control", ".state", "node_modules"].map((d) => path.join(v.root, d)));
+  } finally { v.done(); }
+});
+
+test("vault index: node_modules .md files don't take names, so new notes get no -2 suffix (#50)", () => {
+  const v = tempVault({
+    "node_modules/pkg/HISTORY.md": "pkg history",
+    "node_modules/a/b/node_modules/c/CHANGES.md": "nested",
+    "30-resources/other.md": "x",
+  });
+  try {
+    const idx = VaultIndex.build(v.root);
+    assert.equal(idx.uniqueStem("history"), "history");
+    assert.equal(idx.uniqueStem("changes"), "changes");
+    assert.deepEqual(idx.stemPaths("history"), []);
+    assert.equal(idx.resolves("other"), true);
   } finally { v.done(); }
 });
