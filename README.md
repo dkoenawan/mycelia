@@ -151,6 +151,14 @@ anywhere else, and nothing writes to `20-areas/`.
 
 Origin: #36
 
+## Knowledge notes
+
+Resource notes in `30-resources/` follow a note standard and a one-parent folder structure
+(subject, optional topic, then notes). `mycelia know check` reports what doesn't meet it and
+`mycelia know hubs` regenerates each branch's hub. See the [note
+format](docs/reference/note-format.md) and
+[ADR-0011](docs/adr/0011-note-standard-and-resource-structure.md).
+
 ## Inbox ingestion
 
 Drop pasted text, a note, or a bare link into `00-inbox/capture/` (Obsidian's new-note

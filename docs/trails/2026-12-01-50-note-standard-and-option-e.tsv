@@ -1,0 +1,17 @@
+ts	phase	decision	why	evidence	result
+2026-11-30T13:06:54Z	start	goal: issue #50, note standard and option E tooling; stop at verified, PR for maintainer	unattended trellis run on branch trellis/50-note-standard-and-option-e	issue #50, #49	open
+2026-11-30T13:06:54Z	fix	VaultIndex.build skips node_modules; test written first	regression test failed 2 cases without the fix, passes with it	commit fix: VaultIndex skips node_modules; test/ingest/vault.test.ts	tests green
+2026-11-30T13:06:54Z	fix	changed an old assertion in vault.test.ts that said node_modules stems count as taken	that assertion encoded the bug being fixed; changed on purpose	test/ingest/vault.test.ts	stated in PR
+2026-11-30T13:06:54Z	design	new src/know/ layered like goals: domain model, disk adapter, pure check and hub planner, cli	matches issue and src/goals layout; pure planner makes tests need no mocks	src/know/	tests green
+2026-11-30T13:06:54Z	assumption	hub lives at <folder>/<folder name>.md; slug clashes are caught by the duplicate check	issue didn't fix a hub path; folder-note style needs no registry	docs/reference/note-format.md	documented
+2026-11-30T13:06:54Z	assumption	standard checks run on 30-resources only; areas and projects feed slug uniqueness and link resolution	areas and projects are not under the resource note standard	src/know/application/check.ts	documented
+2026-11-30T13:06:54Z	assumption	any finding makes check exit 1, including overlap; no warning tier	issue says non-zero exit on problems; simplest rule	src/know/cli.ts	documented
+2026-11-30T13:06:54Z	assumption	overlap = Jaccard of word sets from name, description and scope, threshold 0.5	issue asks for lexical similarity with documented threshold; 0.5 is a guess, revisit condition in ADR	ADR-0011, note-format.md	open
+2026-11-30T13:06:54Z	assumption	required resource sections: what it is, why it matters, how it works, how to apply, worked example, limits, sources	issue lists first six; sources added for the traceable quality in #49	RESOURCE_SECTIONS in src/know/domain/model.ts	documented
+2026-11-30T13:06:54Z	assumption	a scaffolded hub has no scope: frontmatter so check nudges the operator to write one	operator owns scope; a placeholder would hide the gap	test/know/hubs.test.ts last test	tests green
+2026-11-30T13:06:54Z	dependency	no new dependency; reused yaml via src/ingest/frontmatter.ts and VaultIndex	laziness; nothing new needed	package.json unchanged	none added
+2026-11-30T13:06:54Z	docs	ADR-0011, note-format reference with example note and hub, CLAUDE.md, 30-resources/README, README, mycelia-command, ADR-0006 amendment line	issue asked for docs as part of the work	docs/ CLAUDE.md	committed
+2026-11-30T13:06:54Z	test	docs test extracts the reference's example note and hub: they pass know check and the hub equals know hubs output	examples cannot rot	test/know/docs.test.ts	tests green
+2026-11-30T13:06:54Z	test	relaxed framework-docs regex so CLAUDE.md type list may end with | hub	hub is a new type on purpose	test/goals/framework-docs.test.ts:22	stated in PR
+2026-11-30T13:06:54Z	gate	npm run check	predicate: typecheck, lint, all tests green	316 tests pass, 0 fail	green
+2026-11-30T13:06:54Z	not-done	did not run know check against this checkout's vault folders or any real vault	run rules forbid it; temp vaults only	test/know/	as required
