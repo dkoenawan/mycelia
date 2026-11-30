@@ -65,3 +65,5 @@ In `claude-code.ts`:
 Build the ingester change on these four tools, behind a live check: run one capture through the
 real CLI with the `know` server, confirm the init message lists the four tools, and confirm a
 denied non-know tool call is still refused. The in-process part is already tested.
+
+Origin: #51

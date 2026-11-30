@@ -48,4 +48,4 @@ groups yet. Moving them is #47.
   codes are tested under `task check:node` without starting a process.
   `test/mycelia.test.ts` covers the dispatcher.
 
-Origin: #36, #50
+Origin: #36, #50, #51
