@@ -169,8 +169,13 @@ per topic, that meet the note standard: planned, checked for overlap, drafted, t
 by a separate call and revised at most twice. It links each from the areas and projects it
 serves, lists it in its branch hub, and moves the original to `40-archive/capture/`. It
 never files a short summary: a note that can't pass review, or a capture too thin to carry
-one, stays where it is and raises one ask in `00-inbox/`. A topic an existing note already
-owns raises an ask holding the proposed addition instead of a second note. How it works:
+one, is first researched on the web (screened questions, three searches and four pages per
+topic, in code); if that finds nothing it is written from the source and marked background.
+A fragment of a topic an existing note owns is folded into that note without changing a line
+of it, and the earlier version is kept in `40-archive/notes/`; a contradiction, a note that
+would pass 2,500 tokens, or a `type: feedback` note raises one ask instead. Research limits
+and a block list of terms that must never be searched live in
+`control/research.local.yaml` ([example](control/research.example.yaml)). How it works:
 [`docs/reference/ingest-pipeline.md`](docs/reference/ingest-pipeline.md). The rest of `00-inbox/` is never ingested. See
 [`00-inbox/capture/README.md`](00-inbox/capture/README.md) and
 [ADR-0006](docs/adr/0006-inbox-capture-ingestion.md).

@@ -47,9 +47,13 @@ enforces it (ADR-0011).
 
 **The ingester never files a lite note (#52).** It writes complete notes to the standard above:
 plan, overlap lookup, draft, a separate review call, at most two revisions, then a hold with the
-findings. A topic that an existing note owns is an ask, not a second note. Never weaken the
-gate (`src/ingest/notes.ts`) to make a capture land; fix the capture or the prompt. Pipeline
-and rules: [`docs/reference/ingest-pipeline.md`](docs/reference/ingest-pipeline.md).
+findings. A fragment of a topic an existing note owns is **folded in**, additively: every
+existing line survives unchanged, the earlier version goes to `40-archive/notes/`, and a
+`type: feedback` note is never folded into. A thin capture is researched by code, never by a
+call that can read the vault: **no call has both vault tools and web tools** (ADR-0006
+amendment). Never weaken the gate (`src/ingest/notes.ts`), the additive check
+(`src/ingest/fold.ts`) or that isolation to make a capture land; fix the capture or the
+prompt. Pipeline and rules: [`docs/reference/ingest-pipeline.md`](docs/reference/ingest-pipeline.md).
 
 **Reading the vault.** An agent that needs knowledge from the vault uses
 `mycelia know map | find | near | open --session <id>` instead of bulk Read, Glob or Grep. Replies are capped, the

@@ -54,6 +54,12 @@ A `type: resource` note has these `##` sections, so a reader with only this note
 | Limits | Where it stops holding, and what it doesn't cover |
 | Sources | What each claim rests on. Background added for coherence is marked as such |
 
+A note written from a thin source, when research found nothing, may carry one extra section,
+`## Open questions`, listing what the source and the added background leave unanswered. It is
+optional and `know check` doesn't require it. A note an existing note was **folded into** keeps
+every earlier line (the ingester checks), may gain lines and short sections, and has its earlier
+version in `40-archive/notes/`.
+
 ### Kinds
 
 A `kind` may leave out sections that don't suit it. Nothing else changes: the note is still
