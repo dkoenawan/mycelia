@@ -164,10 +164,14 @@ format](docs/reference/note-format.md) and
 ## Inbox ingestion
 
 Drop pasted text, a note, or a bare link into `00-inbox/capture/` (Obsidian's new-note
-folder). The ingester turns each item into a `30-resources/` note with a summary and key
-takeaways, links it from the areas and projects it serves, and moves the original to
-`40-archive/capture/`. Anything it can't place stays where it is, and it raises one ask in
-`00-inbox/`. The rest of `00-inbox/` is never ingested. See
+folder). The ingester turns each item into one to five complete `30-resources/` notes, one
+per topic, that meet the note standard: planned, checked for overlap, drafted, then reviewed
+by a separate call and revised at most twice. It links each from the areas and projects it
+serves, lists it in its branch hub, and moves the original to `40-archive/capture/`. It
+never files a short summary: a note that can't pass review, or a capture too thin to carry
+one, stays where it is and raises one ask in `00-inbox/`. A topic an existing note already
+owns raises an ask holding the proposed addition instead of a second note. How it works:
+[`docs/reference/ingest-pipeline.md`](docs/reference/ingest-pipeline.md). The rest of `00-inbox/` is never ingested. See
 [`00-inbox/capture/README.md`](00-inbox/capture/README.md) and
 [ADR-0006](docs/adr/0006-inbox-capture-ingestion.md).
 

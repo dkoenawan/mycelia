@@ -45,6 +45,12 @@ at most 2,500 tokens, one owning note per topic. The format and examples are in
 [`docs/reference/note-format.md`](docs/reference/note-format.md); `mycelia know check`
 enforces it (ADR-0011).
 
+**The ingester never files a lite note (#52).** It writes complete notes to the standard above:
+plan, overlap lookup, draft, a separate review call, at most two revisions, then a hold with the
+findings. A topic that an existing note owns is an ask, not a second note. Never weaken the
+gate (`src/ingest/notes.ts`) to make a capture land; fix the capture or the prompt. Pipeline
+and rules: [`docs/reference/ingest-pipeline.md`](docs/reference/ingest-pipeline.md).
+
 **Reading the vault.** An agent that needs knowledge from the vault uses
 `mycelia know map | find | near | open --session <id>` instead of bulk Read, Glob or Grep. Replies are capped, the
 session has a budget of 12,000 tokens and 5 opens, and at the limit the agent answers from
