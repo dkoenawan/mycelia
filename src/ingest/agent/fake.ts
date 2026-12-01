@@ -1,6 +1,6 @@
 // Test double for AgentProvider (DES-009): returns canned results, including
 // hostile ones, and records every request it was given.
-import type { AgentProvider, AgentRequest, AgentResult } from "./provider.ts";
+import { assertIsolated, type AgentProvider, type AgentRequest, type AgentResult } from "./provider.ts";
 
 export type FakeResponder = (req: AgentRequest, call: number) => AgentResult | Promise<AgentResult>;
 
@@ -19,6 +19,7 @@ export class FakeProvider implements AgentProvider {
   }
 
   async run(req: AgentRequest): Promise<AgentResult> {
+    assertIsolated(req);
     this.requests.push(req);
     return this.responder(req, this.requests.length);
   }

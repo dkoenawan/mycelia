@@ -194,7 +194,12 @@ export function planResolvedAsks(item: string, asks: readonly OpenAsk[], ledger:
 
 // --- Side asks: raised while a capture is ingested, not holds (#52) -------------
 
-export type SideAskKind = "overlap" | "branch";
+/**
+ * overlap: a topic an existing note owns that couldn't be folded in (a feedback note, or the fold failed review).
+ * contradiction: the fragment disagrees with the owner. over-budget: the fold would pass the token budget.
+ * branch: a note filed unfiled, proposing a branch.
+ */
+export type SideAskKind = "overlap" | "contradiction" | "over-budget" | "branch";
 
 export interface SideAsk {
   kind: SideAskKind;
@@ -212,16 +217,33 @@ export interface SideAsk {
  */
 export function renderSideAsk(o: { stem: string; date: string; ask: SideAsk }): string {
   const a = o.ask;
-  const description = a.kind === "overlap" ? `Add to [[${a.note}]]? A capture covers a topic it already owns` : `Which branch should [[${a.note}]] live in? No existing branch fits`;
+  const description = {
+    overlap: `Add to [[${a.note}]]? A capture covers a topic it already owns`,
+    contradiction: `Does a capture contradict [[${a.note}]]? Nothing was folded in`,
+    "over-budget": `Add to [[${a.note}]]? Folding a capture in would make it too long`,
+    branch: `Which branch should [[${a.note}]] live in? No existing branch fits`,
+  }[a.kind];
   const fm = renderFrontmatter([
     ["name", o.stem], ["description", description.replace(/\[\[|\]\]/g, "")], ["type", "reference"], ["created", o.date], ["updated", o.date],
     ["ask_kind", a.kind], ["ask_note", a.note],
   ]);
   const lines = a.kind === "overlap"
     ? [
-      `[[${a.archivedLinkTarget}]] covers a topic that [[${a.note}]] already owns, so no second note was written.`, "",
+      `[[${a.archivedLinkTarget}]] covers a topic that [[${a.note}]] already owns, so no second note was written, and it couldn't be folded in (a correction note is never folded into, or the fold didn't pass review).`, "",
       "## Proposed addition", "", a.text, "",
-      "To resolve it:", "", `- Add the text above to [[${a.note}]] by hand (a later step will fold it in), then delete this ask.`, "- Or delete this ask to drop it.",
+      "To resolve it:", "", `- Add the text above to [[${a.note}]] by hand, then delete this ask.`, "- Or delete this ask to drop it.",
+    ]
+    : a.kind === "contradiction"
+    ? [
+      `[[${a.archivedLinkTarget}]] covers a topic that [[${a.note}]] already owns, and it disagrees with the note. Nothing was changed.`, "",
+      "## What disagrees", "", a.text, "",
+      "To resolve it:", "", `- Decide which is right, edit [[${a.note}]] by hand, then delete this ask.`, "- Or delete this ask to keep the note as it is.",
+    ]
+    : a.kind === "over-budget"
+    ? [
+      `[[${a.archivedLinkTarget}]] covers a topic that [[${a.note}]] already owns, but folding it in would pass the note's size budget, so nothing was changed.`, "",
+      "## Proposed addition", "", a.text, "",
+      "To resolve it:", "", `- Split [[${a.note}]] or add the text above to a new note, then delete this ask.`, "- Or delete this ask to drop it.",
     ]
     : [
       `[[${a.note}]] was written from [[${a.archivedLinkTarget}]], but no existing subject or topic folder fits it, so it sits unfiled in the resources root.`, "",

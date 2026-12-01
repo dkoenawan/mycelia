@@ -17,6 +17,7 @@ import { CAPTURE_DIR, isHeld, listCapture, type CaptureItem } from "./capture.ts
 import { isThin } from "./fetch.ts";
 import { Journal, RollbackConflict } from "./journal.ts";
 import { Ledger } from "./ledger.ts";
+import { createResearch } from "./research.ts";
 import { acquireLock, type Lock } from "./lock.ts";
 import { EXIT, IGNORE_PROBES, LEDGER_REL, RunAbort, STATE_DIR, holdItem, processItem, type ItemContext, type ItemOutcome } from "./run.ts";
 import { FlatTargetIndex } from "./targets.ts";
@@ -269,7 +270,7 @@ export async function openIngestSession(o: SessionOptions): Promise<IngestSessio
   }
   const ledger = new Ledger(path.join(o.root, LEDGER_REL));
   const journal = new Journal(o.root, stateDir);
-  const ctx: ItemContext = { root: o.root, run, runDate, vault: pre.vault, targets: pre.targets, asks: [], ledger, journal, provider: o.provider, env, log };
+  const ctx: ItemContext = { root: o.root, run, runDate, vault: pre.vault, targets: pre.targets, asks: [], ledger, journal, provider: o.provider, env, log, research: createResearch(o.root, o.provider, env, log) };
   const session = new IngestSession({ ctx, lock, ownsLock, preflightMs, excluded: pre.targets.excluded, onSignal, started });
   try {
     await ledger.append({ event: "run-start", run, provider: o.provider.name });

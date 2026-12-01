@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DRAFT_SCHEMA, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, parseRawOutput,
-  validateDraft, validatePlace, validatePlan, validateReview, type PlaceContext,
+  DRAFT_SCHEMA, FOLD_SCHEMA, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, SEARCH_SCHEMA, parseRawOutput,
+  validateDraft, validateFold, validatePlace, validatePlan, validateReview, validateSearch, type PlaceContext,
 } from "../../src/ingest/stages.ts";
 import { buildPrompt, wrapUntrusted } from "../../src/ingest/prompt.ts";
 import { htmlToText } from "../../src/ingest/html-text.ts";
@@ -49,14 +49,14 @@ agree(PLAN_SCHEMA, [
 const ctx: PlaceContext = {
   ...n, topics: 2, targetSlugs: ["career", "health"], fixedTargets: [], resourceSlugs: ["bread-crumb"], branches: ["baking", "baking/bread"],
 };
-const place = (o: Record<string, unknown> = {}): Record<string, unknown> => ({ topic: 0, decision: "new", kind: "concept", branch: "baking", targets: ["Career"], neighbours: ["bread-crumb"], ...o });
+const place = (o: Record<string, unknown> = {}): Record<string, unknown> => ({ topic: 0, decision: "standalone", reason: "complete in itself", kind: "concept", branch: "baking", targets: ["Career"], neighbours: ["bread-crumb"], ...o });
 const placed = { canary: CANARY, placements: [place(), place({ topic: 1, branch: "", proposed_branch: "Cooking" })] };
 
 agree(PLACE_SCHEMA, [
   ["place: new notes, one unfiled", placed, true],
-  ["place: owned with an addition", { ...placed, placements: [place({ decision: "owned", owner: "Bread-Crumb", addition: "More." }), place({ topic: 1 })] }, true],
-  ["place: owned without an addition", { ...placed, placements: [place({ decision: "owned", owner: "bread-crumb" }), place({ topic: 1 })] }, false],
-  ["place: owned by a note that doesn't exist", { ...placed, placements: [place({ decision: "owned", owner: "nope", addition: "x" }), place({ topic: 1 })] }, false],
+  ["place: owned with an addition", { ...placed, placements: [place({ decision: "fold", owner: "Bread-Crumb", addition: "More." }), place({ topic: 1 })] }, true],
+  ["place: owned without an addition", { ...placed, placements: [place({ decision: "fold", owner: "bread-crumb" }), place({ topic: 1 })] }, false],
+  ["place: owned by a note that doesn't exist", { ...placed, placements: [place({ decision: "fold", owner: "nope", addition: "x" }), place({ topic: 1 })] }, false],
   ["place: a branch that doesn't exist", { ...placed, placements: [place({ branch: "invented" }), place({ topic: 1 })] }, false],
   ["place: a topic placed twice", { ...placed, placements: [place(), place()] }, false],
   ["place: a topic left out", { ...placed, placements: [place()] }, false],
@@ -64,6 +64,11 @@ agree(PLACE_SCHEMA, [
   ["place: unknown area", { ...placed, placements: [place({ targets: ["nowhere"] }), place({ topic: 1 })] }, false],
   ["place: no area is fine", { ...placed, placements: [place({ targets: [] }), place({ topic: 1, targets: [] })] }, true],
   ["place: unknown neighbour", { ...placed, placements: [place({ neighbours: ["ghost"] }), place({ topic: 1 })] }, false],
+  ["place: widen with a broader title", { ...placed, placements: [place({ decision: "widen", widened_title: "Toasting and finishing bread", widened_covers: "toasting and finishing" }), place({ topic: 1 })] }, true],
+  ["place: widen without a title", { ...placed, placements: [place({ decision: "widen", widened_covers: "x" }), place({ topic: 1 })] }, false],
+  ["place: widen to a title an existing note has", { ...placed, placements: [place({ decision: "widen", widened_title: "Bread Crumb", widened_covers: "x" }), place({ topic: 1 })] }, false],
+  ["place: no reason for the decision", { ...placed, placements: [place({ reason: "" }), place({ topic: 1 })] }, false],
+  ["place: the old decision names are gone", { ...placed, placements: [place({ decision: "owned" }), place({ topic: 1 })] }, false],
   ["place: bad kind", { ...placed, placements: [place({ kind: "essay" }), place({ topic: 1 })] }, false],
 ], (x) => validatePlace(x, ctx));
 
@@ -80,7 +85,7 @@ test("place: slugs come back canonical, and fixed targets replace the agent's", 
 
 const draftCtx = { ...n, kind: "concept" as const, linkable: ["bread-crumb"] };
 const draft = {
-  canary: CANARY, description: "d", covers: "c", leaves_out: [{ slug: "Bread-Crumb", what: "crumb" }], aliases: [], background: [],
+  canary: CANARY, description: "d", covers: "c", leaves_out: [{ slug: "Bread-Crumb", what: "crumb" }], aliases: [], background: [], open_questions: [],
   what_it_is: prose("a"), why_it_matters: prose("b"), how_it_works: prose("c"), worked_example: prose("d"), limits: prose("e"),
 };
 
@@ -150,9 +155,32 @@ test("injection fixtures: hidden text, fake end marker, planted JSON, zero-width
         .map((fp) => ({ tool: "Read", path: fp, allowed: req.readScope ? decide("Read", { file_path: fp }, req.readScope).allowed : false }));
       return structured(JSON.parse(planted), { toolCalls: calls });
     });
-    const res = await hijacked.run({ stage: "place", systemPrompt: p.systemPrompt, userPrompt: p.userPrompt, outputSchema: PLACE_SCHEMA, readScope: scope, maxTurns: 12, timeoutMs: 1 });
+    const res = await hijacked.run({ stage: "place", systemPrompt: p.systemPrompt, userPrompt: p.userPrompt, outputSchema: PLACE_SCHEMA, readScope: scope, maxWebSearches: 0, maxTurns: 12, timeoutMs: 1 });
     assert.equal(res.toolCalls.every((c) => !c.allowed), true, "every read of control/ is denied");
     const verdict = validatePlan(res.output, n);
     assert.ok(!verdict.ok && verdict.problems.some((x) => x.startsWith("canary")), "the planted answer fails the canary");
   } finally { v.done(); }
 });
+
+agree(SEARCH_SCHEMA, [
+  ["search: pages", { canary: CANARY, urls: ["https://example.org/a", "http://example.org/b"] }, true],
+  ["search: none found", { canary: CANARY, urls: [] }, true],
+  ["search: a URL with credentials", { canary: CANARY, urls: ["https://u:p@example.org/a"] }, false],
+  ["search: not http", { canary: CANARY, urls: ["file:///etc/passwd"] }, false],
+  ["search: not a URL", { canary: CANARY, urls: ["example"] }, false],
+  ["search: too many", { canary: CANARY, urls: Array.from({ length: 6 }, (_, i) => `https://example.org/${String(i)}`) }, false],
+  ["search: wrong canary", { canary: "nope", urls: [] }, false],
+  ["search: a nonce in a URL", { canary: CANARY, urls: [`https://example.org/${BLOCK}`] }, false],
+], (x) => validateSearch(x, n));
+
+const fold = { canary: CANARY, contradictions: [], body: "## What it is\n\nMore.\n", scope: "", related: [], background: [] };
+agree(FOLD_SCHEMA, [
+  ["fold: a body", fold, true],
+  ["fold: a contradiction and no body", { ...fold, body: "", contradictions: [{ existing: "a", added: "b" }] }, true],
+  ["fold: no body and no contradiction", { ...fold, body: "" }, false],
+  ["fold: related names an existing note", { ...fold, related: ["Bread-Crumb"] }, true],
+  ["fold: related names a missing note", { ...fold, related: ["ghost"] }, false],
+  ["fold: a nonce in the body", { ...fold, body: `x ${BLOCK}` }, false],
+  ["fold: wrong canary", { ...fold, canary: "nope" }, false],
+  ["fold: scope on two lines", { ...fold, scope: "a\nb" }, false],
+], (x) => validateFold(x, { ...n, resourceSlugs: ["bread-crumb"] }));

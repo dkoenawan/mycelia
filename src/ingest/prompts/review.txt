@@ -5,3 +5,7 @@ YOUR STEP: REVIEW. You are a separate reviewer. You see the source material, a d
 - "overlap": the draft covers a topic a neighbouring note owns, or leaves out something its own scope doesn't hand to a named owner.
 - "other": anything else that breaks the standard.
 Each finding is one specific, checkable line. Verdict "pass" only when you have no findings; otherwise "fail". Don't invent findings to look thorough and don't pass a draft to be kind.
+- "contradiction": the draft, or the text a fold adds, disagrees with the note it is folded into or with a neighbouring note.
+- "scope": the note was widened by more than one level, or a widened note doesn't contain the fragment it came from.
+When you are shown a fold (the existing note and the lines added to it), judge only the added lines, against the existing note and the sources. A fold that repeats what the note already says, or breaks its scope, fails.
+Anything contested must rest on two reliable sources; a single source for a contested claim is an "unsupported-claim". Where sources disagree the note must say so.

@@ -37,7 +37,7 @@ export interface ItemContext {
   provider: AgentProvider;
   env: NodeJS.ProcessEnv;
   log: (msg: string) => void;
-  /** Where a thin capture's questions go (#53). Defaults to none, so a thin capture is held. */
+  /** Where a thin capture's questions go (#53). Defaults to none: the note is written from the source and marked background. */
   research?: ResearchPort;
   /** Test seam: runs after each applied operation. */
   onApplyStep?: (i: number) => Promise<void> | void;
@@ -159,12 +159,17 @@ function hubOps(ctx: ItemContext, notes: readonly PlannedNote[]): PlanOp[] {
 }
 
 async function ingest(ctx: ItemContext, item: CaptureItem, composed: Extract<Composed, { kind: "ready" }>, archivedRel: string, archivedLinkTarget: string, undo: () => void): Promise<ItemOutcome> {
-  const { notes } = composed;
+  const { notes, folds } = composed;
   const added: string[] = [];
   const reg = (rel: string): void => { ctx.vault.add(rel); added.push(rel); };
   const plan: PlanOp[] = notes.map((n) => ({ op: "create", path: n.rel, content: n.text }));
   const hubs = hubOps(ctx, notes);
   plan.push(...hubs);
+  // Folds: the owner is rewritten (additively) and its earlier version kept in 40-archive/, in the same transaction.
+  for (const f of folds) {
+    reg(f.archiveRel);
+    plan.push({ op: "create", path: f.archiveRel, content: f.archiveText }, { op: "modify", path: f.rel, content: f.text });
+  }
   // Side asks: raised in the same transaction, so a capture's notes and asks land or roll back together.
   const askRels: string[] = [];
   for (const a of composed.asks) {
@@ -193,13 +198,14 @@ async function ingest(ctx: ItemContext, item: CaptureItem, composed: Extract<Com
   plan.push(...resolved.ops);
   plan.push({ op: "move", src: item.rel, dst: archivedRel });
   const allowed = new Set([
-    ...notes.map((n) => n.rel), ...hubs.flatMap((o) => (o.op === "modify" ? [o.path] : [])), ...askRels, item.rel, archivedRel, ...chosen.keys(),
+    ...notes.map((n) => n.rel), ...folds.flatMap((f) => [f.rel, f.archiveRel]), ...hubs.flatMap((o) => (o.op === "modify" ? [o.path] : [])), ...askRels, item.rel, archivedRel, ...chosen.keys(),
     ...resolved.ops.flatMap((o) => (o.op === "move" ? [o.src, o.dst] : [])),
   ]);
   const askSrcs = resolved.ops.flatMap((o) => (o.op === "move" ? [o.src] : []));
   const rels = notes.map((n) => n.rel);
   const record: ItemRecord = {
     ...base(ctx, item), outcome: "ingested", ...(rels[0] ? { resource: rels[0] } : {}), resources: rels, targets: [...chosen.keys()], archived: archivedRel,
+    ...(folds.length > 0 ? { folds: folds.map((f) => f.rel), foldArchives: folds.map((f) => f.archiveRel) } : {}),
     ...(askRels.length > 0 ? { asksRaised: askRels } : {}), ...(resolved.dsts.length > 0 ? { asksArchived: resolved.dsts } : {}), ...composed.extra,
   };
   const res = await transact(
@@ -207,6 +213,7 @@ async function ingest(ctx: ItemContext, item: CaptureItem, composed: Extract<Com
     (txn) => checkIngest({
       kind: "ingest", root: ctx.root, runDate: ctx.runDate, vault: ctx.vault, itemRel: item.rel, itemName: item.name, itemSha: item.sha,
       archivedRel, archivedLinkTarget, urls: composed.urls, notes: notes.map((n) => ({ rel: n.rel, slug: n.slug, unfiled: n.unfiled, targets: n.targets })),
+      folds: folds.map((f) => ({ rel: f.rel, archiveRel: f.archiveRel, original: f.original, text: f.text, archiveText: f.archiveText })),
       hubs: hubs.flatMap((o) => (o.op === "modify" ? [o.path] : [])), askRels, backlinks, pre: txn.pre, ops: txn.journal.ops, allowed,
     }),
     async () => (await currentSha(ctx.root, { ...item, rel: archivedRel })) === item.sha,
@@ -220,7 +227,7 @@ async function ingest(ctx: ItemContext, item: CaptureItem, composed: Extract<Com
     return fail(ctx, item, res.reason, res.strike, composed.extra);
   }
   refreshAsks(ctx, askSrcs);
-  ctx.log(`ingested ${item.name} -> ${rels.join(", ") || "(no new note)"}${askRels.length > 0 ? ` and ${String(askRels.length)} ask(s)` : ""}`);
+  ctx.log(`ingested ${item.name} -> ${rels.join(", ") || "(no new note)"}${folds.length > 0 ? ` and folded into ${folds.map((f) => f.rel).join(", ")}` : ""}${askRels.length > 0 ? ` and ${String(askRels.length)} ask(s)` : ""}`);
   return { kind: "ingested", record, resource: rels[0] ?? "", resources: rels };
 }
 
@@ -277,7 +284,7 @@ export const LEDGER_REL = `${STATE_DIR}/ledger.jsonl`;
 /** Paths that must be gitignored before the ingester writes anything (REQ-034). */
 export const IGNORE_PROBES = [
   "00-inbox/capture/probe.md", "00-inbox/probe.md", "30-resources/probe.md", "40-archive/capture/probe.md",
-  "20-areas/probe.md", "10-projects/probe.md", "daily/probe.md", LEDGER_REL,
+  "40-archive/notes/probe.md", "20-areas/probe.md", "10-projects/probe.md", "daily/probe.md", LEDGER_REL,
 ];
 
 export interface RunOptions {

@@ -8,6 +8,7 @@ import { checkIndex } from "../know/application/check.ts";
 import { parseFrontmatter, splitFrontmatter } from "./frontmatter.ts";
 import { sha256File, writtenPaths, type JournalOp } from "./journal.ts";
 import { scanAsks } from "./asks.ts";
+import { checkAdditive } from "./fold.ts";
 import { parseWikilinks, type VaultIndex } from "./vault.ts";
 
 export interface CheckedNote {
@@ -31,6 +32,8 @@ export interface IngestCheck {
   archivedLinkTarget: string;
   urls: readonly string[];
   notes: readonly CheckedNote[];
+  /** Notes an existing note was folded into: the exact new text, and the archived earlier version. */
+  folds?: readonly { rel: string; archiveRel: string; original: string; text: string; archiveText: string }[];
   /** Hubs the transaction rewrote. */
   hubs: readonly string[];
   /** Side asks the transaction created. */
@@ -98,6 +101,19 @@ export async function checkIngest(c: IngestCheck): Promise<string[]> {
     const related = section(split.body, "Related") ?? "";
     if (!n.targets.every((t) => related.includes(`[[${t}]]`))) problems.push(`${n.rel}: doesn't link every placement target`);
     for (const l of parseWikilinks(split.body)) if (!c.vault.resolves(l.target)) problems.push(`${n.rel}: unresolved [[${l.target}]]`);
+  }
+  // 2b. Each fold: exactly the planned text, additive over the earlier version, sourced, and the earlier version kept.
+  for (const f of c.folds ?? []) {
+    const post = await readFile(abs(f.rel), "utf8").catch(() => null);
+    if (post === null) { problems.push(`folded note ${f.rel} is missing`); continue; }
+    if (post !== f.text) problems.push(`${f.rel}: the folded note isn't the planned text`);
+    const before = c.pre.get(f.rel)?.toString("utf8") ?? f.original;
+    if (before !== f.original) problems.push(`${f.rel}: changed between planning and applying the fold`);
+    for (const p of checkAdditive(before, post)) problems.push(`${f.rel}: not additive: ${p}`);
+    if (!(section(splitFrontmatter(post).body, "Sources") ?? "").includes(`[[${c.archivedLinkTarget}]]`)) problems.push(`${f.rel}: sources section doesn't link the archived original`);
+    for (const l of parseWikilinks(splitFrontmatter(post).body)) if (!c.vault.resolves(l.target)) problems.push(`${f.rel}: unresolved [[${l.target}]]`);
+    const kept = await readFile(abs(f.archiveRel), "utf8").catch(() => null);
+    if (kept !== f.archiveText) problems.push(`${f.archiveRel}: the earlier version wasn't kept as planned`);
   }
   // 3. Side asks exist.
   for (const a of c.askRels) if ((await sha256File(abs(a))) === null) problems.push(`ask ${a} is missing`);

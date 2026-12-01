@@ -25,9 +25,9 @@ export function placing(targets: string[], title = "Designing agentic workflows"
   return staged({ topics: [{ title }], places: [{ targets }] });
 }
 
-/** A capture too thin for a note: the plan says so and no research is available, so it is held. */
+/** A capture too thin for a note: the plan says so, research finds nothing, and the note written from the source alone fails review, so it is held. */
 export function thinCapture(): FakeResponder {
-  return staged({ thin: true });
+  return staged({ thin: true, review: () => ({ verdict: "fail", findings: [{ type: "missing-content", detail: "The source says too little to teach the topic." }] }) });
 }
 
 export async function makeContext(root: string, responder: FakeResponder, extra: Partial<ItemContext> = {}): Promise<ItemContext & { fake: FakeProvider; logs: string[] }> {

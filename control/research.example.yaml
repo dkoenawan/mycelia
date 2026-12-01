@@ -1,0 +1,20 @@
+# research.example.yaml — the research step's configuration, by example (#53).
+#
+# Copy to control/research.local.yaml to change anything. That file is gitignored, and the
+# ingester's agent can't read `control/`. Every key is optional; absent means the defaults shown.
+
+# Set false to switch research off. A thin capture is then written from its source and marked
+# background, or held when even that isn't coherent.
+enabled: true
+
+# Per topic. A higher value is capped (10 searches, 10 pages, 900 seconds). A round is fixed at one.
+limits:
+  searches: 3
+  pages: 4
+  timeout_seconds: 180
+
+# Terms that must never reach the web. A research question containing one (any case) is dropped
+# and logged by reason. The default is empty. Code also drops, without being told to, any question
+# with an email address, an IP address, a URL with credentials or a filesystem path.
+blocklist: []
+#  - an-internal-codename

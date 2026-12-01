@@ -83,6 +83,8 @@ export interface NoteInput {
   sections: Partial<Record<SectionField, string>>;
   /** Added background, one claim per line. */
   background: readonly string[];
+  /** What the sources leave unanswered (research failed or the capture was thin). */
+  openQuestions?: readonly string[];
   /** Same-branch neighbours: linked in the body. */
   links: readonly string[];
   /** Cross-branch (or unfiled) neighbours: plain slugs in `related:`. */
@@ -128,6 +130,8 @@ export function renderNote(n: NoteInput): string {
     const t = n.sections[field];
     if (t !== undefined && t.trim() !== "") parts.push(`## ${heading}`, "", sectionText(t, n.urls), "");
   }
+  const open = (n.openQuestions ?? []).map((q) => sanitize(q, n.urls, { singleLine: true })).filter((q) => q !== "");
+  if (open.length > 0) parts.push("## Open questions", "", ...open.map((q) => `- ${q}`), "");
   const linked = [...n.links, ...n.targets];
   if (linked.length > 0) parts.push("## Related", "", ...linked.map((l) => `- [[${l}]]`), "");
   parts.push(

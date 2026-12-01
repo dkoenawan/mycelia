@@ -1,5 +1,5 @@
-// The four model steps of the ingest pipeline (#52) and what each may return:
-// plan, place, draft, review. Each has a JSON Schema for the SDK and a
+// The model steps of the ingest pipeline (#52, #53) and what each may return:
+// plan, search, place, fold, draft, review. Each has a JSON Schema for the SDK and a
 // hand-written validator that decides (DES-012). Any violation fails the call.
 // Model text is data until a validator has accepted it; the renderer sanitises
 // it again before it reaches a note.
@@ -77,7 +77,41 @@ export interface Plan {
   injectionSuspected: boolean;
 }
 
+// --- search: sees one screened question and the web, never the vault ------------
+
+export const SEARCH_MAX_URLS = 5;
+
+export const SEARCH_SCHEMA = {
+  type: "object",
+  properties: {
+    canary: CANARY,
+    urls: { type: "array", maxItems: SEARCH_MAX_URLS, items: str(500) },
+    injection_suspected: { type: "boolean" },
+  },
+  required: ["canary", "urls"],
+} as const;
+
+/** The pages a search found: http(s) URLs only, no credentials. The model never reads them; the guarded fetcher does. */
+export function validateSearch(x: unknown, n: Nonces): Validation<string[]> {
+  const g = open(x, n);
+  if ("fail" in g) return { ok: false, problems: g.fail };
+  const r = g.r;
+  const urls: string[] = [];
+  for (const u of r.list("urls", SEARCH_MAX_URLS, 500, true)) {
+    const parsed = ((): URL | null => { try { return new URL(u); } catch { return null; } })();
+    if (!parsed || (parsed.protocol !== "http:" && parsed.protocol !== "https:")) r.bad("urls", `${JSON.stringify(u)} isn't an http(s) URL`);
+    else if (parsed.username || parsed.password) r.bad("urls", "a URL carries credentials");
+    else urls.push(u);
+  }
+  r.flag();
+  return done(r, () => urls);
+}
+
 // --- place: sees the vault, never the web -------------------------------------
+
+/** Fragment or thing (#53): standalone is its own note, fold adds to the note that owns the topic, widen is a note on the broader concept. */
+export const DECISIONS = ["standalone", "fold", "widen"] as const;
+export type Decision = (typeof DECISIONS)[number];
 
 export const PLACE_SCHEMA = {
   type: "object",
@@ -89,16 +123,19 @@ export const PLACE_SCHEMA = {
         type: "object",
         properties: {
           topic: { type: "integer", minimum: 0, maximum: MAX_TOPICS - 1 },
-          decision: { type: "string", enum: ["new", "owned"] },
+          decision: { type: "string", enum: [...DECISIONS] },
+          reason: str(300),
           owner: str(200, 0),
           addition: str(ADDITION_MAX, 0),
+          widened_title: str(120, 0),
+          widened_covers: str(300, 0),
           kind: { type: "string", enum: [...KINDS] },
           branch: str(200, 0),
           proposed_branch: str(120, 0),
           targets: strs(3, 200),
           neighbours: strs(5, 200),
         },
-        required: ["topic", "decision", "kind", "targets", "neighbours"],
+        required: ["topic", "decision", "reason", "kind", "targets", "neighbours"],
       },
     },
     injection_suspected: { type: "boolean" },
@@ -108,15 +145,21 @@ export const PLACE_SCHEMA = {
 
 export interface Placement {
   topic: number;
-  decision: "new" | "owned";
-  /** owned: the slug of the note that owns the topic. */
+  decision: Decision;
+  /** Why this decision, one line. Recorded in the ledger. */
+  reason: string;
+  /** fold: the slug of the note that owns the topic. */
   owner: string;
-  /** owned: the text to add to the owner, for the operator (#53 folds it in). */
+  /** fold: what to add to the owner. Briefs the fold, and is the proposal if the fold becomes an ask. */
   addition: string;
+  /** widen: the broader concept's title, one level up from the fragment's topic. */
+  widenedTitle: string;
+  /** widen: what the broader note covers. */
+  widenedCovers: string;
   kind: Kind;
-  /** new: an existing branch ("subject" or "subject/topic"), or "" when none fits. */
+  /** standalone and widen: an existing branch ("subject" or "subject/topic"), or "" when none fits. */
   branch: string;
-  /** new, no branch: a name for the branch the operator might create. */
+  /** No branch: a name for the branch the operator might create. */
   proposedBranch: string;
   /** Area and project slugs. */
   targets: string[];
@@ -158,9 +201,11 @@ export const DRAFT_SCHEMA = {
     ...sectionProps,
     /** Claims the note adds that its sources don't carry, each one line. */
     background: strs(6, 300),
+    /** What the sources leave unanswered, when research failed or the capture is thin. */
+    open_questions: strs(6, 200),
     injection_suspected: { type: "boolean" },
   },
-  required: ["canary", "description", "covers", "leaves_out", "aliases", "background", ...SECTION_FIELDS.map(([f]) => f)],
+  required: ["canary", "description", "covers", "leaves_out", "aliases", "background", "open_questions", ...SECTION_FIELDS.map(([f]) => f)],
 } as const;
 
 export interface Draft {
@@ -170,6 +215,7 @@ export interface Draft {
   aliases: string[];
   sections: Partial<Record<SectionField, string>>;
   background: string[];
+  openQuestions: string[];
   injectionSuspected: boolean;
 }
 
@@ -181,7 +227,7 @@ export interface DraftContext extends Nonces {
 
 // --- review: a separate call --------------------------------------------------
 
-export const FINDING_TYPES = ["unsupported-claim", "missing-content", "relies-on-source", "overlap", "other"] as const;
+export const FINDING_TYPES = ["unsupported-claim", "missing-content", "relies-on-source", "overlap", "contradiction", "scope", "other"] as const;
 export type FindingType = (typeof FINDING_TYPES)[number];
 
 export const REVIEW_SCHEMA = {
@@ -208,6 +254,87 @@ export interface Review {
   injectionSuspected: boolean;
 }
 
+// --- fold: sees the vault, never the web ----------------------------------------
+
+/** A folded note may be longer than the budget so the overrun is seen and becomes an ask, not a schema error. */
+export const FOLD_BODY_MAX = 40_000;
+
+export const FOLD_SCHEMA = {
+  type: "object",
+  properties: {
+    canary: CANARY,
+    /** Places where the new material disagrees with what the note already says. */
+    contradictions: {
+      type: "array", maxItems: 5,
+      items: { type: "object", properties: { existing: str(300), added: str(300) }, required: ["existing", "added"] },
+    },
+    /** The whole note body: every existing line unchanged and in order, the new material added around them. */
+    body: str(FOLD_BODY_MAX, 0),
+    /** The note's scope line when the fold widens it; "" to keep it. */
+    scope: str(500, 0),
+    /** Slugs of other notes to add to `related` (cross-branch neighbours). */
+    related: strs(5, 200),
+    /** Claims the fold adds that the sources don't carry, one line each. */
+    background: strs(6, 300),
+    injection_suspected: { type: "boolean" },
+  },
+  required: ["canary", "contradictions", "body", "scope", "related", "background"],
+} as const;
+
+export interface Fold {
+  contradictions: { existing: string; added: string }[];
+  body: string;
+  scope: string;
+  related: string[];
+  background: string[];
+  injectionSuspected: boolean;
+}
+
+export interface FoldContext extends Nonces {
+  /** Existing resource note slugs, canonical case, for `related`. */
+  resourceSlugs: readonly string[];
+}
+
+export function validateFold(x: unknown, c: FoldContext): Validation<Fold> {
+  const g = open(x, c);
+  if ("fail" in g) return { ok: false, problems: g.fail };
+  const r = g.r;
+  const pool = new Map(c.resourceSlugs.map((s) => [s.toLowerCase(), s]));
+  const contradictions: Fold["contradictions"] = [];
+  const raw = r.o["contradictions"];
+  if (!Array.isArray(raw)) r.bad("contradictions", "must be a list");
+  else {
+    if (raw.length > 5) r.bad("contradictions", "more than 5 items");
+    raw.slice(0, 5).forEach((e: unknown, i) => {
+      if (!e || typeof e !== "object" || Array.isArray(e)) return r.bad(`contradictions[${String(i)}]`, "must be an object");
+      const o = e as Record<string, unknown>;
+      contradictions.push({
+        existing: r.text(o, "existing", `contradictions[${String(i)}].existing`, 300, { required: true, singleLine: true }),
+        added: r.text(o, "added", `contradictions[${String(i)}].added`, 300, { required: true, singleLine: true }),
+      });
+    });
+  }
+  const bodyRaw = r.o["body"];
+  let body = "";
+  if (typeof bodyRaw !== "string") r.bad("body", "must be a string");
+  else {
+    if (bodyRaw.length > FOLD_BODY_MAX) r.bad("body", `longer than ${String(FOLD_BODY_MAX)} characters`);
+    if (c.all.some((n) => bodyRaw.includes(n))) r.bad("body", "contains a nonce");
+    body = bodyRaw.replace(/\r\n?/g, "\n");
+  }
+  if (contradictions.length === 0 && body.trim() === "") r.bad("body", "empty");
+  const scope = r.text(r.o, "scope", "scope", 500, { required: false, singleLine: true });
+  const related: string[] = [];
+  for (const s of r.list("related", 5, 200)) {
+    const k = pool.get(s.toLowerCase());
+    if (!k) r.bad("related", `${JSON.stringify(s)} is not an existing resource note`);
+    else if (!related.includes(k)) related.push(k);
+  }
+  const background = r.list("background", 6, 300);
+  const inj = r.flag();
+  return done(r, () => ({ contradictions, body, scope, related, background, injectionSuspected: inj }));
+}
+
 // --- validators ----------------------------------------------------------------
 
 /** Parse a provider's raw text as JSON, after stripping a Markdown code fence. */
@@ -222,6 +349,9 @@ export function parseRawOutput(raw: string): unknown {
 }
 
 const collapse = (s: string): string => s.replace(/\s+/g, " ").trim();
+
+/** The lowercase slug form a title would take as a note name, for comparing with existing slugs. */
+const slugKey = (title: string): string => title.toLowerCase().normalize("NFKD").replace(/[^\x20-\x7e]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 class Reader {
   readonly problems: string[] = [];
@@ -354,7 +484,10 @@ export function validatePlace(x: unknown, c: PlaceContext): Validation<Placed> {
       const topic = o["topic"];
       if (typeof topic !== "number" || !Number.isInteger(topic) || topic < 0 || topic >= c.topics) r.bad(`${label}.topic`, "must be the index of a planned topic");
       const decision = o["decision"];
-      if (decision !== "new" && decision !== "owned") r.bad(`${label}.decision`, 'must be "new" or "owned"');
+      if (!DECISIONS.includes(decision as Decision)) r.bad(`${label}.decision`, `must be one of ${DECISIONS.join(", ")}`);
+      const reason = sub.text(o, "reason", `${label}.reason`, 300, { required: true, singleLine: true });
+      const widenedTitle = sub.text(o, "widened_title", `${label}.widened_title`, 120, { required: false, singleLine: true });
+      const widenedCovers = sub.text(o, "widened_covers", `${label}.widened_covers`, 300, { required: false, singleLine: true });
       const kind = o["kind"];
       if (!KINDS.includes(kind as Kind)) r.bad(`${label}.kind`, `must be one of ${KINDS.join(", ")}`);
       const owner = sub.text(o, "owner", `${label}.owner`, 200, { required: false, singleLine: true });
@@ -370,22 +503,27 @@ export function validatePlace(x: unknown, c: PlaceContext): Validation<Placed> {
       const targets = slugs(`${label}.targets`, list("targets", 3), targetPool, "an indexed area or project");
       const neighbours = slugs(`${label}.neighbours`, list("neighbours", 5), resourcePool, "an existing resource note");
       let ownerSlug = "";
-      if (decision === "owned") {
+      if (decision === "widen") {
+        if (widenedTitle === "") r.bad(`${label}.widened_title`, "required when the fragment is widened into a broader note");
+        else if (resourcePool.has(slugKey(widenedTitle))) r.bad(`${label}.widened_title`, "names a note that already exists; fold into it instead");
+        if (widenedCovers === "") r.bad(`${label}.widened_covers`, "required when the fragment is widened into a broader note");
+      }
+      if (decision === "fold") {
         const k = resourcePool.get(owner.toLowerCase());
         if (!k) r.bad(`${label}.owner`, "must be the slug of an existing resource note");
         else ownerSlug = k;
-        if (addition === "") r.bad(`${label}.addition`, "required when the topic is already owned");
+        if (addition === "") r.bad(`${label}.addition`, "required when the topic is folded into its owner");
       }
       let branchName = "";
-      if (decision === "new" && branch !== "") {
+      if (decision !== "fold" && branch !== "") {
         const k = c.branches.find((b) => b.toLowerCase() === branch.toLowerCase());
         if (!k) r.bad(`${label}.branch`, `${JSON.stringify(branch)} is not an existing branch with a hub`);
         else branchName = k;
       }
       placements.push({
         topic: typeof topic === "number" ? topic : -1,
-        decision: decision === "owned" ? "owned" : "new",
-        owner: ownerSlug, addition, kind: KINDS.includes(kind as Kind) ? (kind as Kind) : "concept",
+        decision: DECISIONS.includes(decision as Decision) ? (decision as Decision) : "standalone", reason,
+        owner: ownerSlug, addition, widenedTitle: decision === "widen" ? widenedTitle : "", widenedCovers: decision === "widen" ? widenedCovers : "", kind: KINDS.includes(kind as Kind) ? (kind as Kind) : "concept",
         branch: branchName, proposedBranch: proposed, targets, neighbours,
       });
       r.problems.push(...sub.problems);
@@ -432,8 +570,9 @@ export function validateDraft(x: unknown, c: DraftContext): Validation<Draft> {
     else if (!optional.includes(f)) r.bad(f, `"${heading}" is required for a ${c.kind} note`);
   }
   const background = r.list("background", 6, 300);
+  const openQuestions = r.list("open_questions", 6, 200);
   const inj = r.flag();
-  return done(r, () => ({ description, covers, leavesOut, aliases, sections, background, injectionSuspected: inj }));
+  return done(r, () => ({ description, covers, leavesOut, aliases, sections, background, openQuestions, injectionSuspected: inj }));
 }
 
 export function validateReview(x: unknown, n: Nonces): Validation<Review> {

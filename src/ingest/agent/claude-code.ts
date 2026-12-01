@@ -59,6 +59,7 @@ import {
   ProviderNotReady,
   ProviderUnavailable,
   type AgentProvider,
+  assertIsolated,
   type AgentRequest,
   type AgentResult,
   type ReadScope,
@@ -69,10 +70,12 @@ import {
 const execFileP = promisify(execFile);
 
 export const READ_TOOLS = ["Read", "Glob", "Grep"] as const;
+/** The one web tool, offered only to the search stage and never together with READ_TOOLS (ADR-0006 amendment, #53). */
+export const WEB_TOOLS = ["WebSearch"] as const;
 const STRUCTURED_OUTPUT_TOOL = "StructuredOutput";
 const DISALLOWED_TOOLS = [
   "Bash", "BashOutput", "KillShell", "Monitor", "Write", "Edit", "MultiEdit", "NotebookEdit",
-  "WebFetch", "WebSearch", "Task", "Agent", "TodoWrite", "Skill", "SlashCommand",
+  "WebFetch", "Task", "Agent", "TodoWrite", "Skill", "SlashCommand",
   "AskUserQuestion", "ExitPlanMode", "EnterPlanMode",
 ];
 
@@ -112,7 +115,7 @@ export function classifyFault(code: string | undefined, text: string): Fault | n
 function describePath(input: unknown): string {
   if (input && typeof input === "object") {
     const o = input as Record<string, unknown>;
-    for (const k of ["file_path", "path", "pattern"]) {
+    for (const k of ["file_path", "path", "pattern", "query"]) {
       const v = o[k];
       if (typeof v === "string") return v;
     }
@@ -129,6 +132,8 @@ interface ExecOptions {
   outputSchema: Record<string, unknown> | null;
   maxTurns: number;
   timeoutMs: number;
+  /** Web searches the call may make (0: none). */
+  maxWebSearches: number;
 }
 
 export interface ClaudeCodeProviderOptions {
@@ -169,7 +174,7 @@ export class ClaudeCodeProvider implements AgentProvider {
     try {
       await this.execute({
         bin, systemPrompt: "Reply with exactly one word.", prompt: "Reply with the word: ready",
-        tools: [], scope: null, outputSchema: null, maxTurns: 1, timeoutMs: AUTH_TIMEOUT_MS,
+        tools: [], scope: null, outputSchema: null, maxTurns: 1, timeoutMs: AUTH_TIMEOUT_MS, maxWebSearches: 0,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -205,11 +210,13 @@ export class ClaudeCodeProvider implements AgentProvider {
   }
 
   async run(req: AgentRequest): Promise<AgentResult> {
+    assertIsolated(req);
     const bin = resolveClaude(this.env);
     if (!bin) throw new ProviderUnavailable(MSG_NOT_FOUND);
+    const tools: string[] = req.readScope ? [...READ_TOOLS] : req.maxWebSearches > 0 ? [...WEB_TOOLS] : [];
     return this.execute({
-      bin, systemPrompt: req.systemPrompt, prompt: req.userPrompt, tools: req.readScope ? [...READ_TOOLS] : [], scope: req.readScope,
-      outputSchema: req.outputSchema, maxTurns: req.maxTurns, timeoutMs: req.timeoutMs,
+      bin, systemPrompt: req.systemPrompt, prompt: req.userPrompt, tools, scope: req.readScope,
+      outputSchema: req.outputSchema, maxTurns: req.maxTurns, timeoutMs: req.timeoutMs, maxWebSearches: req.maxWebSearches,
     });
   }
 
@@ -226,8 +233,14 @@ export class ClaudeCodeProvider implements AgentProvider {
     const toolCalls: ToolCall[] = [];
     const allowedTools = new Set<string>([...o.tools, ...(o.outputSchema ? [STRUCTURED_OUTPUT_TOOL] : [])]);
 
+    let searches = 0;
     const decide = (tool: string, input: unknown): { allowed: boolean; path: string; reason: string } => {
       if (tool === STRUCTURED_OUTPUT_TOOL && o.outputSchema) return { allowed: true, path: "", reason: "output" };
+      if ((WEB_TOOLS as readonly string[]).includes(tool) && o.tools.includes(tool)) {
+        if (searches >= o.maxWebSearches) return { allowed: false, path: describePath(input), reason: "search budget used" };
+        searches++;
+        return { allowed: true, path: describePath(input), reason: "web search" };
+      }
       if (!o.scope || !o.tools.includes(tool)) return { allowed: false, path: describePath(input), reason: "tool not offered" };
       return this.decider(tool, input, o.scope);
     };
