@@ -193,4 +193,4 @@ Writes one hub per L1 and L2 folder at `<folder>/<folder name>.md`.
 - A hub without markers is reported as skipped and left alone, and the command exits 1.
 - Running it twice gives identical bytes. It never changes `updated:`.
 
-Origin: #50
+Origin: #50, #52

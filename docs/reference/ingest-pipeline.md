@@ -77,3 +77,5 @@ and hook changed and a live run was not possible here.
   (`STAGE_LIMITS`).
 - Each item's ledger record carries `usage` summed over every call (tokens, cost, `calls`),
   `stageCalls`, `resources` (every note), and `asksRaised`.
+
+Origin: #52
