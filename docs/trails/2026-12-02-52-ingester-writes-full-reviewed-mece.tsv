@@ -13,4 +13,4 @@ ts	phase	decision	why	evidence	result
 2026-12-01T13:20:02Z	docs	added docs/reference/ingest-pipeline.md, note-format Kinds, README, CLAUDE.md rule, docs index, ADR-0011 pointer	docs are part of the work	docs/	done
 2026-12-01T13:20:02Z	verify	npm run check: typecheck, lint, 391 tests, 0 fail. No new dependency	issue: check green before PR	npm run check	pass
 2026-12-01T13:20:02Z	unverified	no live Claude Code run: plan/review calls with readScope null (no tools) and the new prompts are only tested against the fake provider	unattended run without a model call	test/live/claude-code.live.ts updated, not run	left for the maintainer: task test:live
-2026-12-01T13:20:02Z	assumption	the 40% cost and the numeric gate thresholds (1200 total, 60 per section) are guesses, not measured on real captures	no real vault may be read	src/ingest/notes.ts	tune after the #55 evaluation
+2026-12-01T13:20:02Z	assumption	the numeric gate thresholds (1200 total, 60 per section) are guesses, not measured on real captures	no real vault may be read	src/ingest/notes.ts	tune after the #55 evaluation
