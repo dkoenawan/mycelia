@@ -188,7 +188,7 @@ class PullRun {
   private async settle(id: string, capture: string, title: string, r: IngestResult): Promise<void> {
     switch (r.kind) {
       case "ingested":
-        this.resources.push(r.resource);
+        this.resources.push(...(r.resources ?? [r.resource]));
         return this.record({ id, capture, outcome: "ingested" }, title);
       case "held":
         this.asks.push(r.ask);

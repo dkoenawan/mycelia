@@ -208,7 +208,7 @@ export class ClaudeCodeProvider implements AgentProvider {
     const bin = resolveClaude(this.env);
     if (!bin) throw new ProviderUnavailable(MSG_NOT_FOUND);
     return this.execute({
-      bin, systemPrompt: req.systemPrompt, prompt: req.userPrompt, tools: [...READ_TOOLS], scope: req.readScope,
+      bin, systemPrompt: req.systemPrompt, prompt: req.userPrompt, tools: req.readScope ? [...READ_TOOLS] : [], scope: req.readScope,
       outputSchema: req.outputSchema, maxTurns: req.maxTurns, timeoutMs: req.timeoutMs,
     });
   }

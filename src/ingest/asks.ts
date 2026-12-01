@@ -10,7 +10,8 @@ import type { VaultIndex } from "./vault.ts";
 export const INBOX_DIR = "00-inbox";
 export const ARCHIVE_CAPTURE_DIR = "40-archive/capture";
 
-export type AskReason = "no-fit" | "empty" | "fetch-failed" | "unsupported" | "check-failed";
+/** "no-fit" is no longer raised (a note with no branch is filed unfiled, #52); old asks may still carry it. */
+export type AskReason = "no-fit" | "empty" | "fetch-failed" | "unsupported" | "check-failed" | "thin" | "review-failed";
 
 export interface OpenAsk {
   rel: string;
@@ -70,6 +71,10 @@ export interface AskDetails {
   detail?: string;
   /** check-failed: the last failure reason. */
   lastFailure?: string;
+  /** review-failed: what the last review (or the standard's check) found, one line each. */
+  findings?: string[];
+  /** thin: the questions a coherent note must answer and the capture doesn't. */
+  questions?: string[];
   /** check-failed: raised by recovery, because an interrupted run couldn't be undone safely. */
   interrupted?: boolean;
 }
@@ -86,6 +91,8 @@ export function askDescription(name: string, d: AskDetails): string {
     case "empty": return `Capture ${name} is empty: nothing to ingest`;
     case "fetch-failed": return `Capture ${name} couldn't be ingested: a link in it couldn't be fetched`;
     case "unsupported": return `Capture ${name} wasn't ingested: ${d.detail ?? "unsupported file type"}`;
+    case "thin": return `Capture ${name} is too thin for a complete note and no research is available yet`;
+    case "review-failed": return `Capture ${name} couldn't be written as a complete note: review failed after two revisions`;
     case "check-failed":
       return d.interrupted ? `Capture ${name} was interrupted mid-run and couldn't be undone safely` : `Capture ${name} failed its check on 3 consecutive runs`;
   }
@@ -110,6 +117,16 @@ export function askBody(name: string, d: AskDetails): string {
     case "unsupported":
       lines.push(`Capture ${link} wasn't ingested: ${d.detail ?? "unsupported file type"}.`, "", "To resolve it:", "",
         "- Convert it to a `.md` or `.txt` file in the capture folder (file captures are planned, #17).", "- Or delete it.");
+      break;
+    case "thin":
+      lines.push(`Capture ${link} is too thin to become a complete note on its own, and the research step isn't available yet, so nothing was written.`, "",
+        "Questions a coherent note must answer:", "", ...(d.questions ?? []).map((q) => `- ${codeSpan(q)}`), "",
+        "To resolve it:", "", "- Add the missing material to the capture.", "- Or delete the capture to discard it.", "- Or delete this ask to retry it as it is.");
+      break;
+    case "review-failed":
+      lines.push(`Capture ${link} was drafted and reviewed three times without passing, so no note was written (never a lite one).`, "",
+        "Last findings:", "", ...(d.findings ?? []).map((f) => `- ${codeSpan(f)}`), "",
+        "To resolve it:", "", "- Add what's missing to the capture.", "- Or delete the capture to discard it.", "- Or delete this ask to retry it as it is.");
       break;
     case "check-failed":
       if (d.interrupted) {
@@ -173,4 +190,43 @@ export function planResolvedAsks(item: string, asks: readonly OpenAsk[], ledger:
     vault.add(dst);
   }
   return { ops, dsts };
+}
+
+// --- Side asks: raised while a capture is ingested, not holds (#52) -------------
+
+export type SideAskKind = "overlap" | "branch";
+
+export interface SideAsk {
+  kind: SideAskKind;
+  /** The note the ask is about: the owner (overlap) or the unfiled note (branch). */
+  note: string;
+  /** Sanitised model text: the proposed addition (overlap) or the proposed branch name (branch). */
+  text: string;
+  /** The capture it came from, as a link target. */
+  archivedLinkTarget: string;
+}
+
+/**
+ * An ask that doesn't hold anything: the capture was ingested, and the operator
+ * decides one thing. It carries no `ingest_item`, so it isn't hold state.
+ */
+export function renderSideAsk(o: { stem: string; date: string; ask: SideAsk }): string {
+  const a = o.ask;
+  const description = a.kind === "overlap" ? `Add to [[${a.note}]]? A capture covers a topic it already owns` : `Which branch should [[${a.note}]] live in? No existing branch fits`;
+  const fm = renderFrontmatter([
+    ["name", o.stem], ["description", description.replace(/\[\[|\]\]/g, "")], ["type", "reference"], ["created", o.date], ["updated", o.date],
+    ["ask_kind", a.kind], ["ask_note", a.note],
+  ]);
+  const lines = a.kind === "overlap"
+    ? [
+      `[[${a.archivedLinkTarget}]] covers a topic that [[${a.note}]] already owns, so no second note was written.`, "",
+      "## Proposed addition", "", a.text, "",
+      "To resolve it:", "", `- Add the text above to [[${a.note}]] by hand (a later step will fold it in), then delete this ask.`, "- Or delete this ask to drop it.",
+    ]
+    : [
+      `[[${a.note}]] was written from [[${a.archivedLinkTarget}]], but no existing subject or topic folder fits it, so it sits unfiled in the resources root.`, "",
+      `Proposed branch: ${a.text === "" ? "(none suggested)" : `\`${a.text.replace(/`/g, "'")}\``}`, "",
+      "To resolve it:", "", "- Create the folder and its hub, move the note into it, then delete this ask.", "- Or name another branch that fits.",
+    ];
+  return `${fm}\n${lines.join("\n")}\n`;
 }

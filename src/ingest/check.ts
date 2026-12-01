@@ -2,11 +2,22 @@
 // collects every problem. Any problem rolls the item back.
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { checkBacklinkDiff } from "./backlinks.ts";
+import { addBacklink } from "./backlinks.ts";
+import { readIndex } from "../know/adapters/disk.ts";
+import { checkIndex } from "../know/application/check.ts";
 import { parseFrontmatter, splitFrontmatter } from "./frontmatter.ts";
 import { sha256File, writtenPaths, type JournalOp } from "./journal.ts";
 import { scanAsks } from "./asks.ts";
 import { parseWikilinks, type VaultIndex } from "./vault.ts";
+
+export interface CheckedNote {
+  rel: string;
+  slug: string;
+  /** Filed in the resources root on purpose, with a branch ask. */
+  unfiled: boolean;
+  /** Area and project slugs the note links. */
+  targets: readonly string[];
+}
 
 export interface IngestCheck {
   kind: "ingest";
@@ -16,15 +27,18 @@ export interface IngestCheck {
   itemRel: string;
   itemName: string;
   itemSha: string;
-  resourceRel: string;
   archivedRel: string;
   archivedLinkTarget: string;
   urls: readonly string[];
-  /** Chosen targets: slug and path. */
-  targets: readonly { slug: string; relPath: string }[];
-  /** Pre-image of each modified target note. */
+  notes: readonly CheckedNote[];
+  /** Hubs the transaction rewrote. */
+  hubs: readonly string[];
+  /** Side asks the transaction created. */
+  askRels: readonly string[];
+  /** Each modified area or project, and the note slugs that were added to it, in order. */
+  backlinks: readonly { relPath: string; slugs: readonly string[] }[];
+  /** Pre-image of each modified area or project note. */
   pre: ReadonlyMap<string, Buffer>;
-  resourceSlug: string;
   ops: readonly JournalOp[];
   allowed: ReadonlySet<string>;
 }
@@ -56,50 +70,50 @@ function writeSet(ops: readonly JournalOp[], allowed: ReadonlySet<string>): stri
 export async function checkIngest(c: IngestCheck): Promise<string[]> {
   const problems: string[] = [];
   const abs = (rel: string): string => path.join(c.root, rel);
-  let text = "";
-  try {
-    text = await readFile(abs(c.resourceRel), "utf8");
-  } catch {
-    problems.push(`resource ${c.resourceRel} is missing`);
+  // 1. The note standard, on everything written: know check, read from disk after apply.
+  const index = readIndex(c.root);
+  const findings = checkIndex(index, { resolves: (t) => c.vault.resolves(t) });
+  const written = new Set([...c.notes.map((n) => n.rel), ...c.hubs]);
+  const unfiled = new Set(c.notes.filter((n) => n.unfiled).map((n) => n.rel));
+  for (const f of findings) {
+    const ours = written.has(f.path) || [...written].some((w) => f.message.includes(w));
+    if (ours && !(f.code === "unfiled" && unfiled.has(f.path))) problems.push(`${f.path}: ${f.code}: ${f.message}`);
   }
-  // 1. REQ-013 frontmatter.
-  const split = splitFrontmatter(text);
-  const fm = parseFrontmatter(split.yaml);
-  const d = fm.data ?? {};
-  if (!fm.data) problems.push(`resource frontmatter doesn't parse${fm.error ? ` (${fm.error})` : ""}`);
-  else {
-    if (d["name"] !== c.resourceSlug) problems.push("resource name doesn't equal its filename stem");
-    const desc = d["description"];
-    if (typeof desc !== "string" || desc.trim() === "" || /[\r\n]/.test(desc)) problems.push("resource description isn't one non-empty line");
-    if (d["type"] !== "resource") problems.push("resource type isn't resource");
-    if (d["created"] !== c.runDate || d["updated"] !== c.runDate) problems.push("resource created/updated aren't the run date");
+  // 2. Each note: written, dated, sourced, linking its areas and projects.
+  for (const n of c.notes) {
+    let text: string;
+    try {
+      text = await readFile(abs(n.rel), "utf8");
+    } catch {
+      problems.push(`note ${n.rel} is missing`);
+      continue;
+    }
+    const split = splitFrontmatter(text);
+    const d = parseFrontmatter(split.yaml).data ?? {};
+    if (d["type"] !== "resource") problems.push(`${n.rel}: type isn't resource`);
+    if (d["created"] !== c.runDate || d["updated"] !== c.runDate) problems.push(`${n.rel}: created/updated aren't the run date`);
+    const source = section(split.body, "Sources") ?? "";
+    if (!source.includes(`[[${c.archivedLinkTarget}]]`)) problems.push(`${n.rel}: sources section doesn't link the archived original`);
+    for (const u of c.urls) if (!source.includes(`<${u}>`)) problems.push(`${n.rel}: sources section doesn't list ${u}`);
+    const related = section(split.body, "Related") ?? "";
+    if (!n.targets.every((t) => related.includes(`[[${t}]]`))) problems.push(`${n.rel}: doesn't link every placement target`);
+    for (const l of parseWikilinks(split.body)) if (!c.vault.resolves(l.target)) problems.push(`${n.rel}: unresolved [[${l.target}]]`);
   }
-  // 2. REQ-014 and REQ-015 structure.
-  const body = split.body;
-  const summary = section(body, "Summary");
-  if (!summary || summary.trim() === "") problems.push("resource has no summary");
-  const takeaways = section(body, "Key takeaways");
-  if (!takeaways || !/^- \S/m.test(takeaways)) problems.push("resource has no key takeaway");
-  const source = section(body, "Source") ?? "";
-  if (!source.includes(`[[${c.archivedLinkTarget}]]`)) problems.push("source section doesn't link the archived original");
-  for (const u of c.urls) if (!source.includes(`<${u}>`)) problems.push(`source section doesn't list ${u}`);
-  const related = section(body, "Related") ?? "";
-  if (c.targets.length === 0 || !c.targets.every((t) => related.includes(`[[${t.slug}]]`))) problems.push("resource doesn't link every placement target");
-  // 3. Links resolve (the vault as it is after apply).
-  for (const l of parseWikilinks(body)) if (!c.vault.resolves(l.target)) problems.push(`unresolved [[${l.target}]]`);
-  if (!c.vault.resolves(c.resourceSlug)) problems.push(`unresolved [[${c.resourceSlug}]]`);
+  // 3. Side asks exist.
+  for (const a of c.askRels) if ((await sha256File(abs(a))) === null) problems.push(`ask ${a} is missing`);
   // 4. Item state.
   if ((await sha256File(abs(c.itemRel))) !== null) problems.push(`${c.itemName} is still in the capture folder`);
   if ((await sha256File(abs(c.archivedRel))) !== c.itemSha) problems.push(`archived ${c.archivedRel} doesn't have the item's original hash`);
   const archivedMatches = c.vault.matches(c.archivedLinkTarget);
   if (archivedMatches.length !== 1 || archivedMatches[0] !== c.archivedRel) problems.push("the source link doesn't resolve to exactly the archived original");
-  // 5. Exact diffs.
-  for (const t of c.targets) {
-    const pre = c.pre.get(t.relPath);
-    if (!pre) continue; // already linked: nothing written
-    const post = await readFile(abs(t.relPath), "utf8").catch(() => "");
-    const problem = checkBacklinkDiff(pre.toString("utf8"), post, c.resourceSlug);
-    if (problem) problems.push(`${t.relPath}: ${problem}`);
+  // 5. Exact diffs: each target is its pre-image plus one back-link per note, nothing else.
+  for (const b of c.backlinks) {
+    const pre = c.pre.get(b.relPath);
+    if (!pre) continue;
+    let expected = pre.toString("utf8");
+    for (const slug of b.slugs) expected = addBacklink(expected, slug).content;
+    const post = await readFile(abs(b.relPath), "utf8").catch(() => "");
+    if (post !== expected) problems.push(`${b.relPath}: the change isn't exactly one added back-link per new note`);
   }
   // 6. Write set.
   problems.push(...writeSet(c.ops, c.allowed));

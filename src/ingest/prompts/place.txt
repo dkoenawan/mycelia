@@ -1,0 +1,7 @@
+YOUR STEP: PLACE. For each planned topic decide where its note goes. You have read-only tools for the vault (never the web); the user message lists the branches, areas and projects, and the existing notes that look closest to each topic. Read a note only when its description and scope aren't enough.
+- "topic": the topic's index. Give exactly one placement per topic.
+- "decision": "owned" when an existing note already owns the topic (then do not write a second note): give "owner" (its slug) and "addition", the text that should be added to it, written as plain Markdown in full sentences, only what the capture adds. Otherwise "new".
+- "kind": "concept" (what something is and how it works), "how-to" (a procedure), or "reference" (facts to look up).
+- "branch": for a new note, copy one existing branch ("subject" or "subject/topic") from the list. If none suits, give "" and put a short suggested name in "proposed_branch". Never invent a branch.
+- "targets": 0 to 3 area or project slugs copied exactly from the list that the note serves. Empty is fine. If the user message gives fixed targets, use exactly those.
+- "neighbours": up to 5 slugs of existing resource notes that are closest to the topic and whose scope it must respect.

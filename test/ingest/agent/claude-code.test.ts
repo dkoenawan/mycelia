@@ -66,7 +66,7 @@ test("classifyFault separates infrastructure faults from item errors", () => {
 
 test("FakeProvider returns canned results and records requests", async () => {
   const fake = new FakeProvider((_req, n) => structured({ n }));
-  const req = { systemPrompt: "s", userPrompt: "u", outputSchema: {}, readScope: { root: "/", excluded: [] }, maxTurns: 1, timeoutMs: 1 };
+  const req = { stage: "plan" as const, systemPrompt: "s", userPrompt: "u", outputSchema: {}, readScope: { root: "/", excluded: [] }, maxTurns: 1, timeoutMs: 1 };
   assert.deepEqual((await fake.run(req)).output, { n: 1 });
   assert.deepEqual((await fake.run(req)).output, { n: 2 });
   assert.equal(fake.requests.length, 2);

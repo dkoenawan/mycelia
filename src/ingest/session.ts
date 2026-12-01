@@ -86,7 +86,7 @@ function summaryBlock(time: string, outcomes: ItemOutcome[]): string {
   const done = outcomes.filter((x): x is Exclude<ItemOutcome, { kind: "network-deferred" }> => x.kind !== "network-deferred");
   const n = (k: string): number => done.filter((x) => x.kind === k).length;
   const lines = [`## Inbox ingestion (${time} UTC)`, "", `- ${String(n("ingested"))} ingested, ${String(n("held"))} held, ${String(n("failed"))} failed`];
-  const resources = done.flatMap((x) => (x.kind === "ingested" ? [`[[${path.posix.basename(x.resource, ".md")}]]`] : []));
+  const resources = done.flatMap((x) => (x.kind === "ingested" ? x.resources.map((r) => `[[${path.posix.basename(r, ".md")}]]`) : []));
   const asks = done.flatMap((x) => (x.kind === "held" ? [x.ask] : x.kind === "failed" && x.ask ? [x.ask] : [])).map((a) => `[[${path.posix.basename(a, ".md")}]]`);
   if (resources.length > 0) lines.push(`- Resources: ${resources.join(", ")}`);
   if (asks.length > 0) lines.push(`- Asks: ${asks.join(", ")}`);
@@ -94,7 +94,7 @@ function summaryBlock(time: string, outcomes: ItemOutcome[]): string {
   for (const x of done) {
     const denied = x.record.denied ?? 0;
     if (denied === 0 && !x.record.injectionSuspected) continue;
-    const link = x.kind === "ingested" ? `[[${path.posix.basename(x.resource, ".md")}]]` : itemLink(x.record.item);
+    const link = x.kind === "ingested" && x.resource ? `[[${path.posix.basename(x.resource, ".md")}]]` : itemLink(x.record.item);
     const why = [denied > 0 ? `blocked tool calls: ${String(denied)}` : "", x.record.injectionSuspected ? "possible injection" : ""].filter(Boolean).join("; ");
     lines.push(`- Needs a look: ${link} (${why})`);
   }

@@ -1,27 +1,28 @@
 // The ingester's pipeline (DES-002). Phase 5, per item: classify, fetch if
 // thin, fixed targets, agent step, plan, journal and apply, re-hash, check,
 // then commit or roll back. Only the agent step is model-driven.
+import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { AgentItemError, ProviderUnavailable, type AgentProvider } from "./agent/provider.ts";
-import { ARCHIVE_CAPTURE_DIR, itemStem, planAsk, planResolvedAsks, type AskDetails, type OpenAsk } from "./asks.ts";
+import { ProviderUnavailable, type AgentProvider } from "./agent/provider.ts";
+import { ARCHIVE_CAPTURE_DIR, INBOX_DIR, itemStem, planAsk, planResolvedAsks, renderSideAsk, type AskDetails, type OpenAsk } from "./asks.ts";
 import { addBacklink } from "./backlinks.ts";
 import { currentSha, listCapture, select, type CaptureItem } from "./capture.ts";
 import { checkHold, checkIngest } from "./check.ts";
 import { extractUrls, fetchSources, isThin, type SourcesResult } from "./fetch.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
+import { noteFromText, readIndex } from "../know/adapters/disk.ts";
+import { planHubs } from "../know/application/hubs.ts";
 import { RollbackConflict, type Journal, type PlanOp, type Txn } from "./journal.ts";
 import type { ItemRecord, Ledger } from "./ledger.ts";
 import { LockHeld } from "./lock.ts";
-import { OUTPUT_SCHEMA, parseRawOutput, validateOutput, type Output } from "./output.ts";
-import { buildPrompt } from "./prompt.ts";
-import { archiveBase, renderResource, resourceSlugBase } from "./render.ts";
+import { composeNotes, type Composed, type PlannedNote } from "./notes.ts";
+import { archiveBase } from "./render.ts";
+import { noResearch, type ResearchPort } from "./research.ts";
 import { CantStart, ingestPreflight, openIngestSession, type IngestSession } from "./session.ts";
 import type { FlatTargetIndex, Target } from "./targets.ts";
 import { parseWikilinks, type VaultIndex } from "./vault.ts";
 
-export const AGENT_TIMEOUT_MS = 300_000;
-export const AGENT_MAX_TURNS = 12;
 export const STRIKES_FOR_ASK = 3;
 
 export interface ItemContext {
@@ -36,6 +37,8 @@ export interface ItemContext {
   provider: AgentProvider;
   env: NodeJS.ProcessEnv;
   log: (msg: string) => void;
+  /** Where a thin capture's questions go (#53). Defaults to none, so a thin capture is held. */
+  research?: ResearchPort;
   /** Test seam: runs after each applied operation. */
   onApplyStep?: (i: number) => Promise<void> | void;
   /** Test seam: runs after apply, before the re-hash and check. */
@@ -43,7 +46,7 @@ export interface ItemContext {
 }
 
 export type ItemOutcome =
-  | { kind: "ingested"; record: ItemRecord; resource: string }
+  | { kind: "ingested"; record: ItemRecord; resource: string; resources: string[] }
   | { kind: "held"; record: ItemRecord; ask: string }
   | { kind: "failed"; record: ItemRecord; ask?: string }
   | { kind: "network-deferred"; item: CaptureItem; failures: SourcesResult["failures"] };
@@ -142,92 +145,83 @@ async function fail(ctx: ItemContext, item: CaptureItem, reason: string, strike:
   return { kind: "failed", record };
 }
 
-interface AgentStep {
-  output: Output;
-  extra: Partial<ItemRecord>;
+/** Create-op paths of the hubs the new notes belong to, rewritten between their markers (`know hubs`, same transaction). */
+function hubOps(ctx: ItemContext, notes: readonly PlannedNote[]): PlanOp[] {
+  const index = readIndex(ctx.root);
+  const added = notes.map((n) => noteFromText(n.rel, n.text, "resource", n.branch ? n.branch.split("/") : []));
+  const touched = new Set(notes.filter((n) => n.branch !== "").map((n) => path.posix.dirname(n.rel)));
+  const read = (rel: string): string | null => {
+    try { return readFileSync(path.join(ctx.root, rel), "utf8"); } catch { return null; }
+  };
+  return planHubs({ notes: [...index.notes, ...added], folders: index.folders }, read, ctx.runDate)
+    .filter((w) => w.action === "updated" && w.text !== undefined && touched.has(path.posix.dirname(w.path)))
+    .map((w): PlanOp => ({ op: "modify", path: w.path, content: w.text ?? "" }));
 }
 
-async function agentStep(ctx: ItemContext, item: CaptureItem, text: string, sources: SourcesResult["sources"], fixed: Target[]): Promise<AgentStep | { error: string; strike: boolean; extra: Partial<ItemRecord> }> {
-  const scope = ctx.targets.readScope();
-  const prompt = buildPrompt({ vaultRoot: scope.root, targets: ctx.targets.targets(), fixedTargets: fixed.map((t) => t.slug), itemName: item.name, itemText: text, sources });
-  let res;
-  try {
-    res = await ctx.provider.run({
-      systemPrompt: prompt.systemPrompt, userPrompt: prompt.userPrompt, outputSchema: OUTPUT_SCHEMA,
-      readScope: scope, maxTurns: AGENT_MAX_TURNS, timeoutMs: AGENT_TIMEOUT_MS,
-    });
-  } catch (e) {
-    if (e instanceof AgentItemError) return { error: e.message, strike: true, extra: {} };
-    throw e; // ProviderUnavailable and anything unexpected stop the run
-  }
-  const reads = res.toolCalls.filter((c) => c.allowed).length;
-  const denied = res.toolCalls.length - reads;
-  for (const c of res.toolCalls) ctx.log(`  ${c.allowed ? "read" : "DENIED"} ${c.tool} ${c.path}`);
-  const extra: Partial<ItemRecord> = { reads, denied, usage: res.usage };
-  const raw = res.output ?? parseRawOutput(res.rawText);
-  const v = validateOutput(raw, {
-    canary: prompt.canary, nonces: [prompt.canary, prompt.blockNonce],
-    slugs: ctx.targets.targets().map((t) => t.slug), fixedTargets: fixed.map((t) => t.slug),
-  });
-  const inj = !!raw && typeof raw === "object" && (raw as Record<string, unknown>)["injection_suspected"] === true;
-  extra.injectionSuspected = inj;
-  if (!v.ok) return { error: `model output invalid: ${v.problems.join("; ")}`, strike: true, extra };
-  return { output: v.output, extra };
-}
-
-async function ingest(ctx: ItemContext, item: CaptureItem, text: string, out: Output, urls: string[], extra: Partial<ItemRecord>): Promise<ItemOutcome> {
-  const ext = path.extname(item.name).slice(1);
-  const stem = itemStem(item.name);
+async function ingest(ctx: ItemContext, item: CaptureItem, composed: Extract<Composed, { kind: "ready" }>, archivedRel: string, archivedLinkTarget: string, undo: () => void): Promise<ItemOutcome> {
+  const { notes } = composed;
   const added: string[] = [];
-  const removed: string[] = [];
   const reg = (rel: string): void => { ctx.vault.add(rel); added.push(rel); };
-  const unreg = (rel: string): void => { ctx.vault.remove(rel); removed.push(rel); };
-  // Names: archive first, then the resource, each registered so they can't collide (REQ-022).
-  const archiveName = ctx.vault.uniqueFileName(archiveBase(stem), ext, [item.rel]);
-  const archivedRel = `${ARCHIVE_CAPTURE_DIR}/${archiveName}`;
-  unreg(item.rel);
-  reg(archivedRel);
-  const slug = ctx.vault.uniqueStem(resourceSlugBase(out.title, stem));
-  const resourceRel = `30-resources/${slug}.md`;
-  reg(resourceRel);
-  const archivedLinkTarget = ext.toLowerCase() === "md" ? archiveName.slice(0, -3) : archiveName;
-  const chosen = out.targets.map((s) => ctx.targets.bySlug(s)).filter((t): t is Target => !!t);
-  const plan: PlanOp[] = [{
-    op: "create", path: resourceRel,
-    content: renderResource({ slug, date: ctx.runDate, description: out.description, summary: out.summary, takeaways: out.takeaways, targets: chosen.map((t) => t.slug), archivedLinkTarget, urls }),
-  }];
-  for (const t of chosen) {
-    const pre = await readFile(path.join(ctx.root, t.relPath), "utf8");
-    const edit = addBacklink(pre, slug);
-    if (edit.changed) plan.push({ op: "modify", path: t.relPath, content: edit.content });
+  const plan: PlanOp[] = notes.map((n) => ({ op: "create", path: n.rel, content: n.text }));
+  const hubs = hubOps(ctx, notes);
+  plan.push(...hubs);
+  // Side asks: raised in the same transaction, so a capture's notes and asks land or roll back together.
+  const askRels: string[] = [];
+  for (const a of composed.asks) {
+    const stem = ctx.vault.uniqueStem(`${ctx.runDate}-ask-${a.kind}-${a.note}`);
+    const rel = `${INBOX_DIR}/${stem}.md`;
+    reg(rel);
+    askRels.push(rel);
+    plan.push({ op: "create", path: rel, content: renderSideAsk({ stem, date: ctx.runDate, ask: a }) });
+  }
+  // Areas and projects get one back-link per note that names them.
+  const chosen = new Map<string, Target>();
+  for (const n of notes) for (const slug of n.targets) {
+    const t = ctx.targets.bySlug(slug);
+    if (t) chosen.set(t.relPath, t);
+  }
+  const backlinks: { relPath: string; slugs: string[] }[] = [];
+  for (const t of chosen.values()) {
+    let content = await readFile(path.join(ctx.root, t.relPath), "utf8");
+    const pre = content;
+    const slugs = notes.filter((n) => n.targets.includes(t.slug)).map((n) => n.slug);
+    for (const slug of slugs) content = addBacklink(content, slug).content;
+    if (content !== pre) plan.push({ op: "modify", path: t.relPath, content });
+    backlinks.push({ relPath: t.relPath, slugs });
   }
   const resolved = planResolvedAsks(item.name, ctx.asks, ctx.ledger, ctx.vault);
   plan.push(...resolved.ops);
   plan.push({ op: "move", src: item.rel, dst: archivedRel });
-  const allowed = new Set([resourceRel, item.rel, archivedRel, ...chosen.map((t) => t.relPath), ...resolved.ops.flatMap((o) => (o.op === "move" ? [o.src, o.dst] : []))]);
+  const allowed = new Set([
+    ...notes.map((n) => n.rel), ...hubs.flatMap((o) => (o.op === "modify" ? [o.path] : [])), ...askRels, item.rel, archivedRel, ...chosen.keys(),
+    ...resolved.ops.flatMap((o) => (o.op === "move" ? [o.src, o.dst] : [])),
+  ]);
   const askSrcs = resolved.ops.flatMap((o) => (o.op === "move" ? [o.src] : []));
+  const rels = notes.map((n) => n.rel);
   const record: ItemRecord = {
-    ...base(ctx, item), outcome: "ingested", resource: resourceRel, targets: chosen.map((t) => t.relPath), archived: archivedRel,
-    ...(resolved.dsts.length > 0 ? { asksArchived: resolved.dsts } : {}), ...extra,
+    ...base(ctx, item), outcome: "ingested", ...(rels[0] ? { resource: rels[0] } : {}), resources: rels, targets: [...chosen.keys()], archived: archivedRel,
+    ...(askRels.length > 0 ? { asksRaised: askRels } : {}), ...(resolved.dsts.length > 0 ? { asksArchived: resolved.dsts } : {}), ...composed.extra,
   };
   const res = await transact(
     ctx, item, plan, record,
     (txn) => checkIngest({
       kind: "ingest", root: ctx.root, runDate: ctx.runDate, vault: ctx.vault, itemRel: item.rel, itemName: item.name, itemSha: item.sha,
-      resourceRel, archivedRel, archivedLinkTarget, urls, targets: chosen, pre: txn.pre, resourceSlug: slug, ops: txn.journal.ops, allowed,
+      archivedRel, archivedLinkTarget, urls: composed.urls, notes: notes.map((n) => ({ rel: n.rel, slug: n.slug, unfiled: n.unfiled, targets: n.targets })),
+      hubs: hubs.flatMap((o) => (o.op === "modify" ? [o.path] : [])), askRels, backlinks, pre: txn.pre, ops: txn.journal.ops, allowed,
     }),
     async () => (await currentSha(ctx.root, { ...item, rel: archivedRel })) === item.sha,
   );
   if (!res.ok) {
     // Undo the in-memory index changes too.
     for (const r of added) ctx.vault.remove(r);
-    for (const r of removed) ctx.vault.add(r);
+    for (const n of notes) ctx.vault.remove(n.rel);
+    undo();
     for (const o of resolved.ops) if (o.op === "move") { ctx.vault.remove(o.dst); ctx.vault.add(o.src); }
-    return fail(ctx, item, res.reason, res.strike, extra);
+    return fail(ctx, item, res.reason, res.strike, composed.extra);
   }
   refreshAsks(ctx, askSrcs);
-  ctx.log(`ingested ${item.name} -> ${resourceRel} (${chosen.map((t) => t.slug).join(", ")})`);
-  return { kind: "ingested", record, resource: resourceRel };
+  ctx.log(`ingested ${item.name} -> ${rels.join(", ") || "(no new note)"}${askRels.length > 0 ? ` and ${String(askRels.length)} ask(s)` : ""}`);
+  return { kind: "ingested", record, resource: rels[0] ?? "", resources: rels };
 }
 
 /** Process one selected item. Throws ProviderUnavailable or RunAbort to stop the run. */
@@ -247,12 +241,30 @@ export async function processItem(ctx: ItemContext, item: CaptureItem): Promise<
     sources = fetched.sources;
   }
   const fixed = fixedTargets(text, ctx.vault, ctx.targets);
-  const step = await agentStep(ctx, item, text, sources, fixed);
-  if ("error" in step) return fail(ctx, item, step.error, step.strike, step.extra);
-  if (step.output.decision === "no_fit") {
-    return holdItem(ctx, item, { reason: "no-fit", closest: step.output.closest }, step.extra);
+  // Reserve the archive name first, so the notes' source links resolve to it (REQ-022).
+  const ext = path.extname(item.name).slice(1);
+  const stem = itemStem(item.name);
+  const archiveName = ctx.vault.uniqueFileName(archiveBase(stem), ext, [item.rel]);
+  const archivedRel = `${ARCHIVE_CAPTURE_DIR}/${archiveName}`;
+  const archivedLinkTarget = ext.toLowerCase() === "md" ? archiveName.slice(0, -3) : archiveName;
+  ctx.vault.remove(item.rel);
+  ctx.vault.add(archivedRel);
+  const undo = (): void => { ctx.vault.remove(archivedRel); ctx.vault.add(item.rel); };
+  let composed;
+  try {
+    composed = await composeNotes({
+      root: ctx.root, runDate: ctx.runDate, provider: ctx.provider, vault: ctx.vault, research: ctx.research ?? noResearch,
+      readScope: ctx.targets.readScope(), itemName: item.name, itemStem: stem, itemText: text, sources, targets: ctx.targets.targets(),
+      fixedTargets: fixed.map((t) => t.slug), archivedRel, archivedLinkTarget, urls, log: ctx.log,
+    });
+  } catch (e) {
+    undo();
+    throw e; // ProviderUnavailable and anything unexpected stop the run
   }
-  return ingest(ctx, item, text, step.output, urls, step.extra);
+  if (composed.kind !== "ready") undo();
+  if (composed.kind === "fail") return fail(ctx, item, composed.error, composed.strike, composed.extra);
+  if (composed.kind === "hold") return holdItem(ctx, item, composed.details, composed.extra);
+  return ingest(ctx, item, composed, archivedRel, archivedLinkTarget, undo);
 }
 
 // --- The run (DES-001, DES-002) -------------------------------------------

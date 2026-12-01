@@ -20,7 +20,14 @@ export interface ItemRecord {
   reason?: string;
   /** True for failures that count toward the 3-strike ask (DES-016). */
   strike?: boolean;
+  /** The first note written, kept for the Notion connector's one-resource view. */
   resource?: string;
+  /** Every note this capture produced (one capture, one to five notes). */
+  resources?: string[];
+  /** Side asks raised while ingesting: an overlap addition or a branch proposal. */
+  asksRaised?: string[];
+  /** Model calls per stage (plan, place, draft, review). */
+  stageCalls?: Record<string, number>;
   targets?: string[];
   archived?: string;
   ask?: string;
@@ -28,6 +35,7 @@ export interface ItemRecord {
   reads?: number;
   denied?: number;
   injectionSuspected?: boolean;
+  /** Tokens, cost and the number of calls, summed over every model call for this item. */
   usage?: Record<string, number>;
 }
 

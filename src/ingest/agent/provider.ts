@@ -9,11 +9,16 @@ export interface ReadScope {
   excluded: string[];
 }
 
+/** The pipeline step a call belongs to (#52). Fakes dispatch on it; the real provider ignores it. */
+export type Stage = "plan" | "place" | "draft" | "review";
+
 export interface AgentRequest {
+  stage: Stage;
   systemPrompt: string;
   userPrompt: string;
   outputSchema: JsonSchema;
-  readScope: ReadScope;
+  /** What the agent may read, or null for a call with no tools at all (plan and review). */
+  readScope: ReadScope | null;
   maxTurns: number;
   timeoutMs: number;
 }
