@@ -1,0 +1,3 @@
+ts	phase	decision	why	evidence	result
+2026-12-01T13:04:01Z	start	goal: issue #52, ingester writes full reviewed MECE notes; stop at verified, PR for maintainer	unattended trellis run on branch trellis/52-*; fast-forwarded onto origin/trellis/51-* (PR #57, not draft)	issue #52, #49	open
+2026-12-01T13:04:01Z	design	add optional `kind:` (concept|how-to|reference) to the note standard; a kind may drop sections by a fixed table	issue allows dropping sections by a documented rule per kind; know check required all 7	test/know/check.test.ts kind test; src/know/domain/model.ts OPTIONAL_SECTIONS	tests green

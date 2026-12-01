@@ -55,4 +55,14 @@ export const HUB_END = "<!-- know:children:end -->";
 export const NOTE_TYPES = ["project", "area", "resource", "feedback", "reference", "daily", "vision", "hub"] as const;
 export const REQUIRED_FIELDS = ["name", "description", "type", "created", "updated"] as const;
 export const RESOURCE_SECTIONS = ["what it is", "why it matters", "how it works", "how to apply", "worked example", "limits", "sources"] as const;
+/**
+ * The kind of a resource note, in optional `kind:` frontmatter. A kind may drop the
+ * sections that don't suit it (#52); no `kind` means all seven are required.
+ */
+export const NOTE_KINDS = ["concept", "how-to", "reference"] as const;
+export const OPTIONAL_SECTIONS: Record<(typeof NOTE_KINDS)[number], readonly string[]> = {
+  "how-to": [],
+  concept: ["how to apply"],
+  reference: ["how it works", "how to apply"],
+};
 export const HUB_SECTIONS = ["scope", "children", "known gaps"] as const;

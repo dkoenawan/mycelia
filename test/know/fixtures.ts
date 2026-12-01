@@ -9,6 +9,7 @@ export interface Opts {
   sections?: readonly string[];
   extra?: string;
   created?: string;
+  kind?: string;
 }
 
 /** Six words that no other note's defaults share, so default notes never trip the overlap check. */
@@ -21,6 +22,7 @@ export function resource(name: string, opts: Opts = {}): string {
   const fm = [
     "---", `name: ${name}`, `description: ${opts.desc ?? uniq(name, "word")}`, `type: ${opts.type ?? "resource"}`, `created: ${opts.created ?? "2026-09-01"}`, "updated: 2026-09-01",
   ];
+  if (opts.kind) fm.push(`kind: ${opts.kind}`);
   if (opts.scope !== null) fm.push(`scope: ${opts.scope ?? uniq(name, "scope")}`);
   if (opts.related) fm.push(`related: [${opts.related.join(", ")}]`);
   fm.push("---", "");
