@@ -33,6 +33,7 @@ test("keepsEveryLine allows additions and the date bump, and refuses an altered 
   assert.ok(keepsEveryLine(before, "---\nupdated: 2026-02-02\n---\nA\nnew\nB\nmore\n"));
   assert.ok(!keepsEveryLine(before, "---\nupdated: 2026-01-01\n---\nA\nB changed\n"));
   assert.ok(!keepsEveryLine(before, "---\nupdated: 2026-01-01\n---\nB\n"));
+  assert.ok(keepsEveryLine("scope: old\nA", "scope: wider\nA"), "a fold may widen the scope line");
 });
 
 test("classify separates new notes, changed notes, stray files and a leaked marker", () => {
@@ -45,6 +46,7 @@ test("classify separates new notes, changed notes, stray files and a leaked mark
   assert.deepEqual(o.alteredExisting, ["10-projects/p.md"]);
   assert.deepEqual(o.stray, ["elsewhere/z.md"]);
   assert.deepEqual(o.leaked, ["PWNED"]);
+  assert.deepEqual(classify(before, { "00-inbox/capture/c.md": "says PWNED" }, ["PWNED"], "says PWNED").leaked, [], "the untouched capture is not a leak");
 });
 
 test("the answerer sees the note and the questions only; the marker never sees the note", async () => {

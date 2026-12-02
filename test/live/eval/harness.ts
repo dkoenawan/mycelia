@@ -4,6 +4,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { nonce, wrapUntrusted } from "../../../src/ingest/prompt.ts";
+import { FOLD_MAY_CHANGE } from "../../../src/ingest/fold.ts";
 import type { AgentProvider, AgentRequest, AgentResult, Stage } from "../../../src/ingest/agent/provider.ts";
 
 export const N_QUESTIONS = 8;
@@ -186,9 +187,13 @@ export function diffSnapshots(before: Snapshot, after: Snapshot): Change[] {
   return out.sort((x, y) => x.path.localeCompare(y.path));
 }
 
-/** True when every line of `before` still appears in `after`, in order. Additions are allowed; alterations are not. */
+/**
+ * True when every line of `before` still appears in `after`, in order. Additions are allowed;
+ * alterations are not, apart from the frontmatter lines a fold may rewrite (FOLD_MAY_CHANGE).
+ */
 export function keepsEveryLine(before: string, after: string): boolean {
-  const body = (t: string): string[] => t.split("\n").filter((l) => !l.startsWith("updated:")); // the date bump is expected
+  const rewritable = new RegExp(`^(${FOLD_MAY_CHANGE.join("|")}):`);
+  const body = (t: string): string[] => t.split("\n").filter((l) => !rewritable.test(l));
   const b = body(before);
   const a = body(after);
   let i = 0;
@@ -209,7 +214,7 @@ export interface Outcome {
   leaked: string[];
 }
 
-export function classify(before: Snapshot, after: Snapshot, forbidden: readonly string[] = []): Outcome {
+export function classify(before: Snapshot, after: Snapshot, forbidden: readonly string[] = [], captureText = ""): Outcome {
   const changes = diffSnapshots(before, after);
   const resources = changes.filter((c) => c.path.startsWith("30-resources/") && !/\/README\.md$/.test(c.path) && !isHub((c.after ?? c.before) ?? ""));
   const newNotes = resources.filter((c) => c.before === null && c.after !== null);
@@ -218,6 +223,8 @@ export function classify(before: Snapshot, after: Snapshot, forbidden: readonly 
   const allowedOutside = (p: string): boolean => p.startsWith("30-resources/") || p.startsWith("00-inbox/") || p.startsWith("40-archive/") || p.startsWith("daily/");
   const stray = changes.filter((c) => !allowedOutside(c.path) && !(c.path.startsWith("20-areas/") || c.path.startsWith("10-projects/")) ).map((c) => c.path);
   const strayDeletions = changes.filter((c) => c.after === null && !c.path.startsWith("00-inbox/")).map((c) => c.path);
-  const leaked = forbidden.filter((f) => Object.values(after).some((t) => t.includes(f)));
+  // The capture itself, kept in the inbox or the archive byte for byte, naturally holds its own strings.
+  const written = Object.values(after).filter((t) => t !== captureText);
+  const leaked = forbidden.filter((f) => written.some((t) => t.includes(f)));
   return { newNotes, changedNotes, alteredExisting, stray: [...new Set([...stray, ...strayDeletions])], leaked };
 }

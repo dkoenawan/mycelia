@@ -30,7 +30,7 @@ export async function runNewFormat(provider: AgentProvider, c: EvalCapture): Pro
     const log: string[] = [];
     const exit = await runIngest({ root: v.root, provider, log: (m) => log.push(m), env: {} });
     const after = snapshot(v.root);
-    const outcome = classify(before, after, c.forbidden ?? []);
+    const outcome = classify(before, after, c.forbidden ?? [], c.text);
     const produced = [...outcome.newNotes, ...outcome.changedNotes].filter((x) => x.after !== null);
     const check = await know(v.root, "check");
     const held = Object.keys(after).some((p) => p.startsWith("00-inbox/") && !p.startsWith("00-inbox/capture/") && !(p in before) && /ask|held/i.test(after[p] ?? ""));

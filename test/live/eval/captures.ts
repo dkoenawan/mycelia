@@ -164,18 +164,16 @@ the burger can be held and eaten without falling apart.
 
 ## Why it matters
 
-A burger built in the wrong order goes soggy or slides apart before the first bite, and a cold
-bun cools the patty fast.
+A burger built in the wrong order goes soggy or slides apart before the first bite.
 
 ## How it works
 
 Wet toppings soak into bread, so the order puts a barrier between wet and bun. Cheese melts best
-on a hot patty, so it goes on as soon as the patty comes off the heat. The bun is warmed so it
-does not pull heat out of the meat.
+on a hot patty, so it goes on as soon as the patty comes off the heat.
 
 ## How to apply
 
-1. Warm the bun halves cut side down in a dry pan for 30 seconds.
+1. Open the bun and have the toppings ready before the patty comes off the heat.
 2. Spread sauce on the bottom half, add lettuce as a barrier, then the patty with cheese.
 3. Put tomato and pickle on top of the patty, never directly on the bun, then close with the top bun.
 4. Serve within two minutes.
