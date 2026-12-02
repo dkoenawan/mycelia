@@ -3,6 +3,7 @@
 //
 //   mycelia know check     report problems against the note standard (changes nothing)
 //   mycelia know hubs      rebuild each hub's generated children list
+//   mycelia know migrate plan | apply   move a flat vault onto the note standard (#54)
 //   mycelia know map [l1] | find "words" | near slug | open slug [heading]
 //                          the bounded reader (#51); --session <id> keeps the budget across calls
 //
@@ -10,6 +11,8 @@
 // that found nothing or hit the session limit; 2 usage error. Never runs git add or commit.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import type { AgentProvider } from "../ingest/agent/provider.ts";
+import type { ResearchPort } from "../ingest/research.ts";
 import { VaultIndex } from "../ingest/vault.ts";
 import { REPO_ROOT } from "../lib/paths.ts";
 import { utcDate } from "../lib/dates.ts";
@@ -29,6 +32,8 @@ export const USAGE = [
   '  find "words"          up to 8 notes, never their text (cap 500)',
   "  near slug             parent, siblings or children, related, links (cap 500)",
   "  open slug [heading]   one note, or its outline and first section (cap 2,500)",
+  "  migrate plan          propose an action per resource note into .state/know/ (writes nothing else)",
+  "  migrate apply [--dry-run] [--only <slug>]   apply the edited plan, one entry at a time",
   "  The four readers share a session budget of 12,000 tokens and 5 opens.",
   "  --session <id> (or MYCELIA_KNOW_SESSION) keeps it across calls; without one each call starts fresh.",
 ].join("\n");
@@ -42,6 +47,12 @@ export interface KnowDeps {
   session?: string | undefined;
   out: (line: string) => void;
   err: (line: string) => void;
+  /** `migrate` only (#54): the model, the clock and the environment. Tests inject fakes; the CLI leaves them unset. */
+  provider?: (() => AgentProvider) | undefined;
+  now?: (() => Date) | undefined;
+  env?: NodeJS.ProcessEnv | undefined;
+  onApplyStep?: ((i: number) => Promise<void> | void) | undefined;
+  research?: ResearchPort | undefined;
 }
 
 export function defaultDeps(): KnowDeps {
@@ -112,6 +123,7 @@ export function run(args: string[], deps: KnowDeps = defaultDeps()): Promise<num
     case "check": return Promise.resolve(cmdCheck(rest, deps));
     case "hubs": return Promise.resolve(cmdHubs(rest, deps));
     case "map": case "find": case "near": case "open": return Promise.resolve(cmdRead(cmd, rest, deps));
+    case "migrate": return import("../migrate/cli.ts").then((m) => m.run(rest, deps));
     default:
       deps.err(USAGE);
       return Promise.resolve(EXIT.usage);

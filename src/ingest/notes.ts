@@ -63,6 +63,8 @@ export interface ComposeInput {
   archivedLinkTarget: string;
   urls: readonly string[];
   log: (msg: string) => void;
+  /** Migration (#54) only: every new note goes in this branch ("" = unfiled), never folds, and the first keeps this slug. */
+  migrate?: { branch: string; reuseSlug: string; /** Notes this run replaces: left out of the index, so the new note isn't judged against its own earlier version. */ removed: readonly string[] };
 }
 
 export interface PlannedNote {
@@ -237,10 +239,13 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
 
   // 3. Overlap: look each topic up before anything is written (code, not the model).
   const index = readIndex(i.root);
+  if (i.migrate) index.notes = index.notes.filter((n) => !i.migrate?.removed.includes(n.path));
   const resources = index.notes.filter((n) => n.kind === "resource" && n.fm?.["type"] !== "hub");
   const search = new SearchIndex(resources);
   const candidates = plan.topics.map((topic) => search.rank(`${topic.title} ${topic.covers}`, NEIGHBOUR_LIMIT).map((h) => h.note));
   const branches = branchList(index);
+  // Migration: the plan's branch is the only one, and it may not have a hub yet (apply creates it in the same transaction).
+  if (i.migrate && i.migrate.branch !== "" && !branches.some((b) => b.name === i.migrate?.branch)) branches.push({ name: i.migrate.branch, description: "(the branch these notes are migrating into)" });
 
   // 4. Place: fragment or thing. Sees the vault (read-only), never the web.
   const placePrompt = buildPrompt("place", (w) => [
@@ -257,10 +262,11 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
     ]), "",
     ...sourceBlocks(i, w, researched),
   ]);
-  const placed = await call(i, t, "place", placePrompt, PLACE_SCHEMA, i.readScope, (raw) => validatePlace(raw, {
+  const placedRaw = await call(i, t, "place", placePrompt, PLACE_SCHEMA, i.readScope, (raw) => validatePlace(raw, {
     ...nonceSet(placePrompt), topics: plan.topics.length, targetSlugs: i.targets.map((x) => x.slug), fixedTargets: i.fixedTargets,
     resourceSlugs: resources.map((n) => n.slug), branches: branches.map((b) => b.name),
   }));
+  const placed = i.migrate ? { ...placedRaw, placements: placedRaw.placements.map((p) => (p.decision === "fold" ? p : { ...p, branch: i.migrate?.branch ?? "", proposedBranch: "" })) } : placedRaw;
 
   const asks: SideAsk[] = [];
   const fresh: Fresh[] = [];
@@ -272,6 +278,9 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
       const topic = plan.topics[p.topic];
       if (!topic) continue;
       t.scopes.push({ topic: topic.title, decision: p.decision, reason: p.reason });
+      if (p.decision === "fold" && i.migrate) {
+        throw new Stop({ kind: "fail", error: `another note (${p.owner}) owns "${topic.title}"; change the plan (merge or retire) instead of rebuilding`, strike: false, extra: extraOf(t) });
+      }
       if (p.decision === "fold") {
         const owner = resources.find((n) => n.slug === p.owner);
         const addition = sanitize(p.addition, urls).trim();
@@ -285,7 +294,8 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
       }
       const widened = p.decision === "widen";
       const view = widened ? { title: p.widenedTitle, covers: p.widenedCovers, questions: topic.questions } : topic;
-      const slug = i.vault.uniqueStem(resourceSlugBase(view.title, i.itemStem));
+      const reuse = i.migrate !== undefined && fresh.length === 0 && i.migrate.reuseSlug !== "" && i.vault.stemPaths(i.migrate.reuseSlug).length === 0;
+      const slug = reuse && i.migrate ? i.migrate.reuseSlug : i.vault.uniqueStem(resourceSlugBase(view.title, i.itemStem));
       const rel = p.branch ? `30-resources/${p.branch}/${slug}.md` : `30-resources/${slug}.md`;
       i.vault.add(rel);
       reserved.push(rel);
@@ -301,7 +311,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
       if ("hold" in note) { release(); return { kind: "hold", details: note.hold, extra: extraOf(t) }; }
       accepted.push(noteFromText(f.rel, note.planned.text, "resource", f.placement.branch ? f.placement.branch.split("/") : []));
       notes.push(note.planned);
-      if (f.placement.branch === "") asks.push({ kind: "branch", note: f.slug, text: sanitize(f.placement.proposedBranch, [], { singleLine: true }), archivedLinkTarget: i.archivedLinkTarget });
+      if (f.placement.branch === "" && !i.migrate) asks.push({ kind: "branch", note: f.slug, text: sanitize(f.placement.proposedBranch, [], { singleLine: true }), archivedLinkTarget: i.archivedLinkTarget });
     }
 
     // 6. Fold: add to the owner, additively, or raise one ask.

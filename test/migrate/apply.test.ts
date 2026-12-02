@@ -1,0 +1,312 @@
+// `know migrate apply` end to end on a fictional flat vault, with a scripted model (#54).
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import path from "node:path";
+import os from "node:os";
+import { run } from "../../src/know/cli.ts";
+import { unresolvedLinks } from "../../src/migrate/links.ts";
+import { FakeResearch } from "../../src/ingest/research.ts";
+import { flatVault, harness, snapshot } from "../helpers/migrate.ts";
+import { know } from "../know/fixtures.ts";
+import { parsePlan, PLAN_REL } from "../../src/migrate/model.ts";
+import { readIndex } from "../../src/know/adapters/disk.ts";
+
+const THIN = { thin: ["ledger-habits"] };
+
+async function planned(root: string, opts: Parameters<typeof harness>[1] = THIN): Promise<ReturnType<typeof harness>> {
+  const h = harness(root, opts);
+  assert.equal(await run(["migrate", "plan"], h), 0, h.stderr.join("\n"));
+  return h;
+}
+
+const actionOf = (root: string): Record<string, string> => {
+  const parsed = parsePlan(readFileSync(path.join(root, PLAN_REL), "utf8"), new Set(["baking", "career-notes"]));
+  assert.ok(parsed.ok, parsed.ok ? "" : parsed.problems.join("\n"));
+  return Object.fromEntries(parsed.plan.entries.map((e) => [e.slug, e.action]));
+};
+
+/** Edit one entry's lines in the plan file (the operator's job). */
+function editPlan(root: string, fn: (text: string) => string): void {
+  const f = path.join(root, PLAN_REL);
+  writeFileSync(f, fn(readFileSync(f, "utf8")));
+}
+
+test("plan proposes one action per resource and the branches, and writes only the plan file", async () => {
+  const v = flatVault();
+  try {
+    const before = snapshot(v.root);
+    await planned(v.root);
+    assert.deepEqual(snapshot(v.root), before);
+    assert.deepEqual(actionOf(v.root), {
+      "agentic-planning": "rebuild", "always-name-the-owner": "move", "loaf-shaping": "keep", "crumb-guide": "move", "huge-note": "split",
+      "ledger-habits": "rewrite", "old-stub": "rewrite", "pantry-notes": "move", "tiny-stub": "retire", "crumb-primer": "merge",
+    });
+    const text = readFileSync(path.join(v.root, PLAN_REL), "utf8");
+    assert.match(text, /branches:\n {2}- path: career-notes/);
+    assert.match(text, /questions:\n {6}- What is the underlying concept\?/);
+  } finally { v.done(); }
+});
+
+test("plan run twice on an unchanged vault gives the same plan and asks the model nothing the second time", async () => {
+  const v = flatVault();
+  try {
+    const h = await planned(v.root);
+    const first = readFileSync(path.join(v.root, PLAN_REL), "utf8");
+    const calls = h.fake.requests.length;
+    assert.ok(calls > 0);
+    const h2 = harness(v.root, THIN);
+    assert.equal(await run(["migrate", "plan"], h2), 0);
+    assert.equal(h2.fake.requests.length, 0);
+    assert.equal(readFileSync(path.join(v.root, PLAN_REL), "utf8"), first);
+    // A changed note is asked about again; the operator's edit to an unchanged note's questions is kept.
+    editPlan(v.root, (t) => t.replace("      - What is Old stub?\n", ""));
+    writeFileSync(path.join(v.root, "30-resources/ledger-habits.md"), `${readFileSync(path.join(v.root, "30-resources/ledger-habits.md"), "utf8")}One more line.\n`);
+    const h3 = harness(v.root, THIN);
+    assert.equal(await run(["migrate", "plan"], h3), 0);
+    assert.equal(h3.fake.requests.length, 1);
+    assert.ok(!readFileSync(path.join(v.root, PLAN_REL), "utf8").includes("What is Old stub?"));
+  } finally { v.done(); }
+});
+
+test("plan drops a question that holds a machine detail, and counts it", async () => {
+  const v = flatVault();
+  try {
+    const h = harness(v.root, THIN);
+    const inner = h.fake;
+    const orig = inner.run.bind(inner);
+    inner.run = async (req) => {
+      const r = await orig(req);
+      if (req.stage !== "plan" || !JSON.stringify(req.userPrompt).includes("ledger-habits")) return r;
+      const o = r.output as { open_questions: string[] };
+      return { ...r, output: { ...o, open_questions: ["How does 10.0.0.12 serve the ledger?", ...o.open_questions] } };
+    };
+    assert.equal(await run(["migrate", "plan"], h), 0);
+    const text = readFileSync(path.join(v.root, PLAN_REL), "utf8");
+    assert.ok(!text.includes("10.0.0.12"));
+    assert.match(text, /questions_dropped: 1/);
+  } finally { v.done(); }
+});
+
+test("apply --dry-run prints every write, writes nothing and sends nothing to a model", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    const before = snapshot(v.root, () => false);
+    const h = harness(v.root, THIN);
+    assert.equal(await run(["migrate", "apply", "--dry-run"], h), 0);
+    assert.deepEqual(snapshot(v.root, () => false), before);
+    assert.equal(h.fake.requests.length, 0);
+    const out = h.stdout.join("\n");
+    assert.match(out, /move crumb-guide/);
+    assert.match(out, /move 30-resources\/crumb-guide\.md -> 30-resources\/career-notes\/crumb-guide\.md/);
+    assert.match(out, /rebuild agentic-planning[\s\S]*source: 40-archive\/capture\/agentic-post\.md/);
+    assert.match(out, /web search may be sent only these questions:\n {4}- What is the underlying concept\?/);
+    assert.match(out, /retire tiny-stub[\s\S]*move 30-resources\/tiny-stub\.md -> 40-archive\/notes\/tiny-stub-2026-12-03\.md/);
+    assert.match(out, /new branch career-notes/);
+  } finally { v.done(); }
+});
+
+test("apply: know check is clean and no link that resolved before is broken", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    const original = snapshot(v.root);
+    const unresolvedBefore = unresolvedLinks(v.root);
+    const h = harness(v.root, THIN);
+    const code = await run(["migrate", "apply"], h);
+    assert.equal(code, 0, `${h.stdout.join("\n")}\n${h.stderr.join("\n")}`);
+    for (const k of unresolvedLinks(v.root)) assert.ok(unresolvedBefore.has(k), `broken: ${k}`);
+    assert.deepEqual((await know(v.root, "check")).lines, [`know check: ${String(readIndex(v.root).notes.filter((n) => n.kind === "resource").length)} resource notes, 0 problems`]);
+    const after = snapshot(v.root);
+    // Old versions are kept, byte for byte, under a name that doesn't clash.
+    assert.equal(after["40-archive/notes/agentic-planning-2026-12-03.md"], original["30-resources/agentic-planning.md"]);
+    assert.equal(after["40-archive/notes/ledger-habits-2026-12-03.md"], original["30-resources/ledger-habits.md"]);
+    assert.equal(after["40-archive/notes/tiny-stub-2026-12-03.md"], original["30-resources/tiny-stub.md"]);
+    assert.equal(after["40-archive/notes/crumb-primer-2026-12-03.md"], original["30-resources/crumb-primer.md"]);
+    // A correction is moved, never rewritten.
+    assert.equal(after["30-resources/career-notes/always-name-the-owner.md"], original["30-resources/always-name-the-owner.md"]);
+    assert.equal(after["30-resources/baking/loaf-shaping.md"], original["30-resources/baking/loaf-shaping.md"]);
+    // Rebuilt, rewritten and merged notes keep their names; the split makes two.
+    for (const s of ["agentic-planning", "ledger-habits", "crumb-guide", "huge-note"]) assert.ok(after[`30-resources/career-notes/${s}.md`], s);
+    assert.equal(Object.keys(after).filter((k) => /^30-resources\/career-notes\/(huge-note|pickling-vegetables)/.test(k)).length >= 2, true);
+    assert.ok(after["30-resources/career-notes/career-notes.md"]?.includes("[[crumb-guide]]"));
+    // The area link follows the note, and a link to a merged note now points at its owner.
+    assert.ok(!after["20-areas/journal.md"]?.includes("[[crumb-primer]]"));
+    assert.ok(after["20-areas/journal.md"]?.includes("[[crumb-guide]]"));
+    assert.equal(h.stdout.filter((l) => /^(BLOCKED|FAILED)/.test(l)).length, 0, h.stdout.join("\n"));
+  } finally { v.done(); }
+});
+
+test("apply twice: the second run finds every entry already done and changes nothing", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    assert.equal(await run(["migrate", "apply"], harness(v.root, THIN)), 0);
+    const done = snapshot(v.root);
+    const h = harness(v.root, THIN);
+    assert.equal(await run(["migrate", "apply"], h), 0);
+    assert.equal(h.fake.requests.length, 0);
+    assert.deepEqual(snapshot(v.root), done);
+    assert.match(h.stdout.join("\n"), /9 already done, 1 kept/);
+  } finally { v.done(); }
+});
+
+test("--only applies one entry and leaves the rest", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    const before = snapshot(v.root);
+    const h = harness(v.root, THIN);
+    assert.equal(await run(["migrate", "apply", "--only", "pantry-notes"], h), 0);
+    const after = snapshot(v.root);
+    const changed = Object.keys({ ...before, ...after }).filter((k) => before[k] !== after[k]).sort();
+    assert.deepEqual(changed, ["30-resources/career-notes/career-notes.md", "30-resources/career-notes/pantry-notes.md", "30-resources/pantry-notes.md"]);
+    assert.equal(await run(["migrate", "apply", "--only", "nope"], harness(v.root)), 2);
+  } finally { v.done(); }
+});
+
+test("apply refuses while the ingester holds its lock, and changes nothing", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    mkdirSync(path.join(v.root, ".state/ingest-inbox"), { recursive: true });
+    writeFileSync(path.join(v.root, ".state/ingest-inbox/lock"), `${JSON.stringify({ pid: process.pid, hostname: os.hostname(), started: new Date().toISOString() })}\n`);
+    const before = snapshot(v.root, () => false);
+    const h = harness(v.root, THIN, { now: () => new Date() });
+    assert.equal(await run(["migrate", "apply"], h), 3);
+    assert.match(h.stderr.join("\n"), /ingester holds its lock/);
+    assert.deepEqual(snapshot(v.root, () => false), before);
+  } finally { v.done(); }
+});
+
+test("an operator correction is never given to a model, even if the plan says rewrite", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    editPlan(v.root, (t) => t.replace(/(slug: always-name-the-owner[\s\S]*?action: )move/, "$1rewrite").replace(/(slug: always-name-the-owner[\s\S]*?\n {4}to: [a-z-]+\n)/, "$1    questions: []\n"));
+    const before = readFileSync(path.join(v.root, "30-resources/always-name-the-owner.md"), "utf8");
+    const h = harness(v.root, THIN);
+    assert.equal(await run(["migrate", "apply", "--only", "always-name-the-owner"], h), 1);
+    assert.match(h.stdout.join("\n"), /BLOCKED rewrite always-name-the-owner: blocked \(an operator correction/);
+    assert.equal(h.fake.requests.length, 0);
+    assert.equal(readFileSync(path.join(v.root, "30-resources/always-name-the-owner.md"), "utf8"), before);
+  } finally { v.done(); }
+});
+
+test("a note edited after the plan is refused, not overwritten", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    const f = path.join(v.root, "30-resources/ledger-habits.md");
+    writeFileSync(f, `${readFileSync(f, "utf8")}An edit made by hand.\n`);
+    const h = harness(v.root, THIN);
+    assert.equal(await run(["migrate", "apply", "--only", "ledger-habits"], h), 1);
+    assert.match(h.stdout.join("\n"), /changed after the plan was made/);
+    assert.ok(readFileSync(f, "utf8").includes("An edit made by hand."));
+  } finally { v.done(); }
+});
+
+test("a rewrite sends only the questions left in the plan", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    const research = new FakeResearch(null);
+    const h = harness(v.root, THIN, { research });
+    assert.equal(await run(["migrate", "apply", "--only", "ledger-habits"], h), 0, h.stdout.join("\n"));
+    assert.deepEqual(research.requests[0]?.topics.flatMap((t) => t.questions), ["What is the underlying concept?", "What is Ledger habits?"]);
+    assert.deepEqual(research.requests[0]?.openQuestions, []);
+  } finally { v.done(); }
+  const w = flatVault();
+  try {
+    await planned(w.root);
+    editPlan(w.root, (t) => t.replace(/(slug: ledger-habits[\s\S]*?questions:\n)( {6}- [^\n]*\n)+/, "$1"));
+    const research = new FakeResearch(null);
+    const h = harness(w.root, THIN, { research });
+    assert.equal(await run(["migrate", "apply", "--only", "ledger-habits"], h), 0, h.stdout.join("\n"));
+    assert.deepEqual(research.requests[0]?.topics.flatMap((t) => t.questions), [], "the operator deleted both");
+  } finally { w.done(); }
+});
+
+test("retire points links at its redirect, or is blocked while notes link to it", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    editPlan(v.root, (t) => t.replace(/(slug: old-stub[\s\S]*?action: )rewrite/, "$1retire").replace(/(slug: old-stub[\s\S]*?\n {4}to: [a-z-]+\n)/, "$1"));
+    const h = harness(v.root, THIN);
+    await run(["migrate", "apply", "--only", "old-stub"], h);
+    assert.match(h.stdout.join("\n"), /BLOCKED retire old-stub: blocked \(1 note links to \[\[old-stub\]\] \(20-areas\/journal\.md\)/);
+    assert.ok(existsSync(path.join(v.root, "30-resources/old-stub.md")));
+    editPlan(v.root, (t) => t.replace(/(slug: old-stub\n)/, "$1    redirect: pantry-notes\n"));
+    const h2 = harness(v.root, THIN);
+    assert.equal(await run(["migrate", "apply", "--only", "old-stub"], h2), 0, h2.stdout.join("\n"));
+    assert.ok(!existsSync(path.join(v.root, "30-resources/old-stub.md")));
+    assert.ok(readFileSync(path.join(v.root, "20-areas/journal.md"), "utf8").includes("[[pantry-notes]]"));
+  } finally { v.done(); }
+});
+
+test("a branch named for an existing note is refused: its hub would make the name ambiguous", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    editPlan(v.root, (t) => t.replaceAll("career-notes", "career"));
+    const h = harness(v.root, THIN);
+    assert.equal(await run(["migrate", "apply", "--only", "pantry-notes"], h), 1);
+    assert.match(h.stdout.join("\n"), /hub named \[\[career\]\]/);
+    assert.ok(existsSync(path.join(v.root, "30-resources/pantry-notes.md")));
+  } finally { v.done(); }
+});
+
+test("an invalid plan is listed in full and nothing is changed", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    editPlan(v.root, (t) => t.replace("action: keep", "action: frobnicate").replace(/(slug: pantry-notes[\s\S]*?to: )career-notes/, "$1elsewhere").replace("slug: tiny-stub", "slug: tiny-stub\n    to: ghost-branch\n    x: 1"));
+    const before = snapshot(v.root, () => false);
+    const h = harness(v.root, THIN);
+    assert.equal(await run(["migrate", "apply"], h), 2);
+    const err = h.stderr.join("\n");
+    assert.match(err, /unknown action "frobnicate"/);
+    assert.match(err, /branch "elsewhere" doesn't exist/);
+    assert.deepEqual(snapshot(v.root, () => false), before);
+  } finally { v.done(); }
+});
+
+// --- The crash gate: kill apply at any operation, rerun, get the uninterrupted vault ---
+
+const CHILD = path.join(import.meta.dirname, "..", "helpers", "migrate-child.ts");
+
+test("killing apply at an operation and rerunning gives the same vault as an uninterrupted run", async () => {
+  const ref = flatVault();
+  let steps = 0;
+  let want: Record<string, string>;
+  try {
+    await planned(ref.root);
+    const h = harness(ref.root, THIN, { onApplyStep: () => { steps++; } });
+    assert.equal(await run(["migrate", "apply"], h), 0, h.stdout.join("\n"));
+    want = snapshot(ref.root);
+  } finally { ref.done(); }
+  assert.ok(steps > 20, `expected a run with many operations, got ${String(steps)}`);
+  for (const k of [0, 1, 3, Math.floor(steps / 3), Math.floor(steps / 2), steps - 2, steps - 1]) {
+    const v = flatVault();
+    try {
+      await planned(v.root);
+      const child = spawnSync(process.execPath, [CHILD, v.root, String(k)], { encoding: "utf8" });
+      assert.equal(child.signal, "SIGKILL", `killed at ${String(k)}: ${child.stderr}`);
+      const h = harness(v.root, THIN);
+      assert.equal(await run(["migrate", "apply"], h), 0, `rerun after kill at ${String(k)}\n${h.stdout.join("\n")}\n${h.stderr.join("\n")}`);
+      assert.deepEqual(snapshot(v.root), want, `kill at operation ${String(k)}`);
+      assert.equal(existsSync(path.join(v.root, ".state/ingest-inbox/journal.json")), false);
+    } finally { v.done(); }
+  }
+});
+
+test("the runbook and the reference name every step and command the CLI has", () => {
+  const book = readFileSync(path.join(import.meta.dirname, "../../docs/how-to/migrate-resources.md"), "utf8");
+  for (const s of ["Update the checkout", "Pause the capture job", "Plan", "Edit the plan", "Dry-run", "Apply one entry", "Apply the rest", "Rebuild the hubs and check", "Resume the capture job"]) assert.match(book, new RegExp(`^## \\d\\. ${s}`, "m"));
+  for (const c of ["know migrate plan", "know migrate apply --dry-run", "know migrate apply --only", "know hubs", "know check"]) assert.ok(book.includes(c), c);
+  // Each step says what good looks like.
+  assert.equal((book.match(/^Good:/gm) ?? []).length, 9);
+  assert.ok(!/\/home\/|\/Users\//.test(book));
+});

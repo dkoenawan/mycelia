@@ -82,8 +82,8 @@ async function rollbackOrAbort(ctx: ItemContext, txn: Txn): Promise<void> {
 }
 
 /** Journal, apply, then commit with `record` if `check` finds nothing; otherwise roll back. */
-async function transact(
-  ctx: ItemContext, item: CaptureItem, plan: PlanOp[], record: ItemRecord,
+export async function transact(
+  ctx: ItemContext, item: Pick<CaptureItem, "name" | "sha">, plan: PlanOp[], record: ItemRecord,
   check: (txn: Txn) => Promise<string[]>, stillThere: () => Promise<boolean>,
 ): Promise<{ ok: true } | { ok: false; reason: string; strike: boolean }> {
   const txn = await ctx.journal.begin({ run: ctx.run, item: item.name, itemSha: item.sha }, plan);

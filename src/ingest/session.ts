@@ -169,6 +169,11 @@ export class IngestSession {
     this.started = o.started;
   }
 
+  /** The per-item context (journal, ledger, vault index, provider): what `know migrate apply` runs its entries in. */
+  get context(): ItemContext {
+    return this.ctx;
+  }
+
   /** Open asks as of the session start, for selection. */
   get asks(): ItemContext["asks"] {
     return this.ctx.asks;
@@ -280,6 +285,8 @@ export async function openIngestSession(o: SessionOptions): Promise<IngestSessio
       if (recovered) {
         await ledger.append({ event: "item", run, item: recovered.item, sha256: recovered.itemSha, outcome: "recovered", reason: `rolled back an interrupted run (${recovered.run})` });
         log(`recovered ${recovered.item}: rolled back the interrupted run ${recovered.run}`);
+        // The index was built before the rollback; files it undid are still listed, and files it restored are not.
+        ctx.vault = VaultIndex.build(o.root);
       }
     } catch (e) {
       if (!(e instanceof RollbackConflict)) throw e;

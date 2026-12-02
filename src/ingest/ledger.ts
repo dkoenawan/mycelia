@@ -38,6 +38,8 @@ export interface ItemRecord {
   foldArchives?: string[];
   targets?: string[];
   archived?: string;
+  /** Set by `know migrate apply` (#54): the plan action this record applied. */
+  migrated?: string;
   ask?: string;
   asksArchived?: string[];
   reads?: number;
