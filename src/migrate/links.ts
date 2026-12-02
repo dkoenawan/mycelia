@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseFrontmatter, splitFrontmatter } from "../ingest/frontmatter.ts";
-import { parseWikilinks, VaultIndex } from "../ingest/vault.ts";
+import { parseWikilinks, stripCode, VaultIndex } from "../ingest/vault.ts";
 
 const SKIP_DIRS = new Set(["node_modules", "40-archive"]);
 
@@ -74,14 +74,34 @@ export function inboundFiles(root: string, slug: string, exclude: readonly strin
 
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+/** `body` with `wiki` matches replaced, leaving fenced blocks and inline code as written. */
+function replaceOutsideCode(body: string, wiki: RegExp, replacement: string): string {
+  const plain = stripCode(body).split("\n");
+  return body.split("\n").map((line, n) => line.replace(wiki, (m: string, at: number) => (plain[n]?.startsWith("[[", at) ? replacement : m))).join("\n");
+}
+
+/** The `related:` value, inline or as a list, with `from` replaced. Other keys (tags, aliases) aren't links. */
+function retargetRelated(yaml: string, from: string, to: string): string {
+  const item = new RegExp(`^(\\s*-\\s+["']?)${esc(from)}(["']?\\s*)$`, "i");
+  let inRelated = false;
+  return yaml.split("\n").map((line) => {
+    const key = /^([A-Za-z_][\w-]*)\s*:/.exec(line)?.[1];
+    if (key !== undefined) inRelated = key === "related";
+    if (!inRelated) return line;
+    if (key === undefined) return line.replace(item, (_m, a: string, b: string) => `${a}${to}${b}`);
+    return line.replace(/\[([^\]]*)\]/, (_m, list: string) => `[${list.split(",").map((x) => (x.trim().toLowerCase() === from.toLowerCase() ? x.replace(x.trim(), () => to) : x)).join(",")}]`);
+  }).join("\n");
+}
+
 /** `text` with every link to `from` (wikilink or `related:` slug) pointing at `to`. A folder prefix is dropped: stems are unique. */
 export function retarget(text: string, from: string, to: string): string {
   const wiki = new RegExp(`\\[\\[\\s*(?:[^\\]|#^\\n]*/)?${esc(from)}(?=[\\]|#^])`, "gi");
-  let out = text.replace(wiki, `[[${to}`);
-  const s = splitFrontmatter(out);
-  if (s.yaml !== null) {
-    const fm = s.yaml.replace(new RegExp(`^(\\s*-\\s+)${esc(from)}(\\s*)$`, "gim"), `$1${to}$2`).replace(new RegExp(`^(related:\\s*\\[)([^\\]\\n]*)\\]`, "im"), (m, a: string, list: string) => `${a}${list.split(",").map((x) => (x.trim().toLowerCase() === from.toLowerCase() ? x.replace(new RegExp(esc(from), "i"), to) : x)).join(",")}]`);
-    out = out.replace(s.yaml, fm);
-  }
-  return out;
+  const s = splitFrontmatter(text);
+  const body = replaceOutsideCode(s.body, wiki, `[[${to}`);
+  if (s.yaml === null) return body;
+  // Spliced by position: a replacement string would read `$` sequences in the note as patterns.
+  const start = text.indexOf(s.yaml);
+  const between = text.slice(start + s.yaml.length, text.length - s.body.length);
+  const yaml = retargetRelated(s.yaml.replace(wiki, () => `[[${to}`), from, to);
+  return `${text.slice(0, start)}${yaml}${between}${body}`;
 }

@@ -91,7 +91,7 @@ export function askDescription(name: string, d: AskDetails): string {
     case "empty": return `Capture ${name} is empty: nothing to ingest`;
     case "fetch-failed": return `Capture ${name} couldn't be ingested: a link in it couldn't be fetched`;
     case "unsupported": return `Capture ${name} wasn't ingested: ${d.detail ?? "unsupported file type"}`;
-    case "thin": return `Capture ${name} is too thin for a complete note and no research is available yet`;
+    case "thin": return `Capture ${name} is too thin for a complete note and research found nothing to widen it with`;
     case "review-failed": return `Capture ${name} couldn't be written as a complete note: review failed after two revisions`;
     case "check-failed":
       return d.interrupted ? `Capture ${name} was interrupted mid-run and couldn't be undone safely` : `Capture ${name} failed its check on 3 consecutive runs`;
@@ -119,7 +119,7 @@ export function askBody(name: string, d: AskDetails): string {
         "- Convert it to a `.md` or `.txt` file in the capture folder (file captures are planned, #17).", "- Or delete it.");
       break;
     case "thin":
-      lines.push(`Capture ${link} is too thin to become a complete note on its own, and the research step isn't available yet, so nothing was written.`, "",
+      lines.push(`Capture ${link} is too thin to become a complete note on its own, and research found nothing usable (or is switched off), so nothing was written.`, "",
         "Questions a coherent note must answer:", "", ...(d.questions ?? []).map((q) => `- ${codeSpan(q)}`), "",
         "To resolve it:", "", "- Add the missing material to the capture.", "- Or delete the capture to discard it.", "- Or delete this ask to retry it as it is.");
       break;

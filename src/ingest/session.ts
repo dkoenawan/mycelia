@@ -153,12 +153,13 @@ export class IngestSession {
   private readonly ctx: ItemContext;
   private readonly lock: Lock;
   private readonly ownsLock: boolean;
+  private readonly now: () => Date;
   private readonly preflightMs: number;
   private readonly excluded: number;
   private readonly root: string;
   private readonly onSignal: ((sig: NodeJS.Signals) => void) | null;
 
-  constructor(o: { ctx: ItemContext; lock: Lock; ownsLock: boolean; preflightMs: number; excluded: number; onSignal: ((sig: NodeJS.Signals) => void) | null; started: Date }) {
+  constructor(o: { ctx: ItemContext; lock: Lock; ownsLock: boolean; preflightMs: number; excluded: number; onSignal: ((sig: NodeJS.Signals) => void) | null; started: Date; now: () => Date }) {
     this.ctx = o.ctx;
     this.lock = o.lock;
     this.ownsLock = o.ownsLock;
@@ -167,6 +168,7 @@ export class IngestSession {
     this.root = o.ctx.root;
     this.onSignal = o.onSignal;
     this.started = o.started;
+    this.now = o.now;
   }
 
   /** The per-item context (journal, ledger, vault index, provider): what `know migrate apply` runs its entries in. */
@@ -181,10 +183,16 @@ export class IngestSession {
 
   /** Run the unchanged pipeline on one item. Throws ProviderUnavailable or RunAbort to stop the run. */
   async process(item: CaptureItem): Promise<ItemOutcome> {
+    this.heartbeat();
     if (item.classification.kind === "supported" && isThin(item.classification.text)) this.thin++;
     const out = await processItem(this.ctx, item);
     this.outcomes.push(out);
     return out;
+  }
+
+  /** Say the run is still alive, before each unit of work, so a long run keeps its lock. */
+  heartbeat(): void {
+    this.lock.refresh(this.now());
   }
 
   /** Process exactly the named capture item; no other item is touched. */
@@ -276,7 +284,7 @@ export async function openIngestSession(o: SessionOptions): Promise<IngestSessio
   const ledger = new Ledger(path.join(o.root, LEDGER_REL));
   const journal = new Journal(o.root, stateDir);
   const ctx: ItemContext = { root: o.root, run, runDate, vault: pre.vault, targets: pre.targets, asks: [], ledger, journal, provider: o.provider, env, log, research: createResearch(o.root, o.provider, env, log) };
-  const session = new IngestSession({ ctx, lock, ownsLock, preflightMs, excluded: pre.targets.excluded, onSignal, started });
+  const session = new IngestSession({ ctx, lock, ownsLock, preflightMs, excluded: pre.targets.excluded, onSignal, started, now });
   try {
     await ledger.append({ event: "run-start", run, provider: o.provider.name });
     // Recover (REQ-027).

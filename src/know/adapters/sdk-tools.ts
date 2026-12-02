@@ -7,9 +7,6 @@ import type { KnowReader, Reply } from "../application/reader.ts";
 
 export const SERVER_NAME = "know";
 
-/** The tool names the agent sees: `mcp__know__map` and so on. */
-export const TOOL_NAMES = ["map", "find", "near", "open"].map((t) => `mcp__${SERVER_NAME}__${t}`);
-
 const asResult = (r: Reply): { content: { type: "text"; text: string }[]; isError?: boolean } => ({
   content: [{ type: "text", text: r.text }],
   ...(r.kind === "ok" ? {} : { isError: true }),

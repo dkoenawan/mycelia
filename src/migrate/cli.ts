@@ -76,9 +76,11 @@ async function cmdPlan(args: string[], deps: MigrateDeps): Promise<number> {
 }
 
 /** What an entry will write, from the plan alone. The text of a rebuilt or rewritten note is the model's, so it isn't shown. */
-export function describeEntry(e: PlanEntry, date: string): string[] {
+export function describeEntry(e: PlanEntry, date: string, owner?: PlanEntry): string[] {
   const archive = `${ARCHIVE_NOTES_DIR}/${e.slug}-${date}.md`;
-  const folder = e.to !== undefined ? `30-resources/${e.to}` : e.path.split("/").slice(0, -1).join("/");
+  // A merge writes where its owner will be (moves run first), not where the merged note was.
+  const at = e.action === "merge" && owner ? owner : e;
+  const folder = at.to !== undefined ? `30-resources/${at.to}` : at.path.split("/").slice(0, -1).join("/");
   const lines = [`${e.action} ${e.slug} (${e.why})`];
   switch (e.action) {
     case "keep": lines.push("  no change"); break;
@@ -129,7 +131,7 @@ async function cmdApply(args: string[], deps: MigrateDeps): Promise<number> {
   if (dryRun) {
     deps.out(`dry run: nothing is written, nothing is sent to a model (${String(entries.length)} entr${entries.length === 1 ? "y" : "ies"})`);
     for (const b of plan.branches) deps.out(`new branch ${b.path}: a hub is created at 30-resources/${b.path}/${b.path.split("/").pop() ?? ""}.md`);
-    for (const e of entries) for (const l of describeEntry(e, utcDate(now()))) deps.out(l);
+    for (const e of entries) for (const l of describeEntry(e, utcDate(now()), plan.entries.find((x) => x.slug === e.merge_into))) deps.out(l);
     return EXIT.ok;
   }
 
@@ -152,11 +154,12 @@ async function cmdApply(args: string[], deps: MigrateDeps): Promise<number> {
   try {
     for (const e of entries) {
       try {
+        session.heartbeat();
         const r = await applyEntry({ ctx, plan, log }, e);
         results.push(r);
         printResult(r, deps);
       } catch (err) {
-        if (err instanceof ProviderUnavailable || err instanceof RunAbort) {
+        if (err instanceof ProviderUnavailable || err instanceof RunAbort || err instanceof LockHeld) {
           deps.err(`know migrate: stopping (${err.name}): ${err.message}. Rerun \`apply\` to continue.`);
           stopped = true;
           break;

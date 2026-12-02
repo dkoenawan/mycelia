@@ -6,6 +6,7 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import os from "node:os";
 import { run } from "../../src/know/cli.ts";
+import { describeEntry } from "../../src/migrate/cli.ts";
 import { unresolvedLinks } from "../../src/migrate/links.ts";
 import { FakeResearch } from "../../src/ingest/research.ts";
 import { flatVault, harness, snapshot } from "../helpers/migrate.ts";
@@ -309,4 +310,12 @@ test("the runbook and the reference name every step and command the CLI has", ()
   // Each step says what good looks like.
   assert.equal((book.match(/^Good:/gm) ?? []).length, 9);
   assert.ok(!/\/home\/|\/Users\//.test(book));
+});
+
+test("the dry run says a merge writes into the owner's folder, wherever the merged note was (#55)", () => {
+  const entry = { slug: "loser", path: "30-resources/b/loser.md", sha256: "0".repeat(64), action: "merge" as const, why: "overlaps", merge_into: "owner" };
+  const owner = { slug: "owner", path: "30-resources/owner.md", sha256: "0".repeat(64), action: "move" as const, why: "m", to: "a" };
+  const lines = describeEntry(entry, "2026-12-03", owner).join("\n");
+  assert.match(lines, /create 30-resources\/a\/owner\.md/);
+  assert.match(describeEntry(entry, "2026-12-03", { ...owner, action: "keep", path: "30-resources/c/owner.md", to: undefined } as never).join("\n"), /create 30-resources\/c\/owner\.md/);
 });

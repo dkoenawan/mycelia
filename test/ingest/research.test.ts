@@ -162,3 +162,18 @@ test("isolation: the search call has the web and no vault; no call is given both
   assert.equal(READ_TOOLS.some((t) => (WEB_TOOLS as readonly string[]).includes(t)), false, "the two tool sets never overlap");
   assert.ok(path.isAbsolute(scope.root));
 });
+
+test("once the character budget is spent, later topics cost no search and no fetch (#55)", async () => {
+  let searches = 0;
+  let fetches = 0;
+  const provider = new FakeProvider((req) => { searches++; return structured({ canary: canaryOf(req), urls: [`https://example.org/p${String(searches)}`], injection_suspected: false }); });
+  const r = new Researcher({
+    provider, config: CONFIG, env: {}, log: quiet,
+    fetch: (url) => { fetches++; return Promise.resolve({ ok: true, url, text: "w ".repeat(200_000) }); },
+  });
+  const topic = (t: string): { title: string; questions: string[] } => ({ title: t, questions: [`What is ${t}?`] });
+  const out = await r.research({ topics: ["a", "b", "c", "d", "e"].map(topic), openQuestions: [] });
+  assert.ok(searches < 5, `searched ${String(searches)} times`);
+  assert.equal(out.stats.pagesFailed, 0);
+  assert.equal(fetches, out.stats.pages);
+});

@@ -205,6 +205,7 @@ export class Researcher implements ResearchPort {
     let budget = MAX_CHARS_TOTAL;
 
     for (const topic of req.topics) {
+      if (budget <= 0) break; // nothing more could be kept
       const deadline = now() + config.limits.timeoutSeconds * 1000;
       const left = (): number => deadline - now();
       // Screen first: a dropped query costs no search. At most `searches` queries go out per topic.

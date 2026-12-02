@@ -59,7 +59,7 @@ function customizeHub(text: string, def: PlanBranch | undefined): string {
   if (s.yaml === null) return text;
   let yaml = setFrontmatterKey(s.yaml, "description", def.description);
   yaml = setFrontmatterKey(yaml, "scope", def.scope);
-  const body = s.body.replace(/^_Operator: say what this branch covers[^\n]*_$/m, def.scope);
+  const body = s.body.replace(/^_Operator: say what this branch covers[^\n]*_$/m, () => def.scope);
   return `---\n${yaml}---\n${body}`;
 }
 
