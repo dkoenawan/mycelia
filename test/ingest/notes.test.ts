@@ -698,3 +698,23 @@ test("research fails: the note is written from the source and marked background,
     assert.deepEqual(problems(v.root), []);
   } finally { v.done(); }
 });
+
+test("a lexical search hit is offered to the drafter but is not linked unless the placement or the draft names it (#55)", async () => {
+  // Found live: the top search hits were written into `related`, the reviewer rejected the unrelated names, and no revision could remove them.
+  const v = vault({
+    "00-inbox/capture/post.md": POST,
+    "30-resources/cooking/stock-ledger.md": resource("stock-ledger", { desc: "reading ledgers of kitchen stock", scope: "Covers reading ledgers of kitchen stock." }),
+    "30-resources/baking/flour-ledger.md": resource("flour-ledger", { desc: "reading ledgers of flour orders", scope: "Covers reading ledgers of flour orders." }),
+  });
+  try {
+    const ctx = await makeContext(v.root, staged({ topics: [{ title: "Reading ledgers" }], places: [{ branch: "baking", targets: ["career"], neighbours: ["bread-crumb"] }] }));
+    assert.equal((await processItem(ctx, await only(v.root, "post.md"))).kind, "ingested");
+    const draft = ctx.fake.requests.find((r) => r.stage === "draft");
+    assert.ok(draft?.userPrompt.includes("stock-ledger"), "the hit was a candidate the drafter could see");
+    const note = read(v.root, "30-resources/baking/reading-ledgers.md");
+    assert.ok(!note.includes("stock-ledger") && !note.includes("flour-ledger"), note);
+    assert.ok(note.includes("- [[bread-crumb]]"), "the neighbour the placement named is still linked");
+  } finally {
+    v.done();
+  }
+});

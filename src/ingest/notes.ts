@@ -408,7 +408,8 @@ async function draftNote(i: ComposeInput, t: Tally, j: DraftJob): Promise<{ plan
     // Links: same branch is a wikilink, anything else a `related` slug. Code decides.
     const sameBranch = (slug: string): boolean => l1 !== "" && slugBranch.get(slug) === l1;
     const leavesOut = draft.leavesOut.map((l) => ({ ...l, sameBranch: sameBranch(l.slug) }));
-    const lk = new Set([...neighbourSlugs, ...j.siblings.map((s) => s.slug), ...draft.leavesOut.map((l) => l.slug)]);
+    // Search hits are only candidates the drafter may name; a note links what the placement, the capture or the draft chose.
+    const lk = new Set([...f.placement.neighbours, ...j.siblings.map((s) => s.slug), ...draft.leavesOut.map((l) => l.slug)]);
     const links = [...lk].filter(sameBranch).sort();
     const related = [...lk].filter((s) => !sameBranch(s)).sort().slice(0, 5);
     const input: NoteInput = {

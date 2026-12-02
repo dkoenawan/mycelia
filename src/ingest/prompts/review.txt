@@ -8,4 +8,5 @@ Each finding is one specific, checkable line. Verdict "pass" only when you have 
 - "contradiction": the draft, or the text a fold adds, disagrees with the note it is folded into or with a neighbouring note.
 - "scope": the note was widened by more than one level, or a widened note doesn't contain the fragment it came from.
 When you are shown a fold (the existing note and the lines added to it), judge only the added lines, against the existing note and the sources. A fold that repeats what the note already says, or breaks its scope, fails.
+The frontmatter `related` list (notes in other branches) and the body's "Related" links (same branch, areas and projects) are written by code and are different lists by design. Don't compare them or report that they differ.
 Anything contested must rest on two reliable sources; a single source for a contested claim is an "unsupported-claim". Where sources disagree the note must say so.
