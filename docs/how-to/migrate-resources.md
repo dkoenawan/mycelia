@@ -11,14 +11,14 @@ git, so git is no backup; copy the vault folders somewhere first if you want one
 `40-archive/notes/` also keeps the earlier version of every note `apply` changes.
 
 - [1. Update the checkout](#1-update-the-checkout)
-- [2. Pause the capture job](#2-pause-the-capture-job)
+- [2. Pause the capture jobs](#2-pause-the-capture-jobs)
 - [3. Plan](#3-plan)
 - [4. Edit the plan](#4-edit-the-plan)
 - [5. Dry-run](#5-dry-run)
 - [6. Apply one entry, and look](#6-apply-one-entry-and-look)
 - [7. Apply the rest](#7-apply-the-rest)
 - [8. Rebuild the hubs and check](#8-rebuild-the-hubs-and-check)
-- [9. Resume the capture job](#9-resume-the-capture-job)
+- [9. Resume the capture jobs](#9-resume-the-capture-jobs)
 
 ## 1. Update the checkout
 
@@ -31,14 +31,15 @@ Good: both exit 0, and `npx mycelia know` lists `migrate plan` and `migrate appl
 If not: a failed pull means local commits on `main`. Don't migrate from a checkout that has
 diverged; sort that out first.
 
-## 2. Pause the capture job
+## 2. Pause the capture jobs
 
 `apply` takes the ingester's lock, so it refuses to start while a capture run is in progress.
-It can't stop a run from starting between your steps, so pause the schedule: find the job that
-runs `task ingest-inbox` in `control/estate.local.yaml`, then `crontab -e` and put
-a `#` in front of its line. Note the line you changed, you put it back in step 9.
+It can't stop a run from starting between your steps, so pause the schedules: find every job in
+`control/estate.local.yaml` that runs `ingest-inbox` or `notion:pull` (the Notion pull runs the
+ingester too), then `crontab -e` and put a `#` in front of each of their lines. Note the lines
+you changed, you put them back in step 9.
 
-Good: `crontab -l` shows the line commented out. If a run is in progress, wait for it to end.
+Good: `crontab -l` shows those lines commented out. If a run is in progress, wait for it to end.
 
 ## 3. Plan
 
@@ -52,7 +53,10 @@ web and no vault tools; they are written into the plan. Run it again and the pla
 with no model call, because questions are reused while a note's hash is unchanged.
 
 If not:
-- `the model is unavailable`: sign in to the model (`claude`), run again. Nothing was written.
+- `the model is unavailable`: nothing was written. If it mentions `credits_required`, your
+  default model needs usage credits: put `ANTHROPIC_MODEL=<a model your plan covers>` in front
+  of the command here and in steps 6 and 7. If it says you aren't logged in, sign in (`claude`).
+  Otherwise it is a usage limit: wait for it to reset. Then run the command again.
 - A note you expected is missing: only notes under `30-resources/` that aren't hubs are planned.
 
 ## 4. Edit the plan
@@ -149,11 +153,11 @@ If not, the usual findings after a migration:
 - `unfiled`: the note named no area, so it had no branch; add `to:` in the plan.
 - `link` or `cross-branch`: edit the link by hand; across branches use `related:`.
 
-## 9. Resume the capture job
+## 9. Resume the capture jobs
 
-Take the `#` off the crontab line from step 2.
+Take the `#` off the crontab lines from step 2.
 
-Good: `crontab -l` shows it again. From here the ingester writes every new note to the same
+Good: `crontab -l` shows them again. From here the ingester writes every new note to the same
 standard, so there is nothing more to migrate. Run `know hubs` once more after the next capture
 run if a hub looks stale.
 
