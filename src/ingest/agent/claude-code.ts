@@ -100,6 +100,17 @@ const INFRA_ERRORS = new Set(["overloaded", "server_error", "model_not_found"]);
 
 type Fault = { kind: "auth" | "limit" | "infra"; detail: string };
 
+/** Counts web searches by tool call: the SDK asks about one call twice (hook, then permission callback). */
+export function searchBudget(max: number): (toolUseId: string) => boolean {
+  const granted = new Set<string>();
+  return (id) => {
+    if (granted.has(id)) return true;
+    if (granted.size >= max) return false;
+    granted.add(id);
+    return true;
+  };
+}
+
 /** What a rejected rate-limit event means. Missing usage credits isn't a wait-it-out limit, so it says what to do. */
 export function rateLimitDetail(info: { rateLimitType?: string; errorCode?: string }): string {
   if (info.errorCode === "credits_required") return "rate limit: this model needs usage credits (credits_required); set ANTHROPIC_MODEL to a model your plan covers";
@@ -239,12 +250,11 @@ export class ClaudeCodeProvider implements AgentProvider {
     const toolCalls: ToolCall[] = [];
     const allowedTools = new Set<string>([...o.tools, ...(o.outputSchema ? [STRUCTURED_OUTPUT_TOOL] : [])]);
 
-    let searches = 0;
-    const decide = (tool: string, input: unknown): { allowed: boolean; path: string; reason: string } => {
+    const takeSearch = searchBudget(o.maxWebSearches);
+    const decide = (tool: string, input: unknown, toolUseId: string): { allowed: boolean; path: string; reason: string } => {
       if (tool === STRUCTURED_OUTPUT_TOOL && o.outputSchema) return { allowed: true, path: "", reason: "output" };
       if ((WEB_TOOLS as readonly string[]).includes(tool) && o.tools.includes(tool)) {
-        if (searches >= o.maxWebSearches) return { allowed: false, path: describePath(input), reason: "search budget used" };
-        searches++;
+        if (!takeSearch(toolUseId)) return { allowed: false, path: describePath(input), reason: "search budget used" };
         return { allowed: true, path: describePath(input), reason: "web search" };
       }
       if (!o.scope || !o.tools.includes(tool)) return { allowed: false, path: describePath(input), reason: "tool not offered" };
@@ -253,7 +263,7 @@ export class ClaudeCodeProvider implements AgentProvider {
 
     const preToolUse: HookCallback = (input) => {
       if (input.hook_event_name !== "PreToolUse") return Promise.resolve({});
-      const d = decide(input.tool_name, input.tool_input);
+      const d = decide(input.tool_name, input.tool_input, input.tool_use_id);
       if (input.tool_name !== STRUCTURED_OUTPUT_TOOL) {
         const call = { tool: input.tool_name, path: d.path, allowed: d.allowed };
         toolCalls.push(call);
@@ -264,8 +274,8 @@ export class ClaudeCodeProvider implements AgentProvider {
         hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: `denied by the ingester's read policy: ${d.reason}` },
       });
     };
-    const canUseTool: CanUseTool = (tool, input) => {
-      const d = decide(tool, input);
+    const canUseTool: CanUseTool = (tool, input, { toolUseID }) => {
+      const d = decide(tool, input, toolUseID);
       return Promise.resolve(d.allowed ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: `denied: ${d.reason}` });
     };
 

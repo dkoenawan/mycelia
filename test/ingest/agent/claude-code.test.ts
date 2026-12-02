@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ClaudeCodeProvider, MSG_NOT_FOUND, MSG_NOT_LOGGED_IN, classifyFault, rateLimitDetail } from "../../../src/ingest/agent/claude-code.ts";
+import { ClaudeCodeProvider, MSG_NOT_FOUND, MSG_NOT_LOGGED_IN, classifyFault, rateLimitDetail, searchBudget } from "../../../src/ingest/agent/claude-code.ts";
 import { ProviderNotReady } from "../../../src/ingest/agent/provider.ts";
 import { FakeProvider, structured } from "../../../src/ingest/agent/fake.ts";
 
@@ -78,4 +78,14 @@ test("a rejection for missing usage credits says so, and what to set (#55)", () 
   assert.equal(rateLimitDetail({ rateLimitType: "five_hour" }), "rate limit (five_hour)");
   assert.equal(rateLimitDetail({}), "rate limit (unknown)");
   assert.match(rateLimitDetail({ errorCode: "credits_required" }), /needs usage credits.*ANTHROPIC_MODEL/);
+});
+
+test("a web search counts once, though the hook and the permission callback both ask about it (#55)", () => {
+  // Found live: the second ask used up a budget of 1 and denied the search, so research never returned a page.
+  const take = searchBudget(1);
+  assert.equal(take("toolu_a"), true, "the hook");
+  assert.equal(take("toolu_a"), true, "the permission callback, same call");
+  assert.equal(take("toolu_b"), false, "a second search is over budget");
+  assert.equal(take("toolu_b"), false);
+  assert.equal(searchBudget(0)("toolu_c"), false);
 });
