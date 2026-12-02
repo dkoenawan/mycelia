@@ -100,6 +100,12 @@ const INFRA_ERRORS = new Set(["overloaded", "server_error", "model_not_found"]);
 
 type Fault = { kind: "auth" | "limit" | "infra"; detail: string };
 
+/** What a rejected rate-limit event means. Missing usage credits isn't a wait-it-out limit, so it says what to do. */
+export function rateLimitDetail(info: { rateLimitType?: string; errorCode?: string }): string {
+  if (info.errorCode === "credits_required") return "rate limit: this model needs usage credits (credits_required); set ANTHROPIC_MODEL to a model your plan covers";
+  return `rate limit (${info.rateLimitType ?? "unknown"})`;
+}
+
 /** Classify a provider error code or text. Null when it's attributable to the item. */
 export function classifyFault(code: string | undefined, text: string): Fault | null {
   if (code && AUTH_ERRORS.has(code)) return { kind: "auth", detail: code };
@@ -298,7 +304,7 @@ export class ClaudeCodeProvider implements AgentProvider {
           const f = classifyFault(m.error, "");
           if (f && f.kind !== "infra") trip(f);
         } else if (m.type === "rate_limit_event") {
-          if (m.rate_limit_info.status === "rejected") trip({ kind: "limit", detail: `rate limit (${m.rate_limit_info.rateLimitType ?? "unknown"})` });
+          if (m.rate_limit_info.status === "rejected") trip({ kind: "limit", detail: rateLimitDetail(m.rate_limit_info) });
         } else if (m.type === "assistant") {
           if (m.error) st.assistantError = m.error;
         } else if (m.type === "result") {
