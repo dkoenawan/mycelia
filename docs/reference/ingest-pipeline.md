@@ -113,6 +113,15 @@ and hook changed and a live run was not possible here.
   decision and reason per topic), `folds` and `foldArchives`, and `research`: `searches`, `pages`,
   `pagesFailed`, `queriesDropped` with `droppedReasons`, `rounds` (always 1) and `timedOut`.
 
+## Migration (#54)
+
+`mycelia know migrate apply` runs this pipeline on notes that already exist, in the same lock,
+journal and ledger (items are `migrate:<slug>`): see [know-migrate](know-migrate.md). The pipeline
+differs only by `ComposeInput.migrate`: the plan's branch is used and the first note keeps the old
+name, a `fold` decision fails the entry, and `removed` notes are left out of the index so a note
+isn't judged against its own earlier version. After a rollback at session start the vault index is
+rebuilt, because it was built before the rollback undid files.
+
 ## What isn't verified
 
 The web-search route is the Claude Code provider's `WebSearch` tool, offered alone to the search
@@ -123,4 +132,4 @@ refused), it fails as an item error, research returns nothing, and the capture f
 URLs it already carries plus marked background. The guard that no call has both tool sets is a
 code check, not a provider setting, so it holds either way.
 
-Origin: #52, #53
+Origin: #52, #53, #54

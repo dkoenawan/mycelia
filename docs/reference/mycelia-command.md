@@ -21,7 +21,7 @@ From the repository root, after `task deps:node`:
 | Group | Commands | Reference |
 |---|---|---|
 | `goals` | `validate <path>`, `session <year> [--continue]`, `save-draft <year> [<json>]`, `sign-off <year>` | [Year-goals note format](year-goals/format.md#commands) |
-| `know` | `check`, `hubs`, `map [l1]`, `find "words"`, `near slug`, `open slug [heading]` | [Note format](note-format.md#mycelia-know-check), [Bounded reader](know-reader.md) |
+| `know` | `check`, `hubs`, `map [l1]`, `find "words"`, `near slug`, `open slug [heading]`, `migrate plan`, `migrate apply [--dry-run] [--only slug]` | [Note format](note-format.md#mycelia-know-check), [Bounded reader](know-reader.md), [Migration](know-migrate.md) |
 
 `mycelia`, `mycelia help`, `mycelia --help` or `mycelia -h` prints the groups.
 `mycelia <group>` with no command prints that group's commands.

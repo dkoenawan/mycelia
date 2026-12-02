@@ -81,6 +81,12 @@ rule gets misapplied later.
 | `40-archive/` | Finished or dormant. Move, don't delete — history is the point. |
 | `daily/` | `YYYY-MM-DD.md`, one per day, agent-written. |
 
+Existing resource notes are brought onto the note standard with `mycelia know migrate` (plan,
+edit the plan, apply), never by a script or an agent editing `30-resources/` directly. It is the
+one path that takes the ingester's lock, journals every write, keeps the earlier version in
+`40-archive/notes/`, and refuses a change that breaks a link. Runbook:
+[`docs/how-to/migrate-resources.md`](docs/how-to/migrate-resources.md).
+
 ## Writing back after doing work (ADR-0003)
 
 When work happens in a `10-projects/` or `20-areas/` note, write the progress back into
