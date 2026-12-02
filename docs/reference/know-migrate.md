@@ -51,3 +51,5 @@ ingester run. Each entry is one transaction:
 model. `--only <slug>` applies one entry. Exit codes: 0 done, 1 an entry blocked or failed, 2
 usage, an invalid plan or the ingester can't start, 3 lock held, 4 stopped (model unavailable, or
 a file edited after an interrupted run).
+
+Origin: #54

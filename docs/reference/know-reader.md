@@ -69,4 +69,4 @@ expected note must be in the top 3 for at least 90%. The result is printed in th
 (`createSdkMcpServer`), one budget per server. See
 [the spike's findings](../research/know-reader-as-sdk-tools.md).
 
-Origin: #51
+Origin: #51, #54

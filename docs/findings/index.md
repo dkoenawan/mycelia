@@ -2,10 +2,11 @@
 
 > Built by `skills/close/scripts/findings-index.sh`. Don't edit by hand.
 
-**3** decision · **4** risk · **0** learning · **0** trellis
+**3** decision · **5** risk · **0** learning · **0** trellis
 
 | Date | Type | Finding | PR |
 |---|---|---|---|
+| 2026-12-03 | risk | [know migrate is verified only on a fictional vault with a fake model](2026-12-03-54-migrate-unverified-on-real-vault.md) | "#60" |
 | 2026-12-02 | risk | [Substance-gate thresholds and the new prompts are untested against a real model](2026-12-02-52-gate-thresholds-unmeasured.md) | "#58" |
 | 2026-12-02 | risk | [Live WebSearch under the SDK isolation is unverified; research may silently fall back](2026-12-02-53-live-websearch-unverified.md) | "#59" |
 | 2026-12-02 | decision | [Isolation is enforced in code per call, and folds are additive by construction](2026-12-02-53-isolation-and-additive-fold.md) | "#59" |

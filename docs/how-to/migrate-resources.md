@@ -156,3 +156,5 @@ Take the `#` off the crontab line from step 2.
 Good: `crontab -l` shows it again. From here the ingester writes every new note to the same
 standard, so there is nothing more to migrate. Run `know hubs` once more after the next capture
 run if a hub looks stale.
+
+Origin: #54
