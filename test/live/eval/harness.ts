@@ -32,6 +32,8 @@ export interface Question { q: string; reference: string }
 export type Verdict = "correct" | "partial" | "wrong";
 export interface Mark { verdict: Verdict; reason: string }
 
+const str = (x: unknown, other = ""): string => (typeof x === "string" ? x : other);
+
 const asRecord = (x: unknown): Record<string, unknown> => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
 
 function call(provider: AgentProvider, stage: Stage, systemPrompt: string, userPrompt: string, outputSchema: Record<string, unknown>): Promise<AgentResult> {
@@ -60,7 +62,7 @@ export async function writeQuestions(provider: AgentProvider, src: QuestionSourc
   const user = [fromTopic ? `Topic: ${src.topic ?? ""}` : "", wrapUntrusted(n, "capture", "capture", src.text)].filter(Boolean).join("\n\n");
   const reply = await call(provider, "plan", system, user, QUESTIONS_SCHEMA);
   const raw = asRecord(reply.output)["questions"];
-  const questions: Question[] = Array.isArray(raw) ? raw.map((x) => ({ q: String(asRecord(x)["q"] ?? ""), reference: String(asRecord(x)["reference"] ?? "") })).filter((x) => x.q) : [];
+  const questions: Question[] = Array.isArray(raw) ? raw.map((x) => ({ q: str(asRecord(x)["q"]), reference: str(asRecord(x)["reference"]) })).filter((x) => x.q) : [];
   return { questions, reply };
 }
 
@@ -102,7 +104,7 @@ export async function markAnswers(provider: AgentProvider, questions: readonly Q
   const marks = questions.map((_, i): Mark => {
     const m = asRecord(list[i]);
     const v = m["verdict"];
-    return { verdict: v === "correct" || v === "partial" ? v : "wrong", reason: String(m["reason"] ?? "no mark returned") };
+    return { verdict: v === "correct" || v === "partial" ? v : "wrong", reason: str(m["reason"], "no mark returned") };
   });
   return { marks, reply };
 }
@@ -149,7 +151,7 @@ export async function oldFormatNote(provider: AgentProvider, text: string, targe
   const reply = await call(provider, "draft", system, user, OLD_SCHEMA);
   const o = asRecord(reply.output);
   const takeaways = Array.isArray(o["takeaways"]) ? (o["takeaways"] as unknown[]).map(String) : [];
-  const note = [`# ${String(o["title"] ?? "")}`, "", String(o["description"] ?? ""), "", "## Summary", "", String(o["summary"] ?? ""), "", "## Key takeaways", "", ...takeaways.map((t) => `- ${t}`)].join("\n");
+  const note = [`# ${str(o["title"])}`, "", str(o["description"]), "", "## Summary", "", str(o["summary"]), "", "## Key takeaways", "", ...takeaways.map((t) => `- ${t}`)].join("\n");
   return { note, reply };
 }
 

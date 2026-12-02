@@ -1,10 +1,11 @@
 // End-to-end evaluation (#55). Real provider; not part of `npm run check`.
 //   npm run test:live -- --test-name-pattern=evaluation        (or: node --test test/live/evaluation.live.ts)
-// Env: EVAL_OUT=<file> where the raw results go (default: a temp file); EVAL_ONLY=<id,id> to run some captures.
+// Env: EVAL_MODEL (default claude-sonnet-5-5) the model for every call; EVAL_OUT=<file> where the raw results go (default: a temp file); EVAL_ONLY=<id,id> to run some captures;
+// EVAL_QUESTIONS=<results file> to reuse its questions.
 // Makes real model calls through the installed CLI, in throwaway vaults built from fictional fixtures.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { ClaudeCodeProvider } from "../../src/ingest/agent/claude-code.ts";
@@ -18,8 +19,11 @@ const bin = resolveClaude();
 interface ArmResult { note: string; score: Score; marks: Mark[]; answers: string[]; generation: Usage; generationCalls: number }
 
 test("evaluation: old summary format vs new notes, six fictional captures", { skip: !bin, timeout: 5_400_000 }, async () => {
+  // EVAL_QUESTIONS=<an earlier results file> reuses its questions, so a rerun after a fix is judged on the same exam.
+  const earlier = process.env["EVAL_QUESTIONS"] ? (JSON.parse(readFileSync(process.env["EVAL_QUESTIONS"], "utf8")) as { captures: { id: string; questions: Question[] }[] }).captures : [];
   const only = (process.env["EVAL_ONLY"] ?? "").split(",").filter(Boolean);
-  const real = new ClaudeCodeProvider();
+  const model = process.env["EVAL_MODEL"] ?? "claude-sonnet-5-5";
+  const real = new ClaudeCodeProvider({ env: { ...process.env, ANTHROPIC_MODEL: model } });
   await real.preflight();
   const judge = new Meter(real, "judge");
   const targets = ["career", "cooking", "health"].map((slug) => ({ slug, description: slug === "career" ? "Work, skills and professional growth" : slug === "cooking" ? "Cooking and baking at home" : "Health and fitness" }));
@@ -27,7 +31,7 @@ test("evaluation: old summary format vs new notes, six fictional captures", { sk
 
   for (const c of CAPTURES.filter((x) => only.length === 0 || only.includes(x.id))) {
     process.stderr.write(`\n== ${c.id}\n`);
-    const { questions } = await writeQuestions(judge, c);
+    const questions = earlier.find((e) => e.id === c.id)?.questions ?? (await writeQuestions(judge, c)).questions;
     assert.equal(questions.length, 8, "the question writer must return 8 questions");
 
     const grade = async (note: string, gen: Meter): Promise<ArmResult> => {
@@ -49,6 +53,6 @@ test("evaluation: old summary format vs new notes, six fictional captures", { sk
   }
 
   const out = process.env["EVAL_OUT"] ?? path.join(mkdtempSync(path.join(os.tmpdir(), "mycelia-eval-")), "results.json");
-  writeFileSync(out, `${JSON.stringify({ when: new Date().toISOString(), seedFiles: Object.keys(seedFiles()), judge: { calls: judge.calls, usage: judge.total, tokens: tokensOf(judge.total) }, captures: results }, null, 2)}\n`);
+  writeFileSync(out, `${JSON.stringify({ when: new Date().toISOString(), model, seedFiles: Object.keys(seedFiles()), judge: { calls: judge.calls, usage: judge.total, tokens: tokensOf(judge.total) }, captures: results }, null, 2)}\n`);
   process.stderr.write(`\nresults: ${out}\n`);
 });
