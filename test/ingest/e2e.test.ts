@@ -12,7 +12,8 @@ import { Ledger } from "../../src/ingest/ledger.ts";
 import { runIngest, EXIT, LEDGER_REL } from "../../src/ingest/run.ts";
 import { REPO_ROOT } from "../../src/lib/paths.ts";
 import { tempVault, type TempVault } from "../helpers/vault.ts";
-import { BOOTSTRAP_AREA, canaryOf, noFit, placing } from "../helpers/pipeline.ts";
+import { BOOTSTRAP_AREA, placing, thinCapture } from "../helpers/pipeline.ts";
+import { canaryOf, staged } from "../helpers/staged.ts";
 
 const POST = "Pasted text about designing agentic workflows and planning. ".repeat(15);
 const NOW = new Date("2026-10-01T06:00:04Z");
@@ -37,8 +38,8 @@ function provider(responder: FakeResponder): FakeProvider {
   return new FakeProvider(responder);
 }
 
-/** Place agentic captures under career, say no fit to anything about bread. */
-const byItem: FakeResponder = (req, n) => (req.userPrompt.includes("sourdough") ? noFit(["health"])(req, n) : placing(["career"])(req, n));
+/** Place agentic captures under career; a capture about bread is too thin to write, so it is held. */
+const byItem: FakeResponder = (req, n) => (req.userPrompt.includes("sourdough") ? thinCapture()(req, n) : placing(["career"])(req, n));
 
 function snapshot(root: string): Record<string, string> {
   const out: Record<string, string> = {};
@@ -88,7 +89,13 @@ test("REQ-031: one failing item among three gives a non-zero exit after the othe
   const v = gitVault({});
   try {
     for (const n of ["a", "b", "c"]) v.write(`00-inbox/capture/${n}.md`, `${POST} ${n}`);
-    const responder: FakeResponder = (req, n) => (req.userPrompt.includes('"b.md"') ? structured({ canary: "wrong" }) : placing(["career"], `Title ${String(n)}`)(req, n));
+    const perItem = new Map<string, FakeResponder>();
+    const responder: FakeResponder = (req, n) => {
+      const name = /name="(\w+)\.md"/.exec(req.userPrompt)?.[1] ?? "";
+      if (name === "b") return structured({ canary: "wrong" });
+      if (!perItem.has(name)) perItem.set(name, placing(["career"], name === "a" ? "Reading ledgers" : "Planting gardens"));
+      return perItem.get(name)?.(req, n) ?? structured({});
+    };
     assert.equal(await runIngest({ root: v.root, provider: provider(responder), now: () => NOW, env: {} }), EXIT.itemFailed);
     const items = Ledger.readAll(path.join(v.root, LEDGER_REL)).filter((r) => r.event === "item");
     assert.deepEqual(items.map((r) => r.event === "item" ? [r.item, r.outcome] : []), [["a.md", "ingested"], ["b.md", "failed"], ["c.md", "ingested"]]);
@@ -223,9 +230,14 @@ test("injected material: denied reads and the injection flag reach the daily not
   const v = gitVault({});
   try {
     v.write("00-inbox/capture/a.md", POST);
-    const responder: FakeResponder = (req) => structured({
-      canary: canaryOf(req), decision: "place", title: "Agentic workflows", description: "d", summary: "s", takeaways: ["t"], targets: ["career"], injection_suspected: true,
-    }, { toolCalls: [{ tool: "Read", path: "control/estate.local.yaml", allowed: false }, { tool: "Read", path: "20-areas/career.md", allowed: true }] });
+    const base = staged({
+      topics: [{ title: "Agentic workflows" }],
+      raw: { plan: (req) => ({ canary: canaryOf(req), thin: false, open_questions: [], injection_suspected: true, topics: [{ title: "Agentic workflows", covers: "agent workflows", questions: ["What is it?"] }] }) },
+    });
+    const responder: FakeResponder = async (req, n) => {
+      const r = await base(req, n);
+      return req.stage === "place" ? { ...r, toolCalls: [{ tool: "Read", path: "control/estate.local.yaml", allowed: false }, { tool: "Read", path: "20-areas/career.md", allowed: true }] } : r;
+    };
     assert.equal(await runIngest({ root: v.root, provider: provider(responder), now: () => NOW, env: {} }), EXIT.ok);
     const daily = readFileSync(path.join(v.root, "daily/2026-10-01.md"), "utf8");
     assert.ok(daily.includes("- Needs a look: [[agentic-workflows]] (blocked tool calls: 1; possible injection)"));

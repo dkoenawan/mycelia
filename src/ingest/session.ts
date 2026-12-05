@@ -17,6 +17,7 @@ import { CAPTURE_DIR, isHeld, listCapture, type CaptureItem } from "./capture.ts
 import { isThin } from "./fetch.ts";
 import { Journal, RollbackConflict } from "./journal.ts";
 import { Ledger } from "./ledger.ts";
+import { createResearch } from "./research.ts";
 import { acquireLock, type Lock } from "./lock.ts";
 import { EXIT, IGNORE_PROBES, LEDGER_REL, RunAbort, STATE_DIR, holdItem, processItem, type ItemContext, type ItemOutcome } from "./run.ts";
 import { FlatTargetIndex } from "./targets.ts";
@@ -86,7 +87,7 @@ function summaryBlock(time: string, outcomes: ItemOutcome[]): string {
   const done = outcomes.filter((x): x is Exclude<ItemOutcome, { kind: "network-deferred" }> => x.kind !== "network-deferred");
   const n = (k: string): number => done.filter((x) => x.kind === k).length;
   const lines = [`## Inbox ingestion (${time} UTC)`, "", `- ${String(n("ingested"))} ingested, ${String(n("held"))} held, ${String(n("failed"))} failed`];
-  const resources = done.flatMap((x) => (x.kind === "ingested" ? [`[[${path.posix.basename(x.resource, ".md")}]]`] : []));
+  const resources = done.flatMap((x) => (x.kind === "ingested" ? x.resources.map((r) => `[[${path.posix.basename(r, ".md")}]]`) : []));
   const asks = done.flatMap((x) => (x.kind === "held" ? [x.ask] : x.kind === "failed" && x.ask ? [x.ask] : [])).map((a) => `[[${path.posix.basename(a, ".md")}]]`);
   if (resources.length > 0) lines.push(`- Resources: ${resources.join(", ")}`);
   if (asks.length > 0) lines.push(`- Asks: ${asks.join(", ")}`);
@@ -94,7 +95,7 @@ function summaryBlock(time: string, outcomes: ItemOutcome[]): string {
   for (const x of done) {
     const denied = x.record.denied ?? 0;
     if (denied === 0 && !x.record.injectionSuspected) continue;
-    const link = x.kind === "ingested" ? `[[${path.posix.basename(x.resource, ".md")}]]` : itemLink(x.record.item);
+    const link = x.kind === "ingested" && x.resource ? `[[${path.posix.basename(x.resource, ".md")}]]` : itemLink(x.record.item);
     const why = [denied > 0 ? `blocked tool calls: ${String(denied)}` : "", x.record.injectionSuspected ? "possible injection" : ""].filter(Boolean).join("; ");
     lines.push(`- Needs a look: ${link} (${why})`);
   }
@@ -152,12 +153,13 @@ export class IngestSession {
   private readonly ctx: ItemContext;
   private readonly lock: Lock;
   private readonly ownsLock: boolean;
+  private readonly now: () => Date;
   private readonly preflightMs: number;
   private readonly excluded: number;
   private readonly root: string;
   private readonly onSignal: ((sig: NodeJS.Signals) => void) | null;
 
-  constructor(o: { ctx: ItemContext; lock: Lock; ownsLock: boolean; preflightMs: number; excluded: number; onSignal: ((sig: NodeJS.Signals) => void) | null; started: Date }) {
+  constructor(o: { ctx: ItemContext; lock: Lock; ownsLock: boolean; preflightMs: number; excluded: number; onSignal: ((sig: NodeJS.Signals) => void) | null; started: Date; now: () => Date }) {
     this.ctx = o.ctx;
     this.lock = o.lock;
     this.ownsLock = o.ownsLock;
@@ -166,6 +168,12 @@ export class IngestSession {
     this.root = o.ctx.root;
     this.onSignal = o.onSignal;
     this.started = o.started;
+    this.now = o.now;
+  }
+
+  /** The per-item context (journal, ledger, vault index, provider): what `know migrate apply` runs its entries in. */
+  get context(): ItemContext {
+    return this.ctx;
   }
 
   /** Open asks as of the session start, for selection. */
@@ -175,10 +183,16 @@ export class IngestSession {
 
   /** Run the unchanged pipeline on one item. Throws ProviderUnavailable or RunAbort to stop the run. */
   async process(item: CaptureItem): Promise<ItemOutcome> {
+    this.heartbeat();
     if (item.classification.kind === "supported" && isThin(item.classification.text)) this.thin++;
     const out = await processItem(this.ctx, item);
     this.outcomes.push(out);
     return out;
+  }
+
+  /** Say the run is still alive, before each unit of work, so a long run keeps its lock. */
+  heartbeat(): void {
+    this.lock.refresh(this.now());
   }
 
   /** Process exactly the named capture item; no other item is touched. */
@@ -269,8 +283,8 @@ export async function openIngestSession(o: SessionOptions): Promise<IngestSessio
   }
   const ledger = new Ledger(path.join(o.root, LEDGER_REL));
   const journal = new Journal(o.root, stateDir);
-  const ctx: ItemContext = { root: o.root, run, runDate, vault: pre.vault, targets: pre.targets, asks: [], ledger, journal, provider: o.provider, env, log };
-  const session = new IngestSession({ ctx, lock, ownsLock, preflightMs, excluded: pre.targets.excluded, onSignal, started });
+  const ctx: ItemContext = { root: o.root, run, runDate, vault: pre.vault, targets: pre.targets, asks: [], ledger, journal, provider: o.provider, env, log, research: createResearch(o.root, o.provider, env, log) };
+  const session = new IngestSession({ ctx, lock, ownsLock, preflightMs, excluded: pre.targets.excluded, onSignal, started, now });
   try {
     await ledger.append({ event: "run-start", run, provider: o.provider.name });
     // Recover (REQ-027).
@@ -279,6 +293,8 @@ export async function openIngestSession(o: SessionOptions): Promise<IngestSessio
       if (recovered) {
         await ledger.append({ event: "item", run, item: recovered.item, sha256: recovered.itemSha, outcome: "recovered", reason: `rolled back an interrupted run (${recovered.run})` });
         log(`recovered ${recovered.item}: rolled back the interrupted run ${recovered.run}`);
+        // The index was built before the rollback; files it undid are still listed, and files it restored are not.
+        ctx.vault = VaultIndex.build(o.root);
       }
     } catch (e) {
       if (!(e instanceof RollbackConflict)) throw e;

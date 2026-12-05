@@ -128,4 +128,38 @@ tools.
   or archived original): narrow `readScope()` to exclude `00-inbox/capture/` and
   `40-archive/capture/`.
 
+## Amendment: research and folding (#53)
+
+Additions, none of which loosens a layer above.
+
+- **No call has both the vault and the web.** A thin capture may be researched. The research call
+  is code (`src/ingest/research.ts`), not a skill, so its limits hold on unattended runs. It gets
+  one screened question and the provider's web-search tool, and nothing else: no vault tools, no
+  capture text, no sources. The call that reads the vault (place, fold, draft) never has the web.
+  This keeps private notes off the network even if a capture is hostile: an injected instruction
+  can't read a note and send it anywhere, because the call that reads and the call that sends are
+  different calls with different tools. `assertIsolated` in `src/ingest/agent/provider.ts` refuses
+  any request that asks for both, in every provider, and `test/ingest/research.test.ts` and
+  `test/ingest/notes.test.ts` prove it over a whole run.
+- **Queries are screened before anything is sent.** Code drops a query that contains an email
+  address, an IP address, a URL with credentials, a filesystem path, or any term of the local
+  block list (`control/research.local.yaml`, default empty; the agent can't read `control/`). The
+  drop is logged by reason and counted in the ledger, never with the query text.
+- **Pages are read by the existing guarded fetcher** (GET only, private addresses refused at
+  connect time), not by the model. The search call returns only URLs, validated as http(s)
+  without credentials. A fetched page is untrusted data, wrapped and defanged like a capture.
+  Limits per topic: 3 searches, 4 pages, one round, 180 seconds (`limits` in the same config
+  file may change the first, second and last, up to fixed ceilings). Every count goes in the
+  ledger.
+- **A fold edits an existing note, additively.** The model returns the note's body; code builds
+  the frontmatter (only `updated`, `scope` and `related` may change), checks that every existing
+  line survives unchanged and in order, sanitises every added line, keeps the earlier version in
+  `40-archive/notes/`, and refuses a note whose `type` is `feedback`. A contradiction, or a fold
+  over the 2,500-token budget, becomes an ask and the note is untouched. The write-set check now
+  allows exactly the owner and its archived copy, and the post-apply check re-verifies both.
+
+The worst case in "Worst case accepted" grows by one item: a successful injection into a
+research page can skew the text added to **one** owner note of that capture, within the checks
+above, and the earlier version is archived.
+
 Origin: #12

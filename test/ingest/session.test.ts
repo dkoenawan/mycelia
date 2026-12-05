@@ -9,7 +9,7 @@ import { LockHeld, acquireLock } from "../../src/ingest/lock.ts";
 import { EXIT, LEDGER_REL, STATE_DIR } from "../../src/ingest/run.ts";
 import { CantStart, openIngestSession } from "../../src/ingest/session.ts";
 import { tempVault } from "../helpers/vault.ts";
-import { BOOTSTRAP_AREA, noFit, placing } from "../helpers/pipeline.ts";
+import { BOOTSTRAP_AREA, placing, thinCapture } from "../helpers/pipeline.ts";
 
 const POST = "Pasted text about designing agentic workflows and planning. ".repeat(15);
 const NOW = new Date("2026-10-12T06:00:00Z");
@@ -43,10 +43,10 @@ test("a held item reports already-held and isn't processed again", async () => {
   const v = vault();
   try {
     v.write("00-inbox/capture/bread.md", `${POST} sourdough`);
-    const s1 = await openIngestSession({ root: v.root, provider: new FakeProvider(noFit()), now: () => NOW, env: {} });
+    const s1 = await openIngestSession({ root: v.root, provider: new FakeProvider(thinCapture()), now: () => NOW, env: {} });
     assert.equal((await s1.processOne("bread.md")).kind, "held");
     await s1.close();
-    const fake = new FakeProvider(noFit());
+    const fake = new FakeProvider(thinCapture());
     const s2 = await openIngestSession({ root: v.root, provider: fake, now: () => NOW, env: {} });
     assert.deepEqual(await s2.processOne("bread.md"), { kind: "already-held", item: "bread.md" });
     assert.equal(fake.requests.length, 0);

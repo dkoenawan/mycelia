@@ -2,6 +2,7 @@
 // synced after each append. Read for ask ownership, strikes and recovery.
 import { existsSync, readFileSync } from "node:fs";
 import { open } from "node:fs/promises";
+import type { ResearchStats } from "./research.ts";
 
 export type Outcome = "ingested" | "held" | "failed" | "recovered";
 
@@ -20,14 +21,31 @@ export interface ItemRecord {
   reason?: string;
   /** True for failures that count toward the 3-strike ask (DES-016). */
   strike?: boolean;
+  /** The first note written, kept for the Notion connector's one-resource view. */
   resource?: string;
+  /** Every note this capture produced (one capture, one to five notes). */
+  resources?: string[];
+  /** Side asks raised while ingesting: an overlap addition or a branch proposal. */
+  asksRaised?: string[];
+  /** Model calls per stage (plan, search, place, fold, draft, review). */
+  stageCalls?: Record<string, number>;
+  /** Research for a thin capture (#53): searches, pages, queries dropped, timeout. Counts only, never a query. */
+  research?: ResearchStats;
+  /** Fragment or thing, per planned topic: the decision and the reason it was given. */
+  scopes?: { topic: string; decision: string; reason: string }[];
+  /** Notes an existing note was folded into, and the archived earlier versions. */
+  folds?: string[];
+  foldArchives?: string[];
   targets?: string[];
   archived?: string;
+  /** Set by `know migrate apply` (#54): the plan action this record applied. */
+  migrated?: string;
   ask?: string;
   asksArchived?: string[];
   reads?: number;
   denied?: number;
   injectionSuspected?: boolean;
+  /** Tokens, cost and the number of calls, summed over every model call for this item. */
   usage?: Record<string, number>;
 }
 

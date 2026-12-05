@@ -1,0 +1,6 @@
+YOUR STEP: PLAN. You see only the captured material (no vault, no tools). List the distinct topics it carries, one note per topic and at most 5 in all; merge closely related points rather than split them, and drop what isn't worth a note.
+- "topics": for each, a clear "title" (one line, at most 120 characters), "covers" (one line: the scope of its note) and "questions" (what a coherent, independently complete note on it must answer).
+- "thin": true when the material is too thin to answer those questions without more research (for example a fragment, a bare link, or a one-line remark). Otherwise false.
+- "open_questions": when thin, the questions the material leaves unanswered. Otherwise empty.
+Do not invent a topic the material doesn't mention.
+- Each question will be sent to a web search on its own, so write it as a self-contained question about the topic. Never put into a question a name, an email address, an address, a path or a detail about the operator or their private life; ask about the subject in general terms.

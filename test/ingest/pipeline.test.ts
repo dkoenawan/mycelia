@@ -7,10 +7,10 @@ import path from "node:path";
 import { listCapture } from "../../src/ingest/capture.ts";
 import { processItem, RunAbort } from "../../src/ingest/run.ts";
 import { AgentItemError, ProviderUnavailable } from "../../src/ingest/agent/provider.ts";
-import { structured } from "../../src/ingest/agent/fake.ts";
 import { sha256 } from "../../src/ingest/journal.ts";
 import { tempVault } from "../helpers/vault.ts";
-import { BOOTSTRAP_AREA, canaryOf, makeContext, noFit, placing } from "../helpers/pipeline.ts";
+import { BOOTSTRAP_AREA, makeContext, placing, thinCapture } from "../helpers/pipeline.ts";
+import { staged } from "../helpers/staged.ts";
 
 const POST = "Pasted text about designing agentic workflows. ".repeat(20);
 
@@ -69,14 +69,16 @@ test("REQ-019: the item's own target links win over the agent's choice", async (
     const out = await processItem(ctx, await only(v.root, "sourdough.md"));
     assert.equal(out.kind, "ingested");
     assert.deepEqual(out.kind === "ingested" ? out.record.targets : [], ["20-areas/recreation.md"]);
-    assert.ok(ctx.fake.requests[0]?.userPrompt.includes("Fixed targets"));
+    // The fixed targets reach the place step (the plan step sees only the capture, #52).
+    assert.ok(ctx.fake.requests.find((r) => r.stage === "place")?.userPrompt.includes("Fixed targets"));
+    assert.equal(ctx.fake.requests.find((r) => r.stage === "plan")?.userPrompt.includes("Fixed targets"), false);
   } finally { v.done(); }
 });
 
-test("REQ-020/023: no fit holds with one ask; after an edit it's ingested and the ask is archived", async () => {
+test("REQ-020/023: a thin capture holds with one ask; after an edit it's ingested and the ask is archived (a hold is no longer raised for no fit, #52)", async () => {
   const v = vault({ "00-inbox/capture/sourdough.md": POST });
   try {
-    const ctx = await makeContext(v.root, noFit(["recreation"]));
+    const ctx = await makeContext(v.root, thinCapture());
     const item = await only(v.root, "sourdough.md");
     const held = await processItem(ctx, item);
     assert.equal(held.kind, "held");
@@ -126,7 +128,7 @@ test("D13: an item edited during the run is rolled back with no strike", async (
 test("REQ-026: the third consecutive counted failure raises one check-failed ask", async () => {
   const v = vault({ "00-inbox/capture/odd.md": POST });
   try {
-    const ctx = await makeContext(v.root, (req) => structured({ canary: canaryOf(req), decision: "place", title: "x", description: "y", summary: "z", takeaways: ["t"], targets: ["nonexistent-area"] }));
+    const ctx = await makeContext(v.root, staged({ places: [{ targets: ["nonexistent-area"] }] }));
     const item = await only(v.root, "odd.md");
     for (const run of ["2026-09-29T06:00:00Z", "2026-09-30T06:00:00Z"]) {
       await ctx.ledger.append({ event: "item", run, item: "odd.md", sha256: item.sha, outcome: "failed", reason: "earlier", strike: true });

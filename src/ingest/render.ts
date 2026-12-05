@@ -2,6 +2,7 @@
 // The ingester picks every path; model text is sanitised so the only live
 // links in a resource note are the ones the renderer writes.
 import { renderFrontmatter } from "./frontmatter.ts";
+import { SECTION_FIELDS, type Kind, type SectionField } from "./stages.ts";
 
 const MAX_SLUG = 60;
 
@@ -69,43 +70,75 @@ export function sanitize(text: string, allowedUrls: readonly string[], opts: { s
   return t.replace(/\uE000(\d+)\uE000/g, (_m, i: string) => kept[Number(i)] ?? "");
 }
 
-export interface ResourceInput {
+export interface NoteInput {
   slug: string;
   date: string;
+  kind: Kind;
   description: string;
-  summary: string;
-  takeaways: readonly string[];
+  /** What the note covers (one line). */
+  covers: string;
+  /** What it leaves out, each with the slug that owns it and whether the owner is in the same L1 branch. */
+  leavesOut: readonly { slug: string; what: string; sameBranch: boolean }[];
+  aliases: readonly string[];
+  sections: Partial<Record<SectionField, string>>;
+  /** Added background, one claim per line. */
+  background: readonly string[];
+  /** What the sources leave unanswered (research failed or the capture was thin). */
+  openQuestions?: readonly string[];
+  /** Same-branch neighbours: linked in the body. */
+  links: readonly string[];
+  /** Cross-branch (or unfiled) neighbours: plain slugs in `related:`. */
+  related: readonly string[];
+  /** Areas and projects the note serves. */
   targets: readonly string[];
   /** Wikilink target for the archived original: stem for .md, full name for others. */
   archivedLinkTarget: string;
   urls: readonly string[];
 }
 
-export function renderResource(r: ResourceInput): string {
-  const fm = renderFrontmatter([
-    ["name", r.slug],
-    ["description", sanitize(r.description, r.urls, { singleLine: true })],
+const stripPeriod = (s: string): string => s.replace(/[\s.]+$/, "");
+
+/** The scope line: what the note covers, and which slug owns each thing it leaves out. */
+export function scopeLine(i: Pick<NoteInput, "covers" | "leavesOut">): string {
+  const covers = `Covers ${stripPeriod(i.covers.replace(/^covers\s+/i, ""))}.`;
+  if (i.leavesOut.length === 0) return covers;
+  const left = i.leavesOut.map((l) => `${stripPeriod(l.what)} (see ${l.sameBranch ? `[[${l.slug}]]` : l.slug})`).join("; ");
+  return `${covers} Leaves out ${left}.`;
+}
+
+/** Section text: sanitised, and headings neutralised so model text can't add or fake a section. */
+function sectionText(text: string, urls: readonly string[]): string {
+  return sanitize(text, urls).trim().replace(/^( {0,3})#/gm, "$1\\#");
+}
+
+export function renderNote(n: NoteInput): string {
+  const one = (t: string): string => sanitize(t, n.urls, { singleLine: true });
+  const fmEntries: [string, unknown][] = [
+    ["name", n.slug],
+    ["description", sanitize(n.description, n.urls, { singleLine: true })],
     ["type", "resource"],
-    ["created", r.date],
-    ["updated", r.date],
-  ]);
-  const parts = [
-    "## Summary",
-    "",
-    sanitize(r.summary, r.urls).trim(),
-    "",
-    "## Key takeaways",
-    "",
-    ...r.takeaways.map((t) => `- ${sanitize(t, r.urls, { singleLine: true })}`),
-    "",
-    "## Related",
-    "",
-    ...r.targets.map((t) => `- [[${t}]]`),
-    "",
-    "## Source",
-    "",
-    `- Original capture: [[${r.archivedLinkTarget}]]`,
-    ...r.urls.map((u) => `- <${u}>`),
+    ["kind", n.kind],
+    ["created", n.date],
+    ["updated", n.date],
+    ["scope", scopeLine({ covers: one(n.covers), leavesOut: n.leavesOut.map((l) => ({ ...l, what: one(l.what) })) })],
   ];
-  return `${fm}\n${parts.join("\n")}\n`;
+  if (n.related.length > 0) fmEntries.push(["related", [...n.related]]);
+  const aliases = n.aliases.map((a) => sanitize(a, n.urls, { singleLine: true })).filter((a) => a !== "");
+  if (aliases.length > 0) fmEntries.push(["aliases", aliases]);
+  const parts: string[] = [];
+  for (const [field, heading] of SECTION_FIELDS) {
+    const t = n.sections[field];
+    if (t !== undefined && t.trim() !== "") parts.push(`## ${heading}`, "", sectionText(t, n.urls), "");
+  }
+  const open = (n.openQuestions ?? []).map((q) => sanitize(q, n.urls, { singleLine: true })).filter((q) => q !== "");
+  if (open.length > 0) parts.push("## Open questions", "", ...open.map((q) => `- ${q}`), "");
+  const linked = [...n.links, ...n.targets];
+  if (linked.length > 0) parts.push("## Related", "", ...linked.map((l) => `- [[${l}]]`), "");
+  parts.push(
+    "## Sources", "",
+    `- Original capture: [[${n.archivedLinkTarget}]]`,
+    ...n.urls.map((u) => `- <${u}>`),
+    ...n.background.map((b) => `- Added background, not from the source: ${sanitize(b, n.urls, { singleLine: true })}`),
+  );
+  return `${renderFrontmatter(fmEntries)}\n${parts.join("\n")}\n`;
 }

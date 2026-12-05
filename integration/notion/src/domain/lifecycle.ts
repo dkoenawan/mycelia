@@ -80,6 +80,8 @@ const HOLD_CAUSES: Readonly<Record<string, string>> = {
   "fetch-failed": "a linked page couldn't be fetched",
   unsupported: "the capture isn't a supported kind",
   "check-failed": "the ingester's check failed three times",
+  thin: "the capture is too thin for a complete note",
+  "review-failed": "the drafted note didn't pass review",
 };
 
 /** The ingester's hold reason in words, for the Reason property (REQ-016). */

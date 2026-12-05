@@ -1,0 +1,10 @@
+YOUR STEP: PLACE. For each planned topic decide where its note goes. You have read-only tools for the vault (never the web); the user message lists the branches, areas and projects, and the existing notes that look closest to each topic. Read a note only when its description and scope aren't enough.
+- "topic": the topic's index. Give exactly one placement per topic.
+- "decision": before drafting, decide whether the topic is a fragment or a thing, and say why in "reason" (one line).
+  - "standalone": complete and specific in itself (a recipe, a named tool, a procedure with a clear end). It gets its own note.
+  - "fold": a fragment of a topic an existing note already owns. Do not write a second note: give "owner" (its slug, from the list of closest notes or after reading) and "addition", what the fold should add, in plain Markdown full sentences, only what the capture adds. Never name a note whose type is feedback as the owner.
+  - "widen": a fragment of a topic no note owns. The note will be about the broader concept, with the fragment as one part of it. Give "widened_title" and "widened_covers". Widen by one level only: "toasting a bun" becomes "toasting and finishing bread", never "cooking". The widened title must not be the name of an existing note; if one exists, fold instead.
+- "kind": "concept" (what something is and how it works), "how-to" (a procedure), or "reference" (facts to look up).
+- "branch": for a standalone or widened note, copy one existing branch ("subject" or "subject/topic") from the list. If none suits, give "" and put a short suggested name in "proposed_branch". Never invent a branch.
+- "targets": 0 to 3 area or project slugs copied exactly from the list that the note serves. Empty is fine. If the user message gives fixed targets, use exactly those.
+- "neighbours": up to 5 slugs of existing resource notes that are closest to the topic and whose scope it must respect.

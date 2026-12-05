@@ -9,13 +9,31 @@ export interface ReadScope {
   excluded: string[];
 }
 
+/** The pipeline step a call belongs to (#52, #53). Fakes dispatch on it; the real provider ignores it. */
+export type Stage = "plan" | "search" | "place" | "fold" | "draft" | "review";
+
 export interface AgentRequest {
+  stage: Stage;
   systemPrompt: string;
   userPrompt: string;
   outputSchema: JsonSchema;
-  readScope: ReadScope;
+  /** What the agent may read, or null for a call with no vault tools (plan, search and review). */
+  readScope: ReadScope | null;
+  /** How many web searches the call may make; 0 means no web tools. Only the search stage is above 0. */
+  maxWebSearches: number;
   maxTurns: number;
   timeoutMs: number;
+}
+
+/**
+ * ADR-0006 amendment (#53): no call has both vault tools and web tools. The vault stays off the
+ * network even if a capture is hostile. Every provider calls this before it runs anything.
+ */
+export function assertIsolated(req: Pick<AgentRequest, "stage" | "readScope" | "maxWebSearches">): void {
+  if (req.readScope !== null && req.maxWebSearches > 0) {
+    throw new Error(`refused: the ${req.stage} call asks for vault tools and web tools together`);
+  }
+  if (req.maxWebSearches > 0 && req.stage !== "search") throw new Error(`refused: web tools are for the search stage, not ${req.stage}`);
 }
 
 export interface ToolCall {

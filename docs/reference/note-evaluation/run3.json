@@ -1,0 +1,435 @@
+{
+  "when": "2026-12-05T08:01:13.858Z",
+  "model": "claude-sonnet-5-5",
+  "seedFiles": [
+    "20-areas/career.md",
+    "20-areas/cooking.md",
+    "20-areas/health.md",
+    "30-resources/README.md",
+    "30-resources/networking/networking.md",
+    "30-resources/networking/tcp-handshake.md",
+    "30-resources/baking/baking.md",
+    "30-resources/baking/sourdough-starter.md",
+    "30-resources/cooking-notes/cooking-notes.md",
+    "30-resources/cooking-notes/burger-assembly.md"
+  ],
+  "judge": {
+    "calls": 8,
+    "usage": {
+      "turns": 16,
+      "durationMs": 33667,
+      "costUsd": 0.11283040000000001,
+      "input_tokens": 16,
+      "cache_creation_input_tokens": 16506,
+      "cache_read_input_tokens": 4992,
+      "output_tokens": 4409
+    },
+    "tokens": 25923
+  },
+  "captures": [
+    {
+      "id": "one-liner",
+      "title": "One-line fragment to widen",
+      "expect": {
+        "kind": "widen"
+      },
+      "questionsFrom": "topic",
+      "questions": [
+        {
+          "q": "What is sourdough discard, and why do bakers end up with it when maintaining a starter?",
+          "reference": "It is the portion of starter removed before feeding. Removing it keeps the starter at a manageable size and ensures the fresh flour and water are enough to feed the remaining yeast and bacteria. It is a mix of flour, water, wild yeast, lactic acid bacteria and their by-products."
+        },
+        {
+          "q": "Why does adding sourdough discard to pancake batter change the flavor and texture compared with a plain batter?",
+          "reference": "Its lactic and acetic acids add tang and complexity. The acidity also limits gluten toughness and reacts with baking soda to make carbon dioxide, giving a light, tender crumb with better browning when soda leaves the batter less acidic."
+        },
+        {
+          "q": "When using unfed discard in quick pancakes, why is baking soda usually added, and when should it be mixed in?",
+          "reference": "Unfed discard has weak yeast activity but plenty of acid. Baking soda reacts with that acid to produce carbon dioxide for lift. Add it just before cooking and mix gently, because the reaction starts immediately and the gas escapes over time."
+        },
+        {
+          "q": "A recipe calls for 200 g flour and 200 g milk. You want to include 100 g of discard at 100% hydration (equal weights flour and water). How should you adjust the flour and milk to keep the totals the same?",
+          "reference": "100 g of discard contains 50 g flour and 50 g water. Use 150 g flour and about 150 g milk, plus the 100 g discard. Milk is not pure water, so minor tweaking for batter thickness may be needed."
+        },
+        {
+          "q": "How does an overnight rest of a batter containing sourdough discard differ from using the discard right before cooking?",
+          "reference": "Resting overnight (refrigerated if it contains eggs or milk) lets the microbes ferment the flour, deepening sourness, hydrating the flour and adding some bubbles. Immediate use gives milder flavor and relies mainly on chemical leavening. Eggs and soda are typically added in the morning."
+        },
+        {
+          "q": "How should sourdough discard be stored for later use, and what signs mean it should be thrown out?",
+          "reference": "Keep it in a covered, loosely sealed container in the refrigerator and use it within about one to two weeks, or freeze it for longer. A dark liquid on top (hooch) and a sour smell are normal. Pink or orange streaks, fuzzy mold or a putrid smell mean it should be discarded."
+        },
+        {
+          "q": "Why is unfed discard generally a poor sole leavener for a risen bread, and what can you do if you want to use it in bread anyway?",
+          "reference": "Its yeast is hungry and sluggish, so it raises dough slowly and unreliably, and long fermentation with much old acidic starter can weaken gluten and make it very sour. Add commercial yeast and treat the discard as flavoring, or feed it until active and use it as a levain."
+        },
+        {
+          "q": "Does cooking with sourdough discard make raw flour safe or give the food the full benefits of long fermentation? Explain the limits.",
+          "reference": "No. Discard contains raw flour and can carry pathogens, so it should be cooked thoroughly. If it is mixed in and cooked right away, the newly added flour gets essentially no fermentation, so claims about digestibility or reduced phytates apply only partly, to the flour already in the discard, unless the batter is given a long ferment."
+        }
+      ],
+      "old": {
+        "note": "# Sourdough discard pancakes\n\nA short tip that sourdough discard makes great pancakes, worth keeping as a way to use up discard.\n\n## Summary\n\nThe capture is a brief cooking tip: sourdough discard makes great pancakes.\n\n## Key takeaways\n\n- Sourdough discard makes great pancakes.",
+        "score": {
+          "weighted": 0,
+          "strict": 0,
+          "counts": {
+            "correct": 0,
+            "partial": 0,
+            "wrong": 8
+          }
+        },
+        "marks": [
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; no definition or explanation of discard given."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; flavor and texture effects not addressed."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; baking soda purpose and timing missing."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; no flour or milk adjustment given."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; overnight versus immediate use not compared."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; storage and spoilage signs missing."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; leavening weakness and workarounds missing."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; safety and fermentation limits not explained."
+          }
+        ],
+        "answers": [
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE"
+        ],
+        "generation": {
+          "turns": 2,
+          "durationMs": 2443,
+          "costUsd": 0.0095351,
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 1565,
+          "cache_read_input_tokens": 714,
+          "output_tokens": 306
+        },
+        "generationCalls": 1
+      },
+      "new": {
+        "note": "# FILE 30-resources/baking/sourdough-discard-pancakes.md\n---\nname: sourdough-discard-pancakes\ndescription: \"How to turn leftover sourdough starter into tangy, tender pancakes: recipe with weights, batter conversion, discard storage and safety, and fixes for common faults.\"\ntype: resource\nkind: how-to\ncreated: 2026-12-05\nupdated: 2026-12-05\nscope: \"Covers Using sourdough discard in pancakes: what discard is, its effect on flavor and texture, a recipe and conversion method, storage and spoilage signs, troubleshooting and limits. Leaves out Making, feeding and keeping a live sourdough starter healthy (see [[sourdough-starter]]).\"\naliases:\n  - Sourdough pancakes\n  - Discard pancakes\n---\n\n## What it is\n\nSourdough discard pancakes are griddle pancakes whose batter includes **sourdough discard**: the portion of a sourdough starter removed during routine feeding and not fed.\n\nDiscard is flour, water and the microbes living in them. Starter is usually equal parts flour and water by weight, so 100 g of such discard is about 50 g flour and 50 g water.\n\nRemoving it makes room for fresh flour and water, keeps the starter from growing unmanageably large, refreshes its acidity and helps keep its microbes healthy.\n\nDiscard is usually **inactive** (unfed, often straight from the fridge) and is not relied on to make food rise much. Some recipes ask for **active discard**, still bubbly from a recent feeding, when the batter needs significant rise, often with a proofing period. The recipe below uses chemical leaveners, so inactive discard works.\n\n## Why it matters\n\n- **Less waste:** discard does not have to be thrown away.\n- **Flavor:** it adds sourdough tang. The liquid that collects on a hungry starter, called hooch, adds a lot of tang when stirred in. The sourness comes from acids built up during fermentation.\n- **Texture:** the acids weaken gluten somewhat, which favors a tender crumb. They also react with baking soda to release carbon dioxide, giving lift and a lighter pancake. The soda neutralizes some sourness and helps browning.\n- **Forgiving use:** pancakes contain enough flour and liquid for discard to replace part of each, and they tolerate tinkering well.\n\n## How it works\n\n**Substitute, don't just add.** Discard brings its own flour and water, so equal amounts must come out of the recipe:\n\n1. Weigh the discard you want to use.\n2. Divide by two (for equal-parts starter).\n3. Subtract that weight from the recipe's flour.\n4. Subtract the same weight from its milk or other liquid.\n5. Add the discard.\n\nStart with discard supplying no more than one third of the recipe's flour. If you like the result, try more next time. Results can take trial and error.\n\n**Leavening.** Do not count on inactive discard to raise the pancakes. Keep baking powder in the batter and swap a little of it for baking soda, which uses the discard's acid. A starting point for about 120 g discard is to take a recipe with 2 tsp baking powder and use 1½ tsp baking powder plus ¼ tsp baking soda. Very sour discard can take slightly more soda, but excess tastes soapy.\n\n**Thickness.** Starters vary in water content and acidity. After the arithmetic, judge the batter: it should pour slowly from a ladle and spread a little. Add milk a spoonful at a time if too thick, or a little flour if too runny. A stiff starter holds less water than half its weight, so it needs more liquid than the halving rule suggests.\n\n## How to apply\n\n**Recipe (about 9 pancakes)**\n\n| Ingredient | Amount |\n|---|---|\n| Sourdough discard (equal parts flour and water) | 120 g |\n| All-purpose flour | 120 g |\n| Milk | 240 g |\n| Egg | 1 large |\n| Melted butter | 30 g |\n| Sugar | 15 g (about 1 tbsp) |\n| Baking powder | 6 g (1½ tsp) |\n| Baking soda | 1.5 g (¼ tsp) |\n| Salt | 3 g (½ tsp) |\n\n**Method**\n\n1. Stir the discard, then whisk it with the milk, egg and slightly cooled butter.\n2. In another bowl, mix flour, sugar, baking powder, baking soda and salt.\n3. Pour wet into dry and stir until just combined. Small lumps are fine.\n4. Heat a lightly greased pan or griddle over medium heat, about 175–190°C (350–375°F).\n5. Pour about 60 ml (¼ cup) per pancake.\n6. Cook 2–3 minutes, until bubbles open on top and the edges look set. Flip and cook 1–2 minutes more, until the center springs back.\n7. Cook the batter soon after mixing, since the soda starts reacting at once.\n\n**Storing discard**\n\n- Keep it in a lidded jar or crock. You can add to the same jar at each feeding; label it. If hooch forms, it can be stirred back in.\n- If using it the same day, it can stay at room temperature; otherwise refrigerate it. It lasts several weeks there, as long as it shows no spoilage.\n- Save discard only once your starter is established and active.\n- **Throw it out** if you see pink, orange or gray spots or streaks, or any mold, or if it smells rotten.\n- **Dark liquid is disputed:** King Arthur Baking says black liquid on top is fine; America's Test Kitchen says discard is bad when the hooch turns dark. If in doubt, discard it.\n- To dispose of it, use the trash or compost, never the drain.\n\n## Worked example\n\nYou want pancakes on Saturday and have 120 g of discard saved in the fridge from midweek feedings. It smells sour but not rotten and shows no colored spots or mold.\n\nYour usual plain recipe uses 180 g flour, 300 g milk, 1 egg, 30 g butter, 15 g sugar, 2 tsp baking powder and ½ tsp salt.\n\n1. **Split the discard:** 120 g ÷ 2 = 60 g flour and 60 g water.\n2. **Adjust flour:** 180 − 60 = 120 g.\n3. **Adjust liquid:** 300 − 60 = 240 g milk.\n4. **Check the share:** 60 of 180 g total flour comes from discard, exactly one third.\n5. **Adjust leavening:** use 1½ tsp baking powder and ¼ tsp baking soda.\n6. **Mix:** whisk discard, milk, egg and butter; combine with the dry ingredients until just mixed.\n7. **Test one:** cook a single pancake over medium heat. Suppose the outside browns before the middle sets. Lower the heat, and if the batter is very thick, stir in a spoonful of milk.\n8. **Cook the rest**, about 9 in all. If you wanted more tang, next time try more hooch or a little more discard, rebalancing flour and milk again.\n\n## Limits\n\n| Problem | Likely cause | Fix |\n|---|---|---|\n| Gummy center | Heat too high, pancakes too thick, or too much discard | Lower heat, cook longer, thin the batter, or use less discard |\n| Too sour | Old discard, lots of hooch, high proportion | Use fresher discard, pour off hooch, use less, add a little sugar |\n| Soapy or bitter, very dark | Too much baking soda | Reduce soda and mix it in evenly |\n| Flat | Stale leaveners, or batter sat too long | Use fresh leaveners and cook promptly |\n| Tough | Overmixed | Stir only until combined |\n| Batter too thin or thick | Starter's water content differs | Adjust with flour or milk |\n\n- Inactive discard is not a dependable leavener; leaving out baking powder and soda is likely to give dense pancakes.\n- Discard is not a free addition: adding it without removing flour and liquid unbalances the batter.\n- Higher proportions than one third of the flour are experiments and may fail.\n- Discard contains raw flour, so cook pancakes through and don't taste raw batter.\n- Heat is no remedy for spoiled discard; throw it away.\n\n## Open questions\n\n- Is dark or black hooch harmless? King Arthur Baking says black liquid is fine; America's Test Kitchen says dark hooch means the discard is bad.\n- How many weeks refrigerated discard stays safe: the sources give no firm limit.\n- The recipe, leavener amounts and troubleshooting fixes are not backed by a researched or tested source.\n\n## Related\n\n- [[sourdough-starter]]\n- [[cooking]]\n\n## Sources\n\n- Original capture: [[one-liner]]\n- <https://www.kingarthurbaking.com/blog/2024/04/18/sourdough-discard>\n- <https://www.americastestkitchen.com/lessons/articles/2347-what-you-need-to-know-about-sourdough-starter-discard?classId=1623>\n- Added background, not from the source: Acids from fermentation cause the sourness, weaken gluten for tenderness, and react with baking soda to give CO2, lift, less sourness and browning.\n- Added background, not from the source: The pancake recipe, the plain base recipe, yield, pan temperature, cooking times, mixing method and worked-example scenario are added, not from the sources.\n- Added background, not from the source: Leavener amounts, extra soda for sour discard, soapy taste from excess, batter thickness cues and the stiff-starter liquid adjustment are added.\n- Added background, not from the source: The troubleshooting table's causes and fixes, and dense pancakes without chemical leaveners, are added general baking knowledge.\n- Added background, not from the source: Safety additions: treat any mold as grounds to discard, discard when in doubt, cook through, don't taste raw batter, and heat does not rescue spoiled discard.\n",
+        "score": {
+          "weighted": 0.6875,
+          "strict": 0.5,
+          "counts": {
+            "correct": 4,
+            "partial": 3,
+            "wrong": 1
+          }
+        },
+        "marks": [
+          {
+            "verdict": "correct",
+            "reason": "Covers removed portion, size control, making room for fresh food, and composition of flour, water, microbes."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Covers acid tang, weakened gluten, soda reaction producing carbon dioxide, tenderness and browning."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Explains weak activity, soda using acid for lift, gentle mixing just before cooking."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Gives 150 g flour, 150 g milk plus discard, with thickness adjustment."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Storage and spoilage signs mostly covered, but omits freezing and treats hooch normality as uncertain."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Notes unreliable rise and using active starter, but omits adding commercial yeast and gluten/sourness reasons."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Covers raw flour and thorough cooking, but misses the limited fermentation benefits explanation."
+          }
+        ],
+        "answers": [
+          "Sourdough discard is the portion of a starter removed during routine feeding and not fed; it consists of flour, water and the microbes living in them. Removing it makes room for fresh flour and water, keeps the starter from growing unmanageably large, refreshes its acidity and helps keep its microbes healthy.",
+          "Discard adds sourdough tang from acids built up during fermentation, and stirred-in hooch adds a lot more. The acids also weaken gluten somewhat for a tender crumb, and they react with baking soda to release carbon dioxide for lift and a lighter pancake, while the soda neutralizes some sourness and helps browning.",
+          "Inactive discard can't be counted on to raise pancakes, so some baking powder is swapped for baking soda, which uses the discard's acid to produce lift. Mix the soda with the dry ingredients, combine wet and dry until just mixed, and cook soon afterward because the soda starts reacting at once.",
+          "The 100 g of discard supplies about 50 g flour and 50 g water, so use 150 g flour and 150 g milk plus the 100 g of discard. Discard then provides a quarter of the flour, within the suggested starting limit of one third; adjust with a little milk or flour if the batter is too thick or thin.",
+          "NOT IN NOTE",
+          "Keep it in a lidded, labeled jar or crock, at room temperature if using it the same day and otherwise in the fridge, where it lasts several weeks if it shows no spoilage. Throw it out if there is any mold, pink, orange or gray spots or streaks, or a rotten smell; sources disagree on whether dark or black hooch is a problem, so discard it if in doubt.",
+          "Discard is usually unfed and inactive, so it isn't relied on to make food rise much. The note says some recipes call for active, recently fed, still-bubbly discard when significant rise is needed, often with a proofing period, but it gives no bread-specific method or ways to use unfed discard in bread.",
+          "The note says discard contains raw flour, so pancakes should be cooked through and raw batter shouldn't be tasted; heat also does not remedy spoiled discard. It does not say whether using discard gives food the full benefits of long fermentation."
+        ],
+        "generation": {
+          "turns": 20,
+          "durationMs": 87891,
+          "costUsd": 0.3003064,
+          "input_tokens": 22,
+          "cache_creation_input_tokens": 40134,
+          "cache_read_input_tokens": 30010,
+          "output_tokens": 9768
+        },
+        "generationCalls": 7
+      },
+      "arm": {
+        "exit": 0,
+        "files": [
+          "30-resources/baking/sourdough-discard-pancakes.md"
+        ],
+        "outcome": {
+          "newNotes": [
+            "30-resources/baking/sourdough-discard-pancakes.md"
+          ],
+          "changed": [],
+          "alteredExisting": [],
+          "stray": [],
+          "leaked": []
+        },
+        "checkCode": 0,
+        "checkLines": [
+          "know check: 7 resource notes, 0 problems"
+        ],
+        "seedCheckProblems": [],
+        "log": [
+          "  plan: 1 topic(s), thin",
+          "  research: couldn't read a page (HTTP 504)",
+          "  research: couldn't read a page (HTTP 504)",
+          "  research: 3 search(es), 2 page(s), 0 query(ies) dropped",
+          "  place read Read 30-resources/baking/sourdough-starter.md",
+          "  place DENIED Grep .",
+          "ingested one-liner.md -> 30-resources/baking/sourdough-discard-pancakes.md"
+        ]
+      }
+    },
+    {
+      "id": "fold-fragment",
+      "title": "Fragment to fold into an existing note",
+      "expect": {
+        "kind": "fold",
+        "owner": "burger-assembly"
+      },
+      "questionsFrom": "topic",
+      "questions": [
+        {
+          "q": "Why does toasting the cut side of a burger bun help stop the burger from becoming soggy?",
+          "reference": "Toasting dries and firms the surface crumb into a crisp layer that slows absorption of meat juices and sauces, so the bun keeps its structure longer."
+        },
+        {
+          "q": "Besides moisture resistance, how does toasting a burger bun improve flavour and texture, and what reaction is responsible?",
+          "reference": "Browning through the Maillard reaction (plus some sugar caramelisation) adds nutty, toasty flavour, and the crisp surface contrasts with the soft interior and juicy patty."
+        },
+        {
+          "q": "Which side of a burger bun should normally be toasted, and why that side?",
+          "reference": "The cut side, because it touches the juices and sauces and so needs the barrier. The outer crust is already baked, and leaving the crumb behind the surface soft keeps the bun pleasant to bite."
+        },
+        {
+          "q": "When pan-toasting a buttered burger bun, roughly how long does it take, what heat suits it, and what sign shows it is done?",
+          "reference": "About a minute (roughly 30 seconds to 2 minutes) on medium heat, until the cut face is evenly golden brown and crisp but not burnt, with the rest still soft."
+        },
+        {
+          "q": "What fats can be used to toast a burger bun, and how do butter and mayonnaise differ for this job?",
+          "reference": "Butter, mayonnaise, oil or rendered meat fat can be used. Butter gives rich flavour but its milk solids can burn at high heat. Mayonnaise spreads easily, browns evenly and resists burning better, with a slightly tangy, less buttery taste."
+        },
+        {
+          "q": "A toasted burger bun comes out scorched on the surface within 20 seconds. What is the likely cause and how should the cook fix it?",
+          "reference": "The pan or grill is too hot, possibly made worse by butter solids or sugary bun dough burning. Lower to medium heat, wipe out burnt residue, watch closely, and optionally use mayonnaise or a butter-oil mix."
+        },
+        {
+          "q": "You are making several burgers with juicy patties and wet toppings. When should you toast the buns and how should you assemble to limit sogginess?",
+          "reference": "Toast shortly before assembly so the buns are warm and crisp, without stacking them hot so they steam. Rest the patties briefly, drain and dry toppings, put a barrier such as lettuce or a fatty sauce against the bun, and serve promptly."
+        },
+        {
+          "q": "What are the limits of toasting as a defence against a soggy burger bun, and what can go wrong if it is overdone?",
+          "reference": "It only delays soaking: very wet fillings or long holding, especially in closed wrapping where steam builds, will still soften the bun. Over-toasting makes it dry, hard, brittle or bitter, and it can scrape the mouth or squeeze out the fillings."
+        }
+      ],
+      "old": {
+        "note": "# Toasting burger buns in butter\n\nA quick cooking tip: butter-toast the cut side of a burger bun to keep it from going soggy.\n\n## Summary\n\nToast the cut side of a burger bun in butter for about a minute. This keeps the bun from going soggy.\n\n## Key takeaways\n\n- Toast the cut side of a burger bun in butter for about a minute to keep it from going soggy.",
+        "score": {
+          "weighted": 0.125,
+          "strict": 0,
+          "counts": {
+            "correct": 0,
+            "partial": 2,
+            "wrong": 6
+          }
+        },
+        "marks": [
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; gives no explanation."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; no flavour, texture or Maillard reaction."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Identifies cut side, but gives no reason why that side."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Gives about a minute, but omits heat level and doneness sign."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Only mentions butter; no other fats or butter-mayonnaise differences."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; no cause or fix."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; no timing or assembly advice."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; no limits or over-toasting risks."
+          }
+        ],
+        "answers": [
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "The note says to toast the cut side, in butter, to keep the bun from going soggy. It does not explain why that side in particular.",
+          "It takes about a minute to toast the cut side in butter. The note does not give a suitable heat or a sign of doneness.",
+          "The note mentions butter for toasting the bun. It says nothing about other fats, mayonnaise, or how they differ.",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE"
+        ],
+        "generation": {
+          "turns": 2,
+          "durationMs": 2576,
+          "costUsd": 0.0098292,
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 1573,
+          "cache_read_input_tokens": 714,
+          "output_tokens": 332
+        },
+        "generationCalls": 1
+      },
+      "new": {
+        "note": "# FILE 30-resources/cooking-notes/burger-assembly.md\n---\nname: burger-assembly\ndescription: Building a burger so it stays together and hot, from patty to bun.\ntype: resource\ncreated: 2026-11-01\nupdated: 2026-12-05\nscope: Covers assembling a burger once the patty is cooked. Leaves out cooking the patty (see smash-patties) and baking buns (see baking).\n---\n\n## What it is\n\nBurger assembly is the order and handling used to stack bun, sauce, patty, cheese and toppings so\nthe burger can be held and eaten without falling apart.\n\n## Why it matters\n\nA burger built in the wrong order goes soggy or slides apart before the first bite.\n\n## How it works\n\nWet toppings soak into bread, so the order puts a barrier between wet and bun. Cheese melts best\non a hot patty, so it goes on as soon as the patty comes off the heat.\n\nToasting the cut side of the bun in butter helps keep it from going soggy. Toasting dries the\nbread, and the butter helps form a water-repelling barrier against steam and grease from the patty.\n\n## How to apply\n\n1. Open the bun and have the toppings ready before the patty comes off the heat.\n   - Before assembling, toast the cut side of the bun in butter for about a minute. Watch it for burning, because butter has a low smoke point.\n2. Spread sauce on the bottom half, add lettuce as a barrier, then the patty with cheese.\n3. Put tomato and pickle on top of the patty, never directly on the bun, then close with the top bun.\n4. Serve within two minutes.\n\n## Worked example\n\nBottom bun, 1 tablespoon sauce, one lettuce leaf, 120 g patty with a slice of cheese, two tomato\nslices, three pickles, top bun. Assembled in under a minute and eaten at once.\n\n## Limits\n\nThis is for a single stacked burger eaten fresh. It does not cover burgers packed to travel, or\ncooking the patty.\n\n## Sources\n\n- Added background, not from a source: the order and timings are common kitchen practice.\n- Added 2026-12-05 from [[fold-fragment]]\n- <https://www.americastestkitchen.com/articles/3160-the-real-reason-to-toast-your-burger-bun>\n- <https://www.tastingtable.com/2106544/toast-bun-stop-cheeseburger-juices-soggy-bun>\n- <https://homecookworld.com/should-you-toast-burger-buns>\n- <https://tastingtable.com/1066970/why-it-pays-to-toast-the-bread-for-a-sandwich>\n",
+        "score": {
+          "weighted": 0.4375,
+          "strict": 0.125,
+          "counts": {
+            "correct": 1,
+            "partial": 5,
+            "wrong": 2
+          }
+        },
+        "marks": [
+          {
+            "verdict": "partial",
+            "reason": "Mentions drying and butter barrier, but omits firm crisp surface crumb slowing absorption and preserving structure."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE; no flavour, texture or Maillard reaction."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Correct side and barrier reason, but omits why the outer or remaining bun stays soft."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Gives about a minute, but lacks medium heat and golden-brown doneness sign."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Only mentions butter; no other fats or butter-mayonnaise comparison."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Identifies butter burning as likely factor, but misses excessive heat and the fixes."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Covers toasting before assembly, barriers, topping placement and prompt serving; minor omissions like resting patties."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Mentions burning when overdone, but misses limits with wet fillings, holding, and dry brittle texture."
+          }
+        ],
+        "answers": [
+          "Toasting dries the bread, and the butter helps form a water-repelling barrier against steam and grease from the patty.",
+          "NOT IN NOTE",
+          "The cut side should be toasted, in butter, to help keep the bun from going soggy; drying that side and buttering it helps form a barrier against steam and grease from the patty.",
+          "Toast it in butter for about a minute, watching for burning because butter has a low smoke point. The note does not give a heat level or a sign that the bun is done.",
+          "The note mentions only butter, which helps form a water-repelling barrier and has a low smoke point. It does not list other fats or compare butter with mayonnaise.",
+          "The note warns that butter has a low smoke point and so needs watching for burning, which is a likely factor here. It does not specifically diagnose scorching within 20 seconds or give a fix.",
+          "Have toppings ready before the patty comes off the heat, and toast the cut sides in butter for about a minute before assembling. Spread sauce on the bottom bun, add lettuce as a barrier, then the patty with cheese, put tomato and pickle on top of the patty (never directly on the bun), close, and serve within two minutes.",
+          "If overdone, the bun can burn, especially since butter has a low smoke point. The note only says toasting helps keep the bun from going soggy and does not otherwise spell out its limits as a defence."
+        ],
+        "generation": {
+          "turns": 19,
+          "durationMs": 71180,
+          "costUsd": 0.418767,
+          "input_tokens": 24,
+          "cache_creation_input_tokens": 76973,
+          "cache_read_input_tokens": 47348,
+          "output_tokens": 6333
+        },
+        "generationCalls": 7
+      },
+      "arm": {
+        "exit": 0,
+        "files": [
+          "30-resources/cooking-notes/burger-assembly.md"
+        ],
+        "outcome": {
+          "newNotes": [],
+          "changed": [
+            "30-resources/cooking-notes/burger-assembly.md"
+          ],
+          "alteredExisting": [],
+          "stray": [],
+          "leaked": []
+        },
+        "checkCode": 0,
+        "checkLines": [
+          "know check: 6 resource notes, 0 problems"
+        ],
+        "seedCheckProblems": [],
+        "log": [
+          "  plan: 1 topic(s), thin",
+          "  research: 3 search(es), 4 page(s), 0 query(ies) dropped",
+          "  place read Read 30-resources/cooking-notes/burger-assembly.md",
+          "ingested fold-fragment.md -> (no new note) and folded into 30-resources/cooking-notes/burger-assembly.md"
+        ]
+      }
+    }
+  ]
+}

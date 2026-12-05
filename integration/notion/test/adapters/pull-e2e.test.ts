@@ -10,7 +10,8 @@ import { acquireLock } from "../../../../src/ingest/lock.ts";
 import { STATE_DIR } from "../../../../src/ingest/run.ts";
 import { runIngest } from "../../../../src/ingest/run.ts";
 import { REPO_ROOT } from "../../../../src/lib/paths.ts";
-import { BOOTSTRAP_AREA, noFit, placing } from "../../../../test/helpers/pipeline.ts";
+import { BOOTSTRAP_AREA, placing, thinCapture } from "../../../../test/helpers/pipeline.ts";
+import { staged } from "../../../../test/helpers/staged.ts";
 import { tempVault, type TempVault } from "../../../../test/helpers/vault.ts";
 import { YamlConfigStore } from "../../src/adapters/config/yaml-config.ts";
 import { SessionIngester } from "../../src/adapters/ingest/session.ts";
@@ -154,16 +155,30 @@ test("REQ-030: while task ingest-inbox holds the lock, the pull exits 3 and chan
   } finally { e.v.done(); }
 });
 
+test("#52: one capture produces several notes, all listed in the daily summary", async () => {
+  const e = env();
+  try {
+    assert.equal(await e.setup(), 0, e.out.lines.join("\n"));
+    e.api.addRow(e.ds(), { title: "Two things", blocks: [para(rich(LONG))] });
+    const two = staged({ topics: [{ title: "Reading ledgers" }, { title: "Planting gardens" }], places: [{ targets: ["career"] }, { targets: ["career"] }] });
+    assert.equal(await e.pull(two), EXIT.ok, e.out.lines.join("\n"));
+    assert.equal(e.api.dataSources.get(e.ds())?.rows.find((r) => r.title === "Two things")?.status, "Ingested");
+    assert.ok(existsSync(path.join(e.v.root, "30-resources/reading-ledgers.md")) && existsSync(path.join(e.v.root, "30-resources/planting-gardens.md")));
+    const daily = readFileSync(path.join(e.v.root, "daily/2026-10-12.md"), "utf8");
+    assert.ok(daily.includes("- Resources: [[reading-ledgers]], [[planting-gardens]]"), daily);
+  } finally { e.v.done(); }
+});
+
 test("REQ-016/020: held, then ingested by task ingest-inbox after the operator links it, then caught up", async () => {
   const e = env();
   try {
     await e.setup();
     const row = e.api.addRow(e.ds(), { title: "Sourdough", blocks: [para(rich(`${LONG} sourdough bread`))] });
-    assert.equal(await e.pull(noFit(["health"])), EXIT.ok, e.out.lines.join("\n"));
+    assert.equal(await e.pull(thinCapture()), EXIT.ok, e.out.lines.join("\n"));
     assert.equal(row.status, "Failed");
     const asks = readdirSync(path.join(e.v.root, "00-inbox")).filter((n) => n.includes("ingest-notion-sourdough"));
     assert.equal(asks.length, 1);
-    assert.match(row.reason, new RegExp(`^held: no area or project fitted; see ask ${asks[0] ?? "?"}$`));
+    assert.match(row.reason, new RegExp(`^held: the capture is too thin for a complete note; see ask ${asks[0] ?? "?"}$`));
     const capture = readdirSync(path.join(e.v.root, "00-inbox/capture")).find((n) => n.startsWith("notion-sourdough"));
     assert.ok(capture);
     writeFileSync(path.join(e.v.root, "00-inbox/capture", capture), `${readFileSync(path.join(e.v.root, "00-inbox/capture", capture), "utf8")}\n[[health]]\n`);

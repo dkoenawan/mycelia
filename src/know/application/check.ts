@@ -2,7 +2,7 @@
 // index and a link resolver, returns findings. Report only, it changes nothing.
 import { parseWikilinks, stripCode } from "../../ingest/vault.ts";
 import {
-  HUB_END, HUB_SECTIONS, HUB_START, MAX_L2_NOTES, MAX_TOKENS, NOTE_TYPES, OVERLAP_THRESHOLD, REQUIRED_FIELDS, RESOURCE_SECTIONS,
+  HUB_END, HUB_SECTIONS, HUB_START, MAX_L2_NOTES, MAX_TOKENS, NOTE_KINDS, NOTE_TYPES, OPTIONAL_SECTIONS, OVERLAP_THRESHOLD, REQUIRED_FIELDS, RESOURCE_SECTIONS,
   type Finding, type FindingCode, type KnowIndex, type KnowNote,
 } from "../domain/model.ts";
 
@@ -59,13 +59,17 @@ function checkNote(n: KnowNote, deps: CheckDeps, byName: Map<string, KnowNote[]>
       if (/\[\[|\]\]/.test(r)) add("related", n.path, `related entry "${r}" must be a plain slug, without [[ ]]`);
       else if (!deps.resolves(r)) add("related", n.path, `related slug "${r}" doesn't resolve to a note`);
     }
+    const kind = str(fm["kind"]);
+    if (kind !== "" && !(NOTE_KINDS as readonly string[]).includes(kind)) add("frontmatter", n.path, `unknown kind "${kind}" (use ${NOTE_KINDS.join(", ")})`);
     const al = fm["aliases"];
     if (al !== undefined && !(Array.isArray(al) && al.every((r) => typeof r === "string"))) add("frontmatter", n.path, "`aliases` must be a list of strings");
   }
 
   const hub = isHub(n);
   const have = headings(n.body);
-  const required = hub ? HUB_SECTIONS : str(fm?.["type"]) === "resource" ? RESOURCE_SECTIONS : [];
+  const kind = str(fm?.["kind"]) as (typeof NOTE_KINDS)[number];
+  const optional: readonly string[] = (NOTE_KINDS as readonly string[]).includes(kind) ? OPTIONAL_SECTIONS[kind] : [];
+  const required = hub ? HUB_SECTIONS : str(fm?.["type"]) === "resource" ? RESOURCE_SECTIONS.filter((s) => !optional.includes(s)) : [];
   const missing = required.filter((s) => !have.has(s));
   if (missing.length > 0) add("sections", n.path, `missing section${missing.length === 1 ? "" : "s"}: ${missing.map((s) => `"${s}"`).join(", ")}`);
   if (hub && !(n.body.includes(HUB_START) && n.body.indexOf(HUB_END) > n.body.indexOf(HUB_START))) add("sections", n.path, `hub is missing its generated-children markers (${HUB_START} … ${HUB_END})`);

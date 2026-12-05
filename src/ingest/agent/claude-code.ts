@@ -59,6 +59,7 @@ import {
   ProviderNotReady,
   ProviderUnavailable,
   type AgentProvider,
+  assertIsolated,
   type AgentRequest,
   type AgentResult,
   type ReadScope,
@@ -69,10 +70,12 @@ import {
 const execFileP = promisify(execFile);
 
 export const READ_TOOLS = ["Read", "Glob", "Grep"] as const;
+/** The one web tool, offered only to the search stage and never together with READ_TOOLS (ADR-0006 amendment, #53). */
+export const WEB_TOOLS = ["WebSearch"] as const;
 const STRUCTURED_OUTPUT_TOOL = "StructuredOutput";
 const DISALLOWED_TOOLS = [
   "Bash", "BashOutput", "KillShell", "Monitor", "Write", "Edit", "MultiEdit", "NotebookEdit",
-  "WebFetch", "WebSearch", "Task", "Agent", "TodoWrite", "Skill", "SlashCommand",
+  "WebFetch", "Task", "Agent", "TodoWrite", "Skill", "SlashCommand",
   "AskUserQuestion", "ExitPlanMode", "EnterPlanMode",
 ];
 
@@ -97,6 +100,23 @@ const INFRA_ERRORS = new Set(["overloaded", "server_error", "model_not_found"]);
 
 type Fault = { kind: "auth" | "limit" | "infra"; detail: string };
 
+/** Counts web searches by tool call: the SDK asks about one call twice (hook, then permission callback). */
+export function searchBudget(max: number): (toolUseId: string) => boolean {
+  const granted = new Set<string>();
+  return (id) => {
+    if (granted.has(id)) return true;
+    if (granted.size >= max) return false;
+    granted.add(id);
+    return true;
+  };
+}
+
+/** What a rejected rate-limit event means. Missing usage credits isn't a wait-it-out limit, so it says what to do. */
+export function rateLimitDetail(info: { rateLimitType?: string; errorCode?: string }): string {
+  if (info.errorCode === "credits_required") return "rate limit: this model needs usage credits (credits_required); set ANTHROPIC_MODEL to a model your plan covers";
+  return `rate limit (${info.rateLimitType ?? "unknown"})`;
+}
+
 /** Classify a provider error code or text. Null when it's attributable to the item. */
 export function classifyFault(code: string | undefined, text: string): Fault | null {
   if (code && AUTH_ERRORS.has(code)) return { kind: "auth", detail: code };
@@ -112,7 +132,7 @@ export function classifyFault(code: string | undefined, text: string): Fault | n
 function describePath(input: unknown): string {
   if (input && typeof input === "object") {
     const o = input as Record<string, unknown>;
-    for (const k of ["file_path", "path", "pattern"]) {
+    for (const k of ["file_path", "path", "pattern", "query"]) {
       const v = o[k];
       if (typeof v === "string") return v;
     }
@@ -129,6 +149,8 @@ interface ExecOptions {
   outputSchema: Record<string, unknown> | null;
   maxTurns: number;
   timeoutMs: number;
+  /** Web searches the call may make (0: none). */
+  maxWebSearches: number;
 }
 
 export interface ClaudeCodeProviderOptions {
@@ -169,7 +191,7 @@ export class ClaudeCodeProvider implements AgentProvider {
     try {
       await this.execute({
         bin, systemPrompt: "Reply with exactly one word.", prompt: "Reply with the word: ready",
-        tools: [], scope: null, outputSchema: null, maxTurns: 1, timeoutMs: AUTH_TIMEOUT_MS,
+        tools: [], scope: null, outputSchema: null, maxTurns: 1, timeoutMs: AUTH_TIMEOUT_MS, maxWebSearches: 0,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -205,11 +227,13 @@ export class ClaudeCodeProvider implements AgentProvider {
   }
 
   async run(req: AgentRequest): Promise<AgentResult> {
+    assertIsolated(req);
     const bin = resolveClaude(this.env);
     if (!bin) throw new ProviderUnavailable(MSG_NOT_FOUND);
+    const tools: string[] = req.readScope ? [...READ_TOOLS] : req.maxWebSearches > 0 ? [...WEB_TOOLS] : [];
     return this.execute({
-      bin, systemPrompt: req.systemPrompt, prompt: req.userPrompt, tools: [...READ_TOOLS], scope: req.readScope,
-      outputSchema: req.outputSchema, maxTurns: req.maxTurns, timeoutMs: req.timeoutMs,
+      bin, systemPrompt: req.systemPrompt, prompt: req.userPrompt, tools, scope: req.readScope,
+      outputSchema: req.outputSchema, maxTurns: req.maxTurns, timeoutMs: req.timeoutMs, maxWebSearches: req.maxWebSearches,
     });
   }
 
@@ -226,15 +250,20 @@ export class ClaudeCodeProvider implements AgentProvider {
     const toolCalls: ToolCall[] = [];
     const allowedTools = new Set<string>([...o.tools, ...(o.outputSchema ? [STRUCTURED_OUTPUT_TOOL] : [])]);
 
-    const decide = (tool: string, input: unknown): { allowed: boolean; path: string; reason: string } => {
+    const takeSearch = searchBudget(o.maxWebSearches);
+    const decide = (tool: string, input: unknown, toolUseId: string): { allowed: boolean; path: string; reason: string } => {
       if (tool === STRUCTURED_OUTPUT_TOOL && o.outputSchema) return { allowed: true, path: "", reason: "output" };
+      if ((WEB_TOOLS as readonly string[]).includes(tool) && o.tools.includes(tool)) {
+        if (!takeSearch(toolUseId)) return { allowed: false, path: describePath(input), reason: "search budget used" };
+        return { allowed: true, path: describePath(input), reason: "web search" };
+      }
       if (!o.scope || !o.tools.includes(tool)) return { allowed: false, path: describePath(input), reason: "tool not offered" };
       return this.decider(tool, input, o.scope);
     };
 
     const preToolUse: HookCallback = (input) => {
       if (input.hook_event_name !== "PreToolUse") return Promise.resolve({});
-      const d = decide(input.tool_name, input.tool_input);
+      const d = decide(input.tool_name, input.tool_input, input.tool_use_id);
       if (input.tool_name !== STRUCTURED_OUTPUT_TOOL) {
         const call = { tool: input.tool_name, path: d.path, allowed: d.allowed };
         toolCalls.push(call);
@@ -245,8 +274,8 @@ export class ClaudeCodeProvider implements AgentProvider {
         hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: `denied by the ingester's read policy: ${d.reason}` },
       });
     };
-    const canUseTool: CanUseTool = (tool, input) => {
-      const d = decide(tool, input);
+    const canUseTool: CanUseTool = (tool, input, { toolUseID }) => {
+      const d = decide(tool, input, toolUseID);
       return Promise.resolve(d.allowed ? { behavior: "allow", updatedInput: input } : { behavior: "deny", message: `denied: ${d.reason}` });
     };
 
@@ -285,7 +314,7 @@ export class ClaudeCodeProvider implements AgentProvider {
           const f = classifyFault(m.error, "");
           if (f && f.kind !== "infra") trip(f);
         } else if (m.type === "rate_limit_event") {
-          if (m.rate_limit_info.status === "rejected") trip({ kind: "limit", detail: `rate limit (${m.rate_limit_info.rateLimitType ?? "unknown"})` });
+          if (m.rate_limit_info.status === "rejected") trip({ kind: "limit", detail: rateLimitDetail(m.rate_limit_info) });
         } else if (m.type === "assistant") {
           if (m.error) st.assistantError = m.error;
         } else if (m.type === "result") {

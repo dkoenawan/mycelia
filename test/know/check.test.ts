@@ -5,7 +5,7 @@ import { checkIndex, similarity, tokensOf, words } from "../../src/know/applicat
 import { readIndex } from "../../src/know/adapters/disk.ts";
 import { VaultIndex } from "../../src/ingest/vault.ts";
 import { tempVault } from "../helpers/vault.ts";
-import { hub, know, resource } from "./fixtures.ts";
+import { hub, know, resource, SECTIONS } from "./fixtures.ts";
 
 /** The check findings for a vault holding `files`, as `code:path` strings. */
 function findings(files: Record<string, string>): string[] {
@@ -46,6 +46,18 @@ test("sections: a resource note missing a required section fails; hubs need mark
   assert.deepEqual(findings({ [`${R}/a/a.md`]: hub("a").replace("## Known gaps", "## Other").replace("<!-- know:children:end -->", "") }), [`sections:${R}/a/a.md`, `sections:${R}/a/a.md`].slice(0, 2));
   assert.deepEqual(findings({ [`${R}/a/a.md`]: hub("a") }), []);
 });
+test("kind: a kind may drop the sections that don't suit it; no kind needs all seven (#52)", () => {
+  const without = (...drop: string[]): string[] => SECTIONS.filter((x) => !drop.includes(x));
+  const f = (name: string, kind: string | undefined, sections: string[]): string[] =>
+    findings({ [`${R}/a/${name}.md`]: resource(name, { sections, ...(kind ? { kind } : {}) }) });
+  assert.deepEqual(f("c", "concept", without("How to apply")), []);
+  assert.deepEqual(f("r", "reference", without("How it works", "How to apply")), []);
+  assert.deepEqual(f("h", "how-to", without("How to apply")), [`sections:${R}/a/h.md`]);
+  assert.deepEqual(f("n", undefined, without("How to apply")), [`sections:${R}/a/n.md`]);
+  assert.deepEqual(f("c2", "concept", without("Worked example")), [`sections:${R}/a/c2.md`]);
+  assert.deepEqual(f("bad", "essay", [...SECTIONS]), [`frontmatter:${R}/a/bad.md`]);
+});
+
 const SECTIONS_WITHOUT_LIMITS = ["What it is", "Why it matters", "How it works", "How to apply", "Worked example", "Sources"];
 
 test("size: over 2,500 tokens (characters / 4) fails, at the limit passes", () => {

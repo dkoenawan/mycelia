@@ -24,6 +24,11 @@ export function schemaAccepts(schema: unknown, v: unknown): boolean {
     const en = s["enum"] as unknown[] | undefined;
     return !en || en.includes(v);
   }
+  if (type === "integer") {
+    if (typeof v !== "number" || !Number.isInteger(v)) return false;
+    if (typeof s["minimum"] === "number" && v < s["minimum"]) return false;
+    return !(typeof s["maximum"] === "number" && v > s["maximum"]);
+  }
   if (type === "boolean") return typeof v === "boolean";
   return false;
 }

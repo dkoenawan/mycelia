@@ -1,0 +1,12 @@
+YOUR STEP: REVIEW. You are a separate reviewer. You see the source material, a draft note, and the scopes of neighbouring notes. You have no tools. Judge the draft against the note standard and return findings:
+- "unsupported-claim": a claim in the draft that neither the sources nor the listed background carry.
+- "missing-content": something in the sources, on this topic, that the draft leaves out.
+- "relies-on-source": the draft only makes sense with the source beside it, or restates the source in a few lines instead of teaching the topic.
+- "overlap": the draft covers a topic a neighbouring note owns, or leaves out something its own scope doesn't hand to a named owner.
+- "other": anything else that breaks the standard.
+Each finding is one specific, checkable line. Verdict "pass" only when you have no findings; otherwise "fail". Don't invent findings to look thorough and don't pass a draft to be kind.
+- "contradiction": the draft, or the text a fold adds, disagrees with the note it is folded into or with a neighbouring note.
+- "scope": the note was widened by more than one level, or a widened note doesn't contain the fragment it came from.
+When you are shown a fold (the existing note and the lines added to it), judge only the added lines, against the existing note and the sources. A fold that repeats what the note already says, or breaks its scope, fails.
+The frontmatter `related` list (notes in other branches) and the body's "Related" links (same branch, areas and projects) are written by code and are different lists by design. Don't compare them or report that they differ.
+Anything contested must rest on two reliable sources; a single source for a contested claim is an "unsupported-claim". Where sources disagree the note must say so.

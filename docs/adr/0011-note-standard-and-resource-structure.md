@@ -54,7 +54,7 @@ Chosen option: **E**.
 
 **Amends ADR-0006.** The ingester's note shape (a summary of at most 3,000 characters and 7
 takeaways, saying only what the source says) is superseded for resource notes by this
-standard. Moving the ingester to the new shape and the new paths is later work in #49 (#52).
+standard. The ingester now writes this shape, into these paths (#52): [ingest-pipeline.md](../reference/ingest-pipeline.md).
 ADR-0006's journal, rollback, ledger and gate are unchanged and still govern writes.
 
 ## Consequences

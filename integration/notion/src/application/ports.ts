@@ -156,7 +156,8 @@ export interface VaultWriter {
 // --- Ingester -------------------------------------------------------------
 
 export type IngestResult =
-  | { kind: "ingested"; resource: string }
+  /** `resources` lists every note one capture produced (#52); `resource` is the first. */
+  | { kind: "ingested"; resource: string; resources?: string[] }
   | { kind: "held"; reason: string; ask: string }
   | { kind: "failed"; reason: string; ask?: string }
   /** Waiting on the network; resolved when the session closes. */

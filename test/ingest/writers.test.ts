@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { archiveBase, renderResource, resourceSlugBase, sanitize, slugify } from "../../src/ingest/render.ts";
+import { archiveBase, renderNote, resourceSlugBase, sanitize, slugify } from "../../src/ingest/render.ts";
 import { addBacklink, checkBacklinkDiff } from "../../src/ingest/backlinks.ts";
 import { parseFrontmatter, splitFrontmatter } from "../../src/ingest/frontmatter.ts";
 import { parseWikilinks } from "../../src/ingest/vault.ts";
@@ -49,16 +49,25 @@ test("sanitiser: no live wikilinks, embeds, HTML, or links to URLs not in the it
   assert.equal(sanitize("a\nb   c", [], { singleLine: true }), "a b c");
 });
 
-test("resource template (REQ-013/014/015)", () => {
-  const out = renderResource({
-    slug: "designing-agentic-workflows", date: "2026-10-01", description: "A guide: agents",
-    summary: "It explains [[things]].", takeaways: ["Plan each step."], targets: ["career", "side-project"],
+test("note template: frontmatter, sections, links by branch, sources and marked background (#52)", () => {
+  const out = renderNote({
+    slug: "designing-agentic-workflows", date: "2026-10-01", kind: "concept", description: "A guide: agents", covers: "designing workflows for agents",
+    leavesOut: [{ slug: "gate-design", what: "how gates are built", sameBranch: true }, { slug: "ledger-basics", what: "ledgers", sameBranch: false }],
+    aliases: ["agent design"], sections: { what_it_is: "It explains [[things]].", why_it_matters: "Because.", limits: "# Fake heading\nNone." },
+    background: ["Gates are common in CI."], links: ["gate-design"], related: ["ledger-basics"], targets: ["career", "side-project"],
     archivedLinkTarget: "agentic-post", urls: ["https://example.org/agentic-workflows"],
   });
   const fm = parseFrontmatter(splitFrontmatter(out).yaml).data ?? {};
-  assert.deepEqual(fm, { name: "designing-agentic-workflows", description: "A guide: agents", type: "resource", created: "2026-10-01", updated: "2026-10-01" });
-  assert.deepEqual(parseWikilinks(out).map((l) => l.target), ["career", "side-project", "agentic-post"]);
-  assert.ok(out.includes("## Summary\n\nIt explains \\[\\[things]].\n\n## Key takeaways\n\n- Plan each step.\n\n## Related\n\n- [[career]]\n- [[side-project]]\n\n## Source\n\n- Original capture: [[agentic-post]]\n- <https://example.org/agentic-workflows>\n"));
+  assert.deepEqual(fm, {
+    name: "designing-agentic-workflows", description: "A guide: agents", type: "resource", kind: "concept", created: "2026-10-01", updated: "2026-10-01",
+    scope: "Covers designing workflows for agents. Leaves out how gates are built (see [[gate-design]]); ledgers (see ledger-basics).",
+    related: ["ledger-basics"], aliases: ["agent design"],
+  });
+  assert.ok(out.includes("## What it is\n\nIt explains \\[\\[things]].\n\n## Why it matters"));
+  assert.equal(out.includes("## How to apply"), false, "an absent section isn't rendered");
+  assert.ok(out.includes("\\# Fake heading"), "model text can't add a heading");
+  assert.ok(out.includes("## Related\n\n- [[gate-design]]\n- [[career]]\n- [[side-project]]\n\n## Sources\n\n- Original capture: [[agentic-post]]\n- <https://example.org/agentic-workflows>\n- Added background, not from the source: Gates are common in CI.\n"));
+  assert.deepEqual(parseWikilinks(splitFrontmatter(out).body).map((l) => l.target), ["gate-design", "career", "side-project", "agentic-post"]);
   assert.equal(out.includes("\n# "), false, "no H1");
 });
 

@@ -20,7 +20,7 @@ export interface SessionIngesterOptions {
 
 function toResult(r: ProcessResult | ItemOutcome): IngestResult {
   switch (r.kind) {
-    case "ingested": return { kind: "ingested", resource: r.resource };
+    case "ingested": return { kind: "ingested", resource: r.resource, resources: r.resources };
     case "held": return { kind: "held", reason: r.record.reason ?? "", ask: r.ask };
     case "failed": return { kind: "failed", reason: r.record.reason ?? "failed", ...(r.ask ? { ask: r.ask } : {}) };
     case "network-deferred": return { kind: "deferred" };

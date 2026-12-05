@@ -1,6 +1,6 @@
 // Run lock (DES-003, REQ-033): exclusive create, with a liveness check so a
 // crashed run's lock doesn't block forever.
-import { readFileSync, unlinkSync } from "node:fs";
+import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { mkdir, open, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -20,6 +20,8 @@ interface LockBody {
 
 export interface Lock {
   path: string;
+  /** Restart the lock's age, so a live run longer than the maximum age keeps it. */
+  refresh(now: Date): void;
   /** Synchronous so it can run from signal handlers. Removes the lock only if it's still ours. */
   release(): void;
 }
@@ -67,15 +69,23 @@ export async function acquireLock(stateDir: string, now: Date, log: (m: string) 
     await atomicWrite(lockPath, text);
     log(`took over a stale lock (${JSON.stringify(existing)})`);
   }
+  const ours = (): boolean => {
+    try {
+      const cur: unknown = JSON.parse(readFileSync(lockPath, "utf8"));
+      return !!cur && typeof cur === "object" && (cur as LockBody).pid === body.pid && (cur as LockBody).started === body.started;
+    } catch {
+      return false; // already gone
+    }
+  };
   return {
     path: lockPath,
+    refresh(at: Date): void {
+      if (!ours()) throw new LockHeld("the lock was taken over by another run");
+      body.started = at.toISOString();
+      writeFileSync(lockPath, `${JSON.stringify(body)}\n`);
+    },
     release(): void {
-      try {
-        const cur: unknown = JSON.parse(readFileSync(lockPath, "utf8"));
-        if (cur && typeof cur === "object" && (cur as LockBody).pid === body.pid && (cur as LockBody).started === body.started) unlinkSync(lockPath);
-      } catch {
-        // already gone
-      }
+      if (ours()) unlinkSync(lockPath);
     },
   };
 }

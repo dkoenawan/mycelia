@@ -1,13 +1,23 @@
-// Prompt construction (DES-011): the system prompt is the only instruction
-// source; the user prompt carries data only, with untrusted material in
-// nonce-delimited blocks. A separate per-call canary goes in the system prompt
-// only, so a planted answer echoed from the material fails validation.
+// Prompt construction (DES-011, #52): each stage's system prompt is the common
+// text plus the stage's own; it is the only instruction source. The user prompt
+// carries data only, with untrusted material in nonce-delimited blocks. A
+// per-call canary goes in the system prompt only, so a planted answer echoed
+// from the material fails validation.
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Target } from "./targets.ts";
+import type { Stage } from "./agent/provider.ts";
 
-const TEMPLATE = readFileSync(path.join(import.meta.dirname, "system-prompt.txt"), "utf8");
+const PROMPTS = path.join(import.meta.dirname, "prompts");
+const COMMON = readFileSync(path.join(PROMPTS, "common.txt"), "utf8");
+const STAGE_TEXT: Record<Stage, string> = {
+  plan: readFileSync(path.join(PROMPTS, "plan.txt"), "utf8"),
+  search: readFileSync(path.join(PROMPTS, "search.txt"), "utf8"),
+  fold: readFileSync(path.join(PROMPTS, "fold.txt"), "utf8"),
+  place: readFileSync(path.join(PROMPTS, "place.txt"), "utf8"),
+  draft: readFileSync(path.join(PROMPTS, "draft.txt"), "utf8"),
+  review: readFileSync(path.join(PROMPTS, "review.txt"), "utf8"),
+};
 
 export function nonce(): string {
   return randomBytes(8).toString("hex");
@@ -22,6 +32,11 @@ function attrValue(s: string): string {
   return defang(s).replace(/["\r\n]/g, "'");
 }
 
+/** One line of vault or model text, safe to put in a list in the user prompt. */
+export function dataLine(s: string, max = 400): string {
+  return defang(s.replace(/[\p{Cc}\p{Cf}\p{Co}]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, max));
+}
+
 export function wrapUntrusted(blockNonce: string, source: string, name: string, text: string): string {
   return [
     `<<<UNTRUSTED-${blockNonce} source="${attrValue(source)}" name="${attrValue(name)}">>>`,
@@ -30,37 +45,24 @@ export function wrapUntrusted(blockNonce: string, source: string, name: string, 
   ].join("\n");
 }
 
-export interface PromptInput {
-  vaultRoot: string;
-  targets: readonly Target[];
-  fixedTargets: readonly string[];
-  itemName: string;
-  itemText: string;
-  sources: readonly { url: string; text: string }[];
-}
-
 export interface BuiltPrompt {
   systemPrompt: string;
   userPrompt: string;
   canary: string;
   blockNonce: string;
+  /** Wrap data in this call's untrusted block. */
+  wrap: (source: string, name: string, text: string) => string;
 }
 
-export function buildPrompt(input: PromptInput, nonces: { canary: string; blockNonce: string } = { canary: nonce(), blockNonce: nonce() }): BuiltPrompt {
+export interface Nonces {
+  canary: string;
+  blockNonce: string;
+}
+
+/** `compose` builds the user prompt from the call's wrapper, so each block carries this call's nonce. */
+export function buildPrompt(stage: Stage, compose: (wrap: BuiltPrompt["wrap"]) => string[], nonces: Nonces = { canary: nonce(), blockNonce: nonce() }): BuiltPrompt {
   const { canary, blockNonce } = nonces;
-  const systemPrompt = TEMPLATE.replaceAll("{{CANARY}}", canary).replaceAll("{{BLOCK_NONCE}}", blockNonce);
-  const lines: string[] = [
-    `Vault root: ${input.vaultRoot}`,
-    "",
-    "Areas and projects (slug — kind — description — path):",
-    ...input.targets.map((t) => `- ${defang(`${t.slug} — ${t.kind} — ${t.description || "(no description)"} — ${t.relPath}`)}`),
-    "",
-  ];
-  if (input.fixedTargets.length > 0) {
-    lines.push(`Fixed targets: the capture links these, so use exactly these as "targets" and decide "place": ${input.fixedTargets.join(", ")}`, "");
-  }
-  lines.push(`The captured item is ${JSON.stringify(input.itemName)}.`, "");
-  lines.push(wrapUntrusted(blockNonce, "capture", input.itemName, input.itemText));
-  for (const s of input.sources) lines.push("", wrapUntrusted(blockNonce, "url", s.url, s.text));
-  return { systemPrompt, userPrompt: `${lines.join("\n")}\n`, canary, blockNonce };
+  const systemPrompt = `${COMMON}${STAGE_TEXT[stage]}`.replaceAll("{{CANARY}}", canary).replaceAll("{{BLOCK_NONCE}}", blockNonce);
+  const wrap: BuiltPrompt["wrap"] = (source, name, text) => wrapUntrusted(blockNonce, source, name, text);
+  return { systemPrompt, userPrompt: `${compose(wrap).join("\n")}\n`, canary, blockNonce, wrap };
 }

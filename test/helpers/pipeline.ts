@@ -1,8 +1,8 @@
 // Builds an ItemContext over a temp vault with a FakeProvider.
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { FakeProvider, structured, type FakeResponder } from "../../src/ingest/agent/fake.ts";
-import type { AgentRequest } from "../../src/ingest/agent/provider.ts";
+import { FakeProvider, type FakeResponder } from "../../src/ingest/agent/fake.ts";
+import { staged } from "./staged.ts";
 import { scanAsks } from "../../src/ingest/asks.ts";
 import { Journal } from "../../src/ingest/journal.ts";
 import { Ledger } from "../../src/ingest/ledger.ts";
@@ -18,21 +18,16 @@ export const BOOTSTRAP_AREA = (slug: string, description: string): string => [
   "`[[resource-slug]]`:", "", "-", "",
 ].join("\n");
 
-/** The canary from a request's system prompt. */
-export function canaryOf(req: AgentRequest): string {
-  return /"canary": exactly the string ([0-9a-f]{16})/.exec(req.systemPrompt)?.[1] ?? "";
-}
+export { canaryOf } from "./staged.ts";
 
-/** A responder that places under `targets` with a valid answer. */
+/** A responder that plans one topic and places it under `targets` (unfiled: no branch is given). */
 export function placing(targets: string[], title = "Designing agentic workflows"): FakeResponder {
-  return (req) => structured({
-    canary: canaryOf(req), decision: "place", title, description: "A guide to designing agent workflows.",
-    summary: "It explains how to design agentic workflows step by step.", takeaways: ["Plan each step.", "Gate before landing."], targets,
-  });
+  return staged({ topics: [{ title }], places: [{ targets }] });
 }
 
-export function noFit(closest: string[] = []): FakeResponder {
-  return (req) => structured({ canary: canaryOf(req), decision: "no_fit", title: "Bread", description: "Baking bread.", targets: [], closest });
+/** A capture too thin for a note: the plan says so, research finds nothing, and the note written from the source alone fails review, so it is held. */
+export function thinCapture(): FakeResponder {
+  return staged({ thin: true, review: () => ({ verdict: "fail", findings: [{ type: "missing-content", detail: "The source says too little to teach the topic." }] }) });
 }
 
 export async function makeContext(root: string, responder: FakeResponder, extra: Partial<ItemContext> = {}): Promise<ItemContext & { fake: FakeProvider; logs: string[] }> {
