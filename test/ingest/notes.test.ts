@@ -142,6 +142,16 @@ test("overlap lookup: the place step is shown the closest existing notes, found 
   } finally { v.done(); }
 });
 
+test("overlap lookup: each closest note carries its vault path, so the place step can Read the owner instead of guessing", async () => {
+  const v = vault({ "00-inbox/capture/post.md": POST });
+  try {
+    const ctx = await makeContext(v.root, staged({ topics: [{ title: "Crumb structure in loaves", covers: "how crumb structure forms in loaves" }], places: [{ branch: "baking" }] }));
+    await processItem(ctx, await only(v.root, "post.md"));
+    const place = ctx.fake.requests.find((r) => r.stage === "place");
+    assert.match(place?.userPrompt ?? "", /closest: bread-crumb \|.*\| path: 30-resources\/baking\/bread-crumb\.md/, place?.userPrompt);
+  } finally { v.done(); }
+});
+
 test("too thin and research fails: the note is tried from the source and marked background; held only when even that isn't coherent", async () => {
   const v = vault({ "00-inbox/capture/post.md": "Toast the bun.\n" });
   try {

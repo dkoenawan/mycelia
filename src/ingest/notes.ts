@@ -128,7 +128,8 @@ const fmLine = (n: KnowNote, key: string): string => {
 };
 
 function describeNote(n: KnowNote): string {
-  return dataLine(`${n.slug} | ${branchOf(n)} | ${fmLine(n, "description")} | scope: ${fmLine(n, "scope")}`, 700);
+  // The path ends the line so the place step can Read the owner; without it the model guessed paths and every read was denied (#55 run 2).
+  return dataLine(`${n.slug} | ${branchOf(n)} | ${fmLine(n, "description")} | scope: ${fmLine(n, "scope")} | path: ${n.path}`, 800);
 }
 
 function branchList(index: KnowIndex): { name: string; description: string }[] {
@@ -255,7 +256,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
     "Areas and projects (slug — kind — description):",
     ...i.targets.map((x) => `- ${dataLine(`${x.slug} — ${x.kind} — ${x.description || "(no description)"}`)}`), "",
     ...(i.fixedTargets.length > 0 ? [`Fixed targets: the capture links these, so use exactly these as "targets": ${i.fixedTargets.join(", ")}`, ""] : []),
-    "Topics, with the existing notes that look closest (slug | branch | description | scope):",
+    "Topics, with the existing notes that look closest (slug | branch | description | scope | path, relative to the vault root):",
     ...plan.topics.flatMap((topic, n) => [
       `- topic ${String(n)}: ${dataLine(topic.title, 120)} — covers: ${dataLine(topic.covers, 300)}`,
       ...(candidates[n] ?? []).map((c) => `    closest: ${describeNote(c)}`),
