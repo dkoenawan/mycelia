@@ -75,7 +75,7 @@ export class VaultIndex {
     this.root = root;
   }
 
-  /** Walk every file under root except dot-directories; symlinked directories aren't followed. */
+  /** Walk every file under root except dot-directories and node_modules; symlinked directories aren't followed. */
   static build(root: string): VaultIndex {
     const idx = new VaultIndex(root);
     const stack = [""];
@@ -90,7 +90,7 @@ export class VaultIndex {
       for (const e of entries) {
         const r = rel ? `${rel}/${e.name}` : e.name;
         if (e.isDirectory()) {
-          if (!e.name.startsWith(".")) stack.push(r);
+          if (!e.name.startsWith(".") && e.name !== "node_modules") stack.push(r);
         } else if (e.isFile() || e.isSymbolicLink()) {
           idx.add(r);
         }

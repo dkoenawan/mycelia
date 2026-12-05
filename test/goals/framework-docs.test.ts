@@ -19,7 +19,7 @@ for (const file of ["README.md", "CLAUDE.md"]) {
 
 test("DES-011: CLAUDE.md lists type vision and says runtime commands are mycelia groups", () => {
   const text = read("CLAUDE.md");
-  assert.match(text, /^type: .*\| vision$/m);
+  assert.match(text, /^type: .*\| vision( \| hub)?$/m);
   assert.match(text, /New runtime commands are subcommand groups of the one `mycelia` command/);
 });
 

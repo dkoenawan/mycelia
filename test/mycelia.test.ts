@@ -51,10 +51,12 @@ test("DES-007: an unexpected failure is caught, printed and exits 3", async () =
   assert.equal(await dispatch(["constructor"], fakeGroups(0, []), () => undefined), EXIT_USAGE);
 });
 
-test("DES-007: goals is the one group, and its module exposes run(args)", async () => {
-  assert.deepEqual(Object.keys(GROUPS), ["goals"]);
-  const g = await GROUPS["goals"]?.load();
-  assert.equal(typeof g?.run, "function");
+test("DES-007: goals and know are the groups, and its module exposes run(args)", async () => {
+  assert.deepEqual(Object.keys(GROUPS), ["goals", "know"]);
+  for (const name of ["goals", "know"]) {
+    const g = await GROUPS[name]?.load();
+    assert.equal(typeof g?.run, "function");
+  }
 });
 
 test("DES-007: package.json exposes the bin and the script, and the entry point is an executable Node script", () => {

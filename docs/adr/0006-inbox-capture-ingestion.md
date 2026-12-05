@@ -6,6 +6,8 @@ status: accepted
 deciders: [operator]
 ---
 
+> **Amended by [ADR-0011](0011-note-standard-and-resource-structure.md):** the shape of the notes the ingester writes to `30-resources/` (summary and takeaways, flat folder) is superseded by the note standard and folder structure. The journal, rollback, ledger and gate below still apply.
+
 ## Context
 
 `00-inbox/` is the operator's only triage queue (CLAUDE.md, "Where things go"), but it
