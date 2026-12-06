@@ -1,5 +1,5 @@
 // Target index (DES-007): the seam for #13. It's the agent's starting hint, the
-// validator's allow-list and the source of the tool policy's read scope.
+// validator's allow-list and the source of the reader call's vault access.
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import type { VaultAccess } from "./agent/provider.ts";

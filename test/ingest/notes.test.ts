@@ -53,7 +53,7 @@ test("single topic: plan, place, draft, review in order; the note lands in its b
     const ctx = await makeContext(v.root, staged({ topics: [{ title: "Reading ledgers" }], places: [{ branch: "baking", targets: ["career"], neighbours: ["bread-crumb"] }] }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place", "draft", "review"]);
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "draft", "review"]);
     const note = read(v.root, "30-resources/baking/reading-ledgers.md");
     for (const h of ["What it is", "Why it matters", "How it works", "How to apply", "Worked example", "Limits", "Related", "Sources"]) assert.ok(note.includes(`## ${h}\n`), h);
     assert.ok(note.includes("- Original capture: [[post]]"));
@@ -62,14 +62,11 @@ test("single topic: plan, place, draft, review in order; the note lands in its b
     assert.deepEqual(problems(v.root), [], "know check is clean on everything written");
     const rec = ctx.ledger.itemRecords("post.md")[0];
     assert.deepEqual(rec?.resources, ["30-resources/baking/reading-ledgers.md"]);
-    assert.deepEqual(rec?.stageCalls, { plan: 1, place: 1, draft: 1, review: 1 });
-    assert.equal(rec?.usage?.["calls"], 4);
-    // Containment per stage: plan and review have no tools; place and draft see the vault only.
+    assert.deepEqual(rec?.stageCalls, { plan: 1, read: 1, place: 1, draft: 1, review: 1 });
+    assert.equal(rec?.usage?.["calls"], 5);
+    // Containment per stage: only the reader sees the vault; every other call has no tools.
     const byStage = Object.fromEntries(ctx.fake.requests.map((r) => [r.stage, r.access.kind]));
-    assert.equal(byStage["plan"], "none");
-    assert.equal(byStage["review"], "none");
-    assert.equal(byStage["place"], "vault");
-    assert.equal(byStage["draft"], "vault");
+    assert.deepEqual(byStage, { plan: "none", read: "vault", place: "none", draft: "none", review: "none" });
   } finally { v.done(); }
 });
 
@@ -96,7 +93,7 @@ test("several topics: one note each, same-branch links are wikilinks, cross-bran
     }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place", "draft", "review", "draft", "review"]);
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "draft", "review", "draft", "review"]);
     const a = read(v.root, "30-resources/baking/reading-ledgers.md");
     assert.match(a, /scope: .*\(see bread-crumb\)|scope: .*see \[\[bread-crumb\]\]/);
     assert.ok(a.includes("related:\n  - planting-gardens"), "a note in another branch is a related slug");
@@ -122,7 +119,7 @@ test("a correction note (type: feedback) is never folded into: no second note, o
     }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place"], "no fold, no draft, no review");
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place"], "no fold, no draft, no review");
     assert.equal(read(v.root, "30-resources/baking/crumb-rule.md"), before, "the feedback note is untouched");
     const ask = read(v.root, "00-inbox/2026-10-01-ask-overlap-crumb-rule.md");
     assert.match(ask, /ask_kind: overlap/);
@@ -143,13 +140,23 @@ test("overlap lookup: the place step is shown the closest existing notes, found 
   } finally { v.done(); }
 });
 
-test("overlap lookup: each closest note carries its vault path, so the place step can Read the owner instead of guessing", async () => {
+test("the vault reaches place and draft as the reader's cited answers, never as tools or paths (#66)", async () => {
   const v = vault({ "00-inbox/capture/post.md": POST });
   try {
-    const ctx = await makeContext(v.root, staged({ topics: [{ title: "Crumb structure in loaves", covers: "how crumb structure forms in loaves" }], places: [{ branch: "baking" }] }));
+    const ctx = await makeContext(v.root, staged({
+      topics: [{ title: "Crumb structure in loaves", covers: "how crumb structure forms in loaves" }], places: [{ branch: "baking" }],
+      read: () => ({ answer: "bread-crumb owns crumb texture; it leaves out shaping.", cites: [{ slug: "bread-crumb" }] }),
+    }));
     await processItem(ctx, await only(v.root, "post.md"));
-    const place = ctx.fake.requests.find((r) => r.stage === "place");
-    assert.match(place?.userPrompt ?? "", /closest: bread-crumb \|.*\| path: 30-resources\/baking\/bread-crumb\.md/, place?.userPrompt);
+    const read = ctx.fake.requests.filter((r) => r.stage === "read");
+    assert.equal(read.length, 1, "one reader call for the capture");
+    assert.match(read[0]?.userPrompt ?? "", /Crumb structure in loaves/);
+    for (const stage of ["place", "draft"] as const) {
+      const req = ctx.fake.requests.find((r) => r.stage === stage);
+      assert.match(req?.userPrompt ?? "", /bread-crumb owns crumb texture[\s\S]*\(notes: bread-crumb\)/, stage);
+      assert.equal(req?.access.kind, "none", stage);
+      assert.doesNotMatch(req?.userPrompt ?? "", /path: 30-resources|Vault root/, stage);
+    }
   } finally { v.done(); }
 });
 
@@ -161,7 +168,7 @@ test("too thin and research fails: the note is tried from the source and marked 
     const item = await only(v.root, "post.md");
     const out = await processItem(ctx, item);
     assert.equal(out.kind, "held");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place", "draft", "review", "draft", "review", "draft", "review"], "a draft was tried before holding");
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "draft", "review", "draft", "review", "draft", "review"], "a draft was tried before holding");
     const ask = read(v.root, out.kind === "held" ? out.ask : "");
     assert.match(ask, /ingest_reason: thin/);
     assert.ok(ask.includes("Why does toasting help?"));
@@ -245,7 +252,7 @@ test("a note that restates the source in a few lines fails the gate, and a revis
     const ctx = await makeContext(v.root, staged({ places: [{ branch: "baking" }], draft: (_t, attempt) => (attempt === 0 ? short : {}) }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place", "draft", "draft", "review"], "the code gate failed the first draft before any review call");
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "draft", "draft", "review"], "the code gate failed the first draft before any review call");
     const revise = ctx.fake.requests.filter((r) => r.stage === "draft")[1];
     assert.ok(revise?.userPrompt.includes("restates the source instead of teaching the topic"));
     assert.ok(revise?.userPrompt.includes("under 60 characters"));
@@ -275,7 +282,7 @@ test("reviewer rejecting twice then passing files the third draft; the findings 
     }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place", "draft", "review", "draft", "review", "draft", "review"]);
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "draft", "review", "draft", "review", "draft", "review"]);
     const drafts = ctx.fake.requests.filter((r) => r.stage === "draft");
     assert.ok(drafts[1]?.userPrompt.includes("missing-content: The source's step 1 is missing."));
     assert.ok(drafts[2]?.userPrompt.includes("missing-content: The source's step 2 is missing."));
@@ -391,9 +398,9 @@ test("ledger records tokens and cost per item, summed over every call", async ()
     });
     await processItem(ctx, await only(v.root, "post.md"));
     const u = ctx.ledger.itemRecords("post.md")[0]?.usage;
-    assert.equal(u?.["input_tokens"], 400);
-    assert.equal(u?.["output_tokens"], 200);
-    assert.ok(Math.abs((u?.["costUsd"] ?? 0) - 0.04) < 1e-9);
+    assert.equal(u?.["input_tokens"], 500);
+    assert.equal(u?.["output_tokens"], 250);
+    assert.ok(Math.abs((u?.["costUsd"] ?? 0) - 0.05) < 1e-9);
   } finally { v.done(); }
 });
 
@@ -438,7 +445,7 @@ test("each decision in the table: standalone, fold and widen are decided before 
       { topic: "Crumb and hydration", decision: "fold", reason: "a fragment of crumb, which bread-crumb owns" },
       { topic: "Toasting a bun", decision: "widen", reason: "a fragment of bread finishing, which no note owns" },
     ]);
-    assert.deepEqual(rec?.stageCalls, { plan: 1, place: 1, draft: 2, review: 3, fold: 1 });
+    assert.deepEqual(rec?.stageCalls, { plan: 1, read: 1, place: 1, draft: 2, review: 3, fold: 1 });
     assert.deepEqual(rec?.folds, [OWNER]);
     assert.deepEqual(problems(v.root), []);
     const draft = ctx.fake.requests.filter((r) => r.stage === "draft").find((r) => r.userPrompt.includes("Toasting and finishing bread"));
@@ -455,7 +462,7 @@ test("fold: additive over the owner, the earlier version kept in 40-archive/, so
     const ctx = await makeContext(v.root, staged({ topics: [{ title: "Crumb and hydration" }], places: [FOLD_PLACE] }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place", "fold", "review"]);
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "fold", "review"]);
     const after = read(v.root, OWNER);
     assert.deepEqual(checkAdditive(before, after), [], "every existing line survives unchanged and in order");
     assert.ok(after.includes("updated: 2026-10-01\n"));
@@ -482,7 +489,7 @@ test("fold: an altered line is refused by code, the model is shown why, and a co
     }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place", "fold", "fold", "review"], "no review of a fold that failed the additive check");
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "fold", "fold", "review"], "no review of a fold that failed the additive check");
     const second = ctx.fake.requests.filter((r) => r.stage === "fold")[1];
     assert.ok(second?.userPrompt.includes("an existing line was altered, moved or removed"));
     assert.ok(read(v.root, OWNER).includes("Text for What it is."));
@@ -499,7 +506,7 @@ test("fold: lines that keep being altered become one ask, and the owner is never
     }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place", "fold", "fold", "fold"]);
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "fold", "fold", "fold"]);
     assert.equal(read(v.root, OWNER), before);
     assert.equal(existsSync(path.join(v.root, "40-archive/notes")), false);
     assert.match(read(v.root, "00-inbox/2026-10-01-ask-overlap-bread-crumb.md"), /Wetter dough opens the crumb\./);
@@ -516,7 +523,7 @@ test("fold: a contradiction becomes an ask, with what each side says, and nothin
     }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place", "fold"]);
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "fold"]);
     assert.equal(read(v.root, OWNER), before);
     const ask = read(v.root, "00-inbox/2026-10-01-ask-contradiction-bread-crumb.md");
     assert.match(ask, /ask_kind: contradiction/);
@@ -532,7 +539,7 @@ test("fold: a reviewer's contradiction finding is an ask too; other findings rev
       review: () => ({ verdict: "fail", findings: [{ type: "contradiction", detail: "It says the opposite of the limits section." }] }),
     }));
     assert.equal((await processItem(ctx, await only(v.root, "post.md"))).kind, "ingested");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place", "fold", "review"]);
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "fold", "review"]);
     assert.ok(existsSync(path.join(v.root, "00-inbox/2026-10-01-ask-contradiction-bread-crumb.md")));
   } finally { v.done(); }
   const w = vault({ "00-inbox/capture/post.md": POST });
@@ -543,7 +550,7 @@ test("fold: a reviewer's contradiction finding is an ask too; other findings rev
       review: () => ({ verdict: "fail", findings: [{ type: "overlap", detail: "It repeats the what-it-is section." }] }),
     }));
     assert.equal((await processItem(ctx, await only(w.root, "post.md"))).kind, "ingested");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place", "fold", "review", "fold", "review", "fold", "review"]);
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "fold", "review", "fold", "review", "fold", "review"]);
     assert.equal(read(w.root, OWNER), before);
     assert.ok(existsSync(path.join(w.root, "00-inbox/2026-10-01-ask-overlap-bread-crumb.md")));
   } finally { w.done(); }
@@ -559,7 +566,7 @@ test("fold: one that would pass 2,500 tokens becomes an ask holding the proposed
     }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested");
-    assert.deepEqual(stages(ctx.fake), ["plan", "place", "fold"]);
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "fold"]);
     assert.equal(read(v.root, OWNER), before);
     const ask = read(v.root, "00-inbox/2026-10-01-ask-over-budget-bread-crumb.md");
     assert.match(ask, /ask_kind: over-budget/);
@@ -613,7 +620,7 @@ test("research: a one-line capture, a search with no vault, guarded fetching, an
     });
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
-    assert.deepEqual(stages(ctx.fake), ["plan", "search", "search", "place", "draft", "review"], "the topic's question and the plan's open question");
+    assert.deepEqual(stages(ctx.fake), ["plan", "search", "search", "read", "place", "draft", "review"], "the topic's question and the plan's open question");
     assert.deepEqual(fetched, ["https://example.org/toasting"]);
     const note = read(v.root, "30-resources/baking/toasting-a-bun.md");
     assert.ok(note.includes("- <https://example.org/toasting>"), "the note cites the page");
@@ -624,9 +631,9 @@ test("research: a one-line capture, a search with no vault, guarded fetching, an
     assert.equal(rec?.research?.searches, 2);
     assert.equal(rec?.research?.pages, 1);
     assert.equal(rec?.research?.rounds, 1);
-    assert.equal(rec?.usage?.["calls"], 6);
-    assert.equal(rec?.usage?.["input_tokens"], 300);
-    assert.ok(Math.abs((rec?.usage?.["costUsd"] ?? 0) - 0.06) < 1e-9);
+    assert.equal(rec?.usage?.["calls"], 7);
+    assert.equal(rec?.usage?.["input_tokens"], 350);
+    assert.ok(Math.abs((rec?.usage?.["costUsd"] ?? 0) - 0.07) < 1e-9);
     assert.equal(rec?.stageCalls?.["search"], 2);
     // The search calls saw a question, not the capture, the vault or the sources.
     for (const r of ctx.fake.requests.filter((q) => q.stage === "search")) {
@@ -636,7 +643,8 @@ test("research: a one-line capture, a search with no vault, guarded fetching, an
     }
     // Isolation across the whole run: only search has the web; the vault went to other calls.
     for (const r of ctx.fake.requests) if (r.access.kind === "web") assert.equal(r.stage, "search");
-    assert.ok(ctx.fake.requests.some((r) => r.access.kind === "vault"), "the same run did give the vault to another call");
+    for (const r of ctx.fake.requests) if (r.access.kind === "vault") assert.equal(r.stage, "read");
+    assert.ok(ctx.fake.requests.some((r) => r.access.kind === "vault"), "the same run did give the vault to the reader");
   } finally { v.done(); }
 });
 

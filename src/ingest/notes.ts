@@ -1,15 +1,16 @@
-// The note pipeline (#52, #53): plan, research, overlap, place, fold or draft, review, revise. Every
-// model step is a separate call through the provider seam, validated before its
-// output is used. Code decides what the model can't be trusted with: which
+// The note pipeline (#52, #53, #66): plan, research, overlap, ask the vault, place, fold or
+// draft, review, revise. Every model step is a separate call through the provider seam,
+// validated before its output is used. Only the reader call sees the vault; the others get
+// its cited answers, and any note text they need, as data. Code decides what the model can't be trusted with: which
 // branch exists, which link is a wikilink and which a `related` slug, whether
 // a topic is already owned, and whether the standard (know check) passes.
 // Nothing here writes to the vault; it returns what to write.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { AgentItemError, NO_ACCESS, type Access, type AgentProvider, type Stage, type VaultAccess } from "./agent/provider.ts";
+import { AgentItemError, NO_ACCESS, type AgentProvider, type Stage, type VaultAccess } from "./agent/provider.ts";
 import { readIndex, noteFromText } from "../know/adapters/disk.ts";
 import { checkIndex, tokensOf } from "../know/application/check.ts";
-import { READ_LIMITS } from "../know/application/ask.ts";
+import { askVault, READ_LIMITS, renderAnswers, type CitedAnswer, type Question } from "../know/application/ask.ts";
 import { SearchIndex } from "../know/application/search.ts";
 import { HUB_END, HUB_START, MAX_TOKENS, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
 import type { AskDetails, SideAsk } from "./asks.ts";
@@ -130,8 +131,7 @@ const fmLine = (n: KnowNote, key: string): string => {
 };
 
 function describeNote(n: KnowNote): string {
-  // The path ends the line so the place step can Read the owner; without it the model guessed paths and every read was denied (#55 run 2).
-  return dataLine(`${n.slug} | ${branchOf(n)} | ${fmLine(n, "description")} | scope: ${fmLine(n, "scope")} | path: ${n.path}`, 800);
+  return dataLine(`${n.slug} | ${branchOf(n)} | ${fmLine(n, "description")} | scope: ${fmLine(n, "scope")}`, 800);
 }
 
 function branchList(index: KnowIndex): { name: string; description: string }[] {
@@ -162,8 +162,17 @@ export async function composeNotes(i: ComposeInput): Promise<Composed> {
   }
 }
 
+/** Tally one call's tool use and spend. */
+function count(i: ComposeInput, t: Tally, stage: Stage, res: { toolCalls: { tool: string; path: string; allowed: boolean }[]; usage: Record<string, number> }): void {
+  t.reads += res.toolCalls.filter((c) => c.allowed).length;
+  t.denied += res.toolCalls.filter((c) => !c.allowed).length;
+  for (const c of res.toolCalls) i.log(`  ${stage} ${c.allowed ? "read" : "DENIED"} ${c.tool} ${c.path}`);
+  addUsage(t.usage, res.usage);
+}
+
+/** Every call but the reader runs with no tools (#66). */
 async function call<T>(
-  i: ComposeInput, t: Tally, stage: Stage, built: BuiltPrompt, schema: Record<string, unknown>, access: Access,
+  i: ComposeInput, t: Tally, stage: Stage, built: BuiltPrompt, schema: Record<string, unknown>,
   validate: (raw: unknown) => Validation<T>,
 ): Promise<T> {
   let res;
@@ -171,20 +180,45 @@ async function call<T>(
   t.calls++;
   t.stages[stage] = (t.stages[stage] ?? 0) + 1;
   try {
-    res = await i.provider.run({ stage, systemPrompt: built.systemPrompt, userPrompt: built.userPrompt, outputSchema: schema, access, maxTurns: limits.maxTurns, timeoutMs: limits.timeoutMs });
+    res = await i.provider.run({ stage, systemPrompt: built.systemPrompt, userPrompt: built.userPrompt, outputSchema: schema, access: NO_ACCESS, maxTurns: limits.maxTurns, timeoutMs: limits.timeoutMs });
   } catch (e) {
     if (e instanceof AgentItemError) throw new Stop({ kind: "fail", error: `${stage}: ${e.message}`, strike: true, extra: extraOf(t) });
     throw e; // ProviderUnavailable and anything unexpected stop the run
   }
-  t.reads += res.toolCalls.filter((c) => c.allowed).length;
-  t.denied += res.toolCalls.filter((c) => !c.allowed).length;
-  for (const c of res.toolCalls) i.log(`  ${stage} ${c.allowed ? "read" : "DENIED"} ${c.tool} ${c.path}`);
-  addUsage(t.usage, res.usage);
+  count(i, t, stage, res);
   const raw = res.output ?? parseRawOutput(res.rawText);
   if (raw && typeof raw === "object" && (raw as Record<string, unknown>)["injection_suspected"] === true) t.injection = true;
   const v = validate(raw);
   if (!v.ok) throw new Stop({ kind: "fail", error: `${stage}: model output invalid: ${v.problems.join("; ")}`, strike: true, extra: extraOf(t) });
   return v.value;
+}
+
+/**
+ * Ask the vault (#66): one reader call, one question per topic. A migration's reader doesn't see
+ * the notes the entry replaces, so a note isn't judged against its own earlier version.
+ */
+async function readVault(i: ComposeInput, t: Tally, questions: readonly Question[]): Promise<CitedAnswer[]> {
+  const access: VaultAccess = { ...i.vaultAccess, excluded: [...i.vaultAccess.excluded, ...(i.migrate?.removed ?? []).map((r) => path.join(i.vaultAccess.root, r))] };
+  t.calls++;
+  t.stages["read"] = (t.stages["read"] ?? 0) + 1;
+  try {
+    const r = await askVault(i.provider, access, questions);
+    count(i, t, "read", r);
+    if (r.injectionSuspected) t.injection = true;
+    for (const a of r.answers) i.log(`  read ${a.id}: ${String(a.answer.length)} chars, cites ${a.cites.map((c) => c.slug).join(", ") || "none"}`);
+    return r.answers;
+  } catch (e) {
+    if (e instanceof AgentItemError) throw new Stop({ kind: "fail", error: e.message.startsWith("read:") ? e.message : `read: ${e.message}`, strike: true, extra: extraOf(t) });
+    throw e;
+  }
+}
+
+/** The reader's question about one topic: what the vault already says, and who owns what. */
+function topicQuestion(topic: Plan["topics"][number], n: number): Question {
+  return {
+    id: `topic-${String(n)}`,
+    text: `What do existing notes say about "${topic.title}" (covers: ${topic.covers})? Name the notes that own this topic or the topics next to it, with what each covers and leaves out, and the facts they hold that a new note on it must agree with.`,
+  };
 }
 
 function sourceBlocks(i: ComposeInput, wrap: BuiltPrompt["wrap"], extra: readonly ResearchedSource[]): string[] {
@@ -221,7 +255,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
 
   // 1. Plan: sees only the capture. No vault, no tools, because its questions will reach the web.
   const planPrompt = buildPrompt("plan", (w) => [`The captured item is ${JSON.stringify(i.itemName)}.`, "", ...sourceBlocks(i, w, [])]);
-  const plan: Plan = await call(i, t, "plan", planPrompt, PLAN_SCHEMA, NO_ACCESS, (raw) => validatePlan(raw, nonceSet(planPrompt)));
+  const plan: Plan = await call(i, t, "plan", planPrompt, PLAN_SCHEMA, (raw) => validatePlan(raw, nonceSet(planPrompt)));
   i.log(`  plan: ${String(plan.topics.length)} topic(s)${plan.thin ? ", thin" : ""}`);
 
   // 2. Research (only when thin). The call has no vault access; pages come back as untrusted data.
@@ -250,22 +284,25 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
   // Migration: the plan's branch is the only one, and it may not have a hub yet (apply creates it in the same transaction).
   if (i.migrate && i.migrate.branch !== "" && !branches.some((b) => b.name === i.migrate?.branch)) branches.push({ name: i.migrate.branch, description: "(the branch these notes are migrating into)" });
 
-  // 4. Place: fragment or thing. Sees the vault (read-only), never the web.
+  // 4. Ask the vault, then place: fragment or thing. Place sees the reader's answers, not the vault.
+  const questions = plan.topics.map(topicQuestion);
+  const answers = await readVault(i, t, questions);
   const placePrompt = buildPrompt("place", (w) => [
-    `Vault root: ${i.vaultAccess.root}`, "",
     "Branches you may use (subject or subject/topic — hub description | scope):",
     ...(branches.length > 0 ? branches.map((b) => `- ${dataLine(b.name, 120)} — ${b.description}`) : ["- (none: leave branch empty and propose one)"]), "",
     "Areas and projects (slug — kind — description):",
     ...i.targets.map((x) => `- ${dataLine(`${x.slug} — ${x.kind} — ${x.description || "(no description)"}`)}`), "",
     ...(i.fixedTargets.length > 0 ? [`Fixed targets: the capture links these, so use exactly these as "targets": ${i.fixedTargets.join(", ")}`, ""] : []),
-    "Topics, with the existing notes that look closest (slug | branch | description | scope | path, relative to the vault root):",
+    "Topics, with the existing notes that look closest (slug | branch | description | scope):",
     ...plan.topics.flatMap((topic, n) => [
       `- topic ${String(n)}: ${dataLine(topic.title, 120)} — covers: ${dataLine(topic.covers, 300)}`,
       ...(candidates[n] ?? []).map((c) => `    closest: ${describeNote(c)}`),
     ]), "",
+    "What the vault holds on each topic, from the reader (answers cite the notes they come from):",
+    w("vault", "reader", renderAnswers(questions, answers)), "",
     ...sourceBlocks(i, w, researched),
   ]);
-  const placedRaw = await call(i, t, "place", placePrompt, PLACE_SCHEMA, i.vaultAccess, (raw) => validatePlace(raw, {
+  const placedRaw = await call(i, t, "place", placePrompt, PLACE_SCHEMA, (raw) => validatePlace(raw, {
     ...nonceSet(placePrompt), topics: plan.topics.length, targetSlugs: i.targets.map((x) => x.slug), fixedTargets: i.fixedTargets,
     resourceSlugs: resources.map((n) => n.slug), branches: branches.map((b) => b.name),
   }));
@@ -310,7 +347,8 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
     const notes: PlannedNote[] = [];
     for (const f of fresh) {
       const siblings = fresh.filter((o) => o !== f);
-      const note = await draftNote(i, t, { plan, f, siblings, resources, candidates: candidates[f.topic] ?? [], researched, researchFailed, urls, index, accepted });
+      const known = answers.find((a) => a.id === `topic-${String(f.topic)}`);
+      const note = await draftNote(i, t, { plan, f, siblings, resources, candidates: candidates[f.topic] ?? [], researched, researchFailed, urls, index, accepted, known: known ? renderAnswers([questions[f.topic] ?? topicQuestion(f.view, f.topic)], [known]) : "" });
       if ("hold" in note) { release(); return { kind: "hold", details: note.hold, extra: extraOf(t) }; }
       accepted.push(noteFromText(f.rel, note.planned.text, "resource", f.placement.branch ? f.placement.branch.split("/") : []));
       notes.push(note.planned);
@@ -352,6 +390,8 @@ interface DraftJob {
   urls: readonly string[];
   index: KnowIndex;
   accepted: readonly KnowNote[];
+  /** The reader's cited answer on this topic, rendered; "" when there is none. */
+  known: string;
 }
 
 /** The standard's gate in code: know check on the rendered note, plus a substance floor. */
@@ -392,7 +432,6 @@ async function draftNote(i: ComposeInput, t: Tally, j: DraftJob): Promise<{ plan
   for (let attempt = 0; attempt <= MAX_REVISIONS; attempt++) {
     // Draft (or revise).
     const dp = buildPrompt("draft", (w) => [
-      `Vault root: ${i.vaultAccess.root}`, "",
       `Topic: ${dataLine(f.view.title, 120)} — covers: ${dataLine(f.view.covers, 300)}`,
       ...(f.widenedFrom ? [`This topic was widened from the fragment ${JSON.stringify(dataLine(f.widenedFrom, 120))}: write the broader note, with the fragment as one part of it.`] : []),
       `Questions the note must answer: ${f.view.questions.map((q) => dataLine(q, 200)).join(" | ") || "(none listed)"}`,
@@ -403,10 +442,11 @@ async function draftNote(i: ComposeInput, t: Tally, j: DraftJob): Promise<{ plan
       ...(neighbours.length > 0 ? neighbours.map((n) => `- ${describeNote(n)}`) : ["- (none)"]),
       "Other notes made from this capture (slug — covers):",
       ...(j.siblings.length > 0 ? j.siblings.map((s) => `- ${s.slug} — ${dataLine(s.view.covers, 300)}`) : ["- (none)"]), "",
+      ...(j.known ? ["What the vault already says on this topic, from the reader. Agree with it, or name a disagreement in background:", w("vault", "reader", j.known), ""] : []),
       ...sourceBlocks(i, w, j.researched),
       ...(prev ? ["", "Your previous draft and the findings against it. Write a new full draft that fixes every finding:", w("draft", "previous", JSON.stringify(prev.draft, null, 2)), w("findings", "review", prev.findings.map((x) => `- ${x}`).join("\n"))] : []),
     ]);
-    const draft = await call(i, t, "draft", dp, DRAFT_SCHEMA, i.vaultAccess, (raw) => validateDraft(raw, { ...nonceSet(dp), kind, linkable }));
+    const draft = await call(i, t, "draft", dp, DRAFT_SCHEMA, (raw) => validateDraft(raw, { ...nonceSet(dp), kind, linkable }));
 
     // Links: same branch is a wikilink, anything else a `related` slug. Code decides.
     const sameBranch = (slug: string): boolean => l1 !== "" && slugBranch.get(slug) === l1;
@@ -448,7 +488,7 @@ async function reviewNote(i: ComposeInput, t: Tally, j: DraftJob, d: { text: str
     "Draft note, as it will be written:", w("draft", j.f.slug, d.text),
     "Background the draft declares:", w("background", j.f.slug, d.draft.background.map((b) => `- ${b}`).join("\n") || "(none)"),
   ]);
-  return call(i, t, "review", rp, REVIEW_SCHEMA, NO_ACCESS, (raw) => validateReview(raw, nonceSet(rp)));
+  return call(i, t, "review", rp, REVIEW_SCHEMA, (raw) => validateReview(raw, nonceSet(rp)));
 }
 
 interface FoldJob {
@@ -492,7 +532,6 @@ async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: 
   let prev: { body: string; findings: string[] } | null = null;
   for (let attempt = 0; attempt <= MAX_REVISIONS; attempt++) {
     const fp = buildPrompt("fold", (w) => [
-      `Vault root: ${i.vaultAccess.root}`, "",
       `Topic: ${dataLine(view.title, 120)} — covers: ${dataLine(view.covers, 300)}`,
       `Note to fold into: ${owner.slug} (branch ${branchOf(owner)})`,
       `What the fold should add: ${dataLine(addition, 800)}`,
@@ -502,7 +541,7 @@ async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: 
       ...sourceBlocks(i, w, j.researched),
       ...(prev ? ["", "Your previous body and the findings against it. Write a new full body that fixes every finding, keeping every existing line:", w("draft", "previous", prev.body), w("findings", "review", prev.findings.map((x) => `- ${x}`).join("\n"))] : []),
     ]);
-    const fold: Fold = await call(i, t, "fold", fp, FOLD_SCHEMA, i.vaultAccess, (raw) => validateFold(raw, { ...nonceSet(fp), resourceSlugs: relatedPool.map((n) => n.slug) }));
+    const fold: Fold = await call(i, t, "fold", fp, FOLD_SCHEMA, (raw) => validateFold(raw, { ...nonceSet(fp), resourceSlugs: relatedPool.map((n) => n.slug) }));
     if (fold.contradictions.length > 0) {
       return ask("contradiction", fold.contradictions.map((c) => `- The note says: ${oneLineOf(c.existing)}\n  The capture says: ${oneLineOf(c.added)}`).join("\n"));
     }
@@ -546,5 +585,5 @@ async function reviewFold(i: ComposeInput, t: Tally, j: FoldJob, d: { original: 
     "Lines the fold adds:", w("added", owner.slug, d.added.join("\n") || "(none)"),
     "Background the fold declares:", w("background", owner.slug, d.background.map((b) => `- ${b}`).join("\n") || "(none)"),
   ]);
-  return call(i, t, "review", rp, REVIEW_SCHEMA, NO_ACCESS, (raw) => validateReview(raw, nonceSet(rp)));
+  return call(i, t, "review", rp, REVIEW_SCHEMA, (raw) => validateReview(raw, nonceSet(rp)));
 }

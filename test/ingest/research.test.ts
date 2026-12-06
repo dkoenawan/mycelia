@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FakeProvider, structured } from "../../src/ingest/agent/fake.ts";
 import { AgentItemError, checkAccess, STAGE_ACCESS, type AgentRequest, type Stage } from "../../src/ingest/agent/provider.ts";
-import { ClaudeCodeProvider, READ_TOOLS, WEB_TOOLS } from "../../src/ingest/agent/claude-code.ts";
+import { ClaudeCodeProvider } from "../../src/ingest/agent/claude-code.ts";
 import { DEFAULT_LIMITS, Researcher, loadResearchConfig, screenQuery, type ResearchConfig } from "../../src/ingest/research.ts";
 import { canaryOf } from "../helpers/staged.ts";
 import { tempVault } from "../helpers/vault.ts";
@@ -160,11 +160,13 @@ test("isolation: the search call has the web and no vault; no call is given both
     assert.doesNotThrow(() => { checkAccess({ ...base, stage, access: { kind: "none" } }); });
   }
   assert.deepEqual(stages.filter((s) => STAGE_ACCESS[s] === "web"), ["search"], "only the search stage may have the web");
+  assert.deepEqual(stages.filter((s) => STAGE_ACCESS[s] === "vault"), ["read"], "only the read stage may have the vault");
   // Both providers refuse before running anything.
   const wrong: AgentRequest = { ...base, stage: "place", access: web };
   await assert.rejects(() => new FakeProvider(() => structured({})).run(wrong), /may not have web tools/);
   await assert.rejects(() => new ClaudeCodeProvider({ env: { CLAUDE_BIN: "/nonexistent" } }).run(wrong), /may not have web tools/);
-  assert.equal(READ_TOOLS.some((t) => (WEB_TOOLS as readonly string[]).includes(t)), false, "the two tool sets never overlap");
+  const draft: AgentRequest = { ...base, stage: "draft", access: vault };
+  await assert.rejects(() => new ClaudeCodeProvider({ env: { CLAUDE_BIN: "/nonexistent" } }).run(draft), /may not have vault tools/);
 });
 
 test("once the character budget is spent, later topics cost no search and no fetch (#55)", async () => {

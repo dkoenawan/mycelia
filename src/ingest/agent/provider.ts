@@ -20,7 +20,7 @@ export const NO_ACCESS: Access = { kind: "none" };
 
 /** The one kind of tool access each stage may be given; any stage may have none. */
 export const STAGE_ACCESS: Record<Stage, Access["kind"]> = {
-  plan: "none", search: "web", read: "vault", place: "vault", fold: "vault", draft: "vault", review: "none",
+  plan: "none", search: "web", read: "vault", place: "none", fold: "none", draft: "none", review: "none",
 };
 
 export interface AgentRequest {
@@ -75,12 +75,3 @@ export class ProviderUnavailable extends Error {
 export class AgentItemError extends Error {
   override name = "AgentItemError";
 }
-
-/** Tool-policy decision for one call (DES-010). `path` is what the log and ledger show. */
-export interface ToolDecision {
-  allowed: boolean;
-  path: string;
-  reason: string;
-}
-
-export type ToolDecider = (tool: string, input: unknown, scope: VaultAccess) => ToolDecision;

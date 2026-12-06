@@ -8,24 +8,24 @@
 // - pathToClaudeCodeExecutable: works with the installed native binary. No
 //   fallback to the SDK's bundled CLI was needed. The SDK's own platform
 //   packages still install (optional dependencies) and stay unused.
-// - tools: ["Read", "Glob", "Grep"] restricts the built-in set; the init message
-//   lists exactly Glob, Grep, Read plus StructuredOutput. Agent, Skill, Bash and
+// - tools: [...] restricts the built-in set; the init message lists exactly the
+//   tools given plus StructuredOutput. (Since #66 no call gets Read, Glob or Grep:
+//   the read stage's only tools are the in-process know server's, and the search
+//   stage's is WebSearch.) Agent, Skill, Bash and
 //   the rest aren't offered, even though the CLI still discovers skills, agents
 //   and built-in plugins. disallowedTools is passed as a second layer, and run()
 //   aborts if the init message ever lists a tool or MCP server outside the set.
 // - outputFormat { type: "json_schema" } works. The CLI implements it as a
 //   StructuredOutput tool call, which costs one turn and passes through the
 //   PreToolUse hook like any tool. The provider lets that one tool through
-//   without consulting the read policy, and doesn't count it as a read. The
+//   and doesn't count it as a read. The
 //   parsed object arrives as result.structured_output; result.result carries
 //   the same JSON as text.
 // - hooks.PreToolUse fires for every tool call, before permission checks. A
 //   { permissionDecision: "deny" } output blocks the call; the model sees an
 //   error tool result and the denial is listed in result.permission_denials.
-// - canUseTool is only consulted when the CLI would otherwise prompt. Read,
-//   Glob and Grep inside cwd or additionalDirectories don't prompt in
-//   permissionMode "default", so for in-scope calls the hook is the only check
-//   that runs; canUseTool backs it for anything that would prompt.
+// - canUseTool is only consulted when the CLI would otherwise prompt; it backs
+//   the hook, which is the check that always runs.
 // - settingSources: [] loads no user, project or local settings (no CLAUDE.md,
 //   hooks or permission rules). mcpServers: {} with strictMcpConfig: true gives
 //   an empty MCP list.
@@ -56,7 +56,6 @@ import { resolveClaude } from "../../lib/claude-bin.ts";
 import { readerIndex } from "../../know/application/ask.ts";
 import { KnowReader } from "../../know/application/reader.ts";
 import { createKnowServer, KNOW_TOOLS, SERVER_NAME } from "../../know/adapters/sdk-tools.ts";
-import { decide } from "./policy.ts";
 import {
   AgentItemError,
   ProviderNotReady,
@@ -68,17 +67,15 @@ import {
   type AgentResult,
   NO_ACCESS,
   type ToolCall,
-  type ToolDecider,
 } from "./provider.ts";
 
 const execFileP = promisify(execFile);
 
-export const READ_TOOLS = ["Read", "Glob", "Grep"] as const;
-/** The one web tool, offered only to the search stage and never together with READ_TOOLS (ADR-0006 amendment, #53). */
+/** The one web tool, offered only to the search stage (ADR-0006 amendment, #53). */
 export const WEB_TOOLS = ["WebSearch"] as const;
 const STRUCTURED_OUTPUT_TOOL = "StructuredOutput";
 const DISALLOWED_TOOLS = [
-  "Bash", "BashOutput", "KillShell", "Monitor", "Write", "Edit", "MultiEdit", "NotebookEdit",
+  "Read", "Glob", "Grep", "Bash", "BashOutput", "KillShell", "Monitor", "Write", "Edit", "MultiEdit", "NotebookEdit",
   "WebFetch", "Task", "Agent", "TodoWrite", "Skill", "SlashCommand",
   "AskUserQuestion", "ExitPlanMode", "EnterPlanMode",
 ];
@@ -136,7 +133,7 @@ export function classifyFault(code: string | undefined, text: string): Fault | n
 function describePath(input: unknown): string {
   if (input && typeof input === "object") {
     const o = input as Record<string, unknown>;
-    for (const k of ["file_path", "path", "pattern", "query", "slug", "words", "l1"]) {
+    for (const k of ["query", "slug", "words", "l1"]) {
       const v = o[k];
       if (typeof v === "string") return v;
     }
@@ -158,19 +155,16 @@ interface ExecOptions {
 }
 
 export interface ClaudeCodeProviderOptions {
-  decider?: ToolDecider;
   env?: NodeJS.ProcessEnv;
   onToolCall?: (call: ToolCall) => void;
 }
 
 export class ClaudeCodeProvider implements AgentProvider {
   readonly name = "claude-code";
-  private readonly decider: ToolDecider;
   private readonly env: NodeJS.ProcessEnv;
   private readonly onToolCall: (call: ToolCall) => void;
 
   constructor(opts: ClaudeCodeProviderOptions = {}) {
-    this.decider = opts.decider ?? decide;
     this.env = opts.env ?? process.env;
     this.onToolCall = opts.onToolCall ?? (() => undefined);
   }
@@ -234,12 +228,12 @@ export class ClaudeCodeProvider implements AgentProvider {
     checkAccess(req);
     const bin = resolveClaude(this.env);
     if (!bin) throw new ProviderUnavailable(MSG_NOT_FOUND);
-    const reading = req.stage === "read" && req.access.kind === "vault";
-    const tools: string[] = reading ? [] : req.access.kind === "vault" ? [...READ_TOOLS] : req.access.kind === "web" ? [...WEB_TOOLS] : [];
+    const a = req.access;
     return this.execute({
-      bin, systemPrompt: req.systemPrompt, prompt: req.userPrompt, tools, access: req.access,
+      bin, systemPrompt: req.systemPrompt, prompt: req.userPrompt, tools: a.kind === "web" ? [...WEB_TOOLS] : [], access: a,
       outputSchema: req.outputSchema, maxTurns: req.maxTurns, timeoutMs: req.timeoutMs,
-      ...(reading && req.access.kind === "vault" ? { know: createKnowServer(new KnowReader(readerIndex(req.access))) } : {}),
+      // The vault reaches a call only as the know tools, over the index its access allows (#66).
+      ...(a.kind === "vault" ? { know: createKnowServer(new KnowReader(readerIndex(a))) } : {}),
     });
   }
 
@@ -258,7 +252,6 @@ export class ClaudeCodeProvider implements AgentProvider {
     const allowedTools = new Set<string>([...o.tools, ...knowTools, ...(o.outputSchema ? [STRUCTURED_OUTPUT_TOOL] : [])]);
     const allowedServers = o.know ? [SERVER_NAME] : [];
 
-    const scope = o.access.kind === "vault" ? o.access : null;
     const takeSearch = searchBudget(o.access.kind === "web" ? o.access.maxSearches : 0);
     const decide = (tool: string, input: unknown, toolUseId: string): { allowed: boolean; path: string; reason: string } => {
       if (tool === STRUCTURED_OUTPUT_TOOL && o.outputSchema) return { allowed: true, path: "", reason: "output" };
@@ -267,8 +260,7 @@ export class ClaudeCodeProvider implements AgentProvider {
         if (!takeSearch(toolUseId)) return { allowed: false, path: describePath(input), reason: "search budget used" };
         return { allowed: true, path: describePath(input), reason: "web search" };
       }
-      if (!scope || !o.tools.includes(tool)) return { allowed: false, path: describePath(input), reason: "tool not offered" };
-      return this.decider(tool, input, scope);
+      return { allowed: false, path: describePath(input), reason: "tool not offered" };
     };
 
     const preToolUse: HookCallback = (input) => {
@@ -281,7 +273,7 @@ export class ClaudeCodeProvider implements AgentProvider {
       }
       if (d.allowed) return Promise.resolve({});
       return Promise.resolve({
-        hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: `denied by the ingester's read policy: ${d.reason}` },
+        hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: `denied by the ingester's tool policy: ${d.reason}` },
       });
     };
     const canUseTool: CanUseTool = (tool, input, { toolUseID }) => {
@@ -292,7 +284,6 @@ export class ClaudeCodeProvider implements AgentProvider {
     const options: Options = {
       pathToClaudeCodeExecutable: o.bin,
       cwd,
-      ...(scope ? { additionalDirectories: [scope.root] } : {}),
       tools: o.tools,
       disallowedTools: DISALLOWED_TOOLS,
       settingSources: [],
