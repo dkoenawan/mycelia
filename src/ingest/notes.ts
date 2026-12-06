@@ -462,7 +462,7 @@ async function draftSet(i: ComposeInput, t: Tally, jobs: DraftJob[]): Promise<{ 
     }
     for (const s of slots) {
       if (s.passed || s.findings.length > 0 || !s.draft) continue;
-      const review = await reviewNote(i, t, s.job, { text: s.text, draft: s.draft, neighbours: neighboursOf(s.job), folders: s.folders, earlier: s.revisedFor });
+      const review = await reviewNote(i, t, s.job, { text: s.text, draft: s.draft, neighbours: notesShown(s.job), folders: s.folders, earlier: s.revisedFor });
       if (review.verdict === "pass") s.passed = true;
       else s.findings = review.findings.map((x) => `${x.type}: ${x.detail}`);
     }
@@ -499,6 +499,12 @@ function siblingOverlaps(slots: readonly Slot[]): [Slot, Slot][] {
     }
   }
   return out;
+}
+
+/** Every existing note the drafter was shown, so the reviewer judges leaves_out against the same list. */
+function notesShown(j: DraftJob): KnowNote[] {
+  const n = neighboursOf(j);
+  return [...n, ...j.cited.filter((c) => !n.some((x) => x.slug === c.slug))];
 }
 
 function neighboursOf(j: DraftJob): KnowNote[] {

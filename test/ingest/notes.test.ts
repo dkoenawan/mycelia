@@ -228,6 +228,7 @@ test("a draft may name in leaves_out a note the reader cited, though no neighbou
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
     assert.match(read(v.root, "30-resources/baking/designing-agentic-workflows.md"), /scope: .*Leaves out the rest of baking \(see \[\[baking\]\]\)/);
+    assert.match(ctx.fake.requests.find((r) => r.stage === "review")?.userPrompt ?? "", /^baking \| baking \|/m, "the reviewer is shown the cited note too");
   } finally { v.done(); }
 });
 
