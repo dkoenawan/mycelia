@@ -5,7 +5,8 @@ import { isIsoDate, type Change, type Diagnostic, type MainGoal, type SecondaryG
 import { parse, parseDetailed } from "../domain/parse.ts";
 import { renderDraft } from "../domain/render.ts";
 import { hasErrors, validate } from "../domain/validate.ts";
-import type { AreaIndex, Clock, IgnoreProbe, NoteReader, VisionVault } from "./ports.ts";
+import { cells, checkLinks, proposeCells, traceCell, traceNote, type Cell, type CellTrace } from "../domain/trace.ts";
+import type { AreaIndex, Clock, IgnoreProbe, NoteCatalog, NoteReader, VisionVault } from "./ports.ts";
 
 /** A use case that changed nothing. `cant-start` is an environment fault; `refused` is about the note or the input. */
 export interface Refusal {
@@ -143,4 +144,51 @@ export async function signOff(
   const path = await deps.vault.commitCurrent(year);
   await deps.vault.removeDraft(year);
   return { ok: true, path, archived, diagnostics };
+}
+
+// --- traceability (#37) -----------------------------------------------------
+
+export type TraceQuery =
+  | { by: "cell"; id: string }
+  | { by: "note"; slug: string }
+  | { by: "areas"; areas: string[] }
+  | { by: "all" };
+
+export type TraceResult =
+  | { ok: true; query: "cell"; trace: CellTrace }
+  | { ok: true; query: "note"; note: string; cells: Cell[] }
+  | { ok: true; query: "areas" | "all"; cells: Cell[] }
+  | Refusal;
+
+async function currentText(year: number, vault: VisionVault): Promise<{ text: string } | Refusal> {
+  const cur = await currentGoals(year, { vault });
+  if (cur.none) return refuse(`${cur.reason}. Nothing was changed.`);
+  return { text: (await vault.readCurrent(year)) ?? "" };
+}
+
+/** Look up a cell's notes, a note's cells, the cells for some areas, or every cell, in the year's current goals. */
+export async function trace(year: number, q: TraceQuery, deps: { vault: VisionVault; catalog: NoteCatalog }): Promise<TraceResult> {
+  const cur = await currentText(year, deps.vault);
+  if (!("text" in cur)) return cur;
+  const all = cells(cur.text);
+  if (q.by === "all") return { ok: true, query: "all", cells: all };
+  if (q.by === "areas") return { ok: true, query: "areas", cells: proposeCells(cur.text, q.areas) };
+  const catalog = await deps.catalog.list();
+  if (q.by === "cell") {
+    const t = traceCell(year, all, catalog, q.id);
+    return t ? { ok: true, query: "cell", trace: t } : refuse(`${year} has no cell ${q.id}. List them with \`npx mycelia goals trace ${year}\`.`);
+  }
+  const note = catalog.find((n) => n.slug === q.slug);
+  if (!note) return refuse(`no note ${q.slug} in 10-projects/, 20-areas/ or 30-resources/.`);
+  return { ok: true, query: "note", note: note.slug, cells: traceNote(year, all, note) };
+}
+
+export type LinksResult = { ok: true; cells: number; diagnostics: Diagnostic[] } | Refusal;
+
+/** Check every cell link of the year's current goals against the vault. */
+export async function checkCellLinks(year: number, deps: { vault: VisionVault; catalog: NoteCatalog }): Promise<LinksResult> {
+  const cur = await currentText(year, deps.vault);
+  if (!("text" in cur)) return cur;
+  const all = cells(cur.text);
+  return { ok: true, cells: all.length, diagnostics: checkLinks(year, all, await deps.catalog.list()) };
 }

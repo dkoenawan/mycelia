@@ -2,10 +2,12 @@
 
 > Built by `skills/close/scripts/findings-index.sh`. Don't edit by hand.
 
-**3** decision · **5** risk · **0** learning · **0** trellis
+**4** decision · **6** risk · **0** learning · **0** trellis
 
 | Date | Type | Finding | PR |
 |---|---|---|---|
+| 2026-12-06 | risk | [goals session --continue drops Cadence and Notes; ask 3 not wired into ingest](2026-12-06-37-continue-drops-cadence-notes.md) | "#69" |
+| 2026-12-06 | decision | [Chart cells get ids from slugs of their text, links live in the note files](2026-12-06-37-cell-ids-from-slugs.md) | "#69" |
 | 2026-12-03 | risk | [know migrate is verified only on a fictional vault with a fake model](2026-12-03-54-migrate-unverified-on-real-vault.md) | "#60" |
 | 2026-12-02 | risk | [Substance-gate thresholds and the new prompts are untested against a real model](2026-12-02-52-gate-thresholds-unmeasured.md) | "#58" |
 | 2026-12-02 | risk | [Live WebSearch under the SDK isolation is unverified; research may silently fall back](2026-12-02-53-live-websearch-unverified.md) | "#59" |
