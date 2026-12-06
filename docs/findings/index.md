@@ -2,10 +2,12 @@
 
 > Built by `skills/close/scripts/findings-index.sh`. Don't edit by hand.
 
-**3** decision · **5** risk · **0** learning · **0** trellis
+**3** decision · **6** risk · **1** learning · **0** trellis
 
 | Date | Type | Finding | PR |
 |---|---|---|---|
+| 2026-12-06 | risk | [docs/sessions/ is public but not covered by the privacy scan](2026-12-06-24-sessions-excluded-from-privacy-scan.md) | none |
+| 2026-12-06 | learning | [A home-path regex needs a lookbehind to avoid prose false positives](2026-12-06-24-home-path-needs-lookbehind.md) | none |
 | 2026-12-03 | risk | [know migrate is verified only on a fictional vault with a fake model](2026-12-03-54-migrate-unverified-on-real-vault.md) | "#60" |
 | 2026-12-02 | risk | [Substance-gate thresholds and the new prompts are untested against a real model](2026-12-02-52-gate-thresholds-unmeasured.md) | "#58" |
 | 2026-12-02 | risk | [Live WebSearch under the SDK isolation is unverified; research may silently fall back](2026-12-02-53-live-websearch-unverified.md) | "#59" |

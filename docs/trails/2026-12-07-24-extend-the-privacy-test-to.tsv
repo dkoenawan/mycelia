@@ -1,0 +1,5 @@
+ts	phase	decision	why	evidence	result
+2026-12-07T00:00:00Z	start	goal: issue #24, scan docs/ in the privacy test; stop at verified	unattended trellis run	issue #24	done
+2026-12-07T00:00:00Z	assumption	exclude docs/sessions/ entirely	issue allows it; 13 files there quote the pronoun rule as text, 0 real leaks seen	pre-change scan of docs/	done
+2026-12-07T00:00:00Z	design	allow-list one public Dendron page UUID; anchor home-path regex with a lookbehind	both were false positives (third-party URL; prose "unix/home/relative/windows")	planted-string test added	done
+2026-12-07T00:00:00Z	verify	npm run check	gate	477 pass, 0 fail	done
