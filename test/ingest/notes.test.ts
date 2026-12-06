@@ -148,6 +148,19 @@ test("siblings: nothing lands until the whole set passes; one that never does ho
   } finally { v.done(); }
 });
 
+test("the reviewer judges what a note says: a long code-rendered Sources list reaches it as a count (#66)", async () => {
+  const urls = Array.from({ length: 24 }, (_, n) => `https://example.org/ref-${String(n)}`);
+  const v = vault({ "00-inbox/capture/post.md": `${POST}\n${urls.map((u) => `- ${u}`).join("\n")}\n` });
+  try {
+    const ctx = await makeContext(v.root, staged({ places: [{ branch: "baking" }] }));
+    assert.equal((await processItem(ctx, await only(v.root, "post.md"))).kind, "ingested");
+    const review = ctx.fake.requests.find((r) => r.stage === "review")?.userPrompt ?? "";
+    assert.match(review, /## Sources\n\n\(25 entries, written by code; not for review\)/);
+    assert.equal(review.includes("<https://example.org/ref-3>"), false);
+    assert.ok(read(v.root, "30-resources/baking/designing-agentic-workflows.md").includes("- <https://example.org/ref-23>"), "the note itself keeps every source");
+  } finally { v.done(); }
+});
+
 test("a correction note (type: feedback) is never folded into: no second note, one ask holding the proposed addition, the owner untouched", async () => {
   const v = vault({
     "00-inbox/capture/post.md": POST,
@@ -333,6 +346,10 @@ test("reviewer rejecting twice then passing files the third draft; the findings 
     assert.ok(drafts[1]?.userPrompt.includes("missing-content: The source's step 1 is missing."));
     assert.ok(drafts[2]?.userPrompt.includes("missing-content: The source's step 2 is missing."));
     assert.equal(drafts[0]?.userPrompt.includes("previous draft"), false);
+    // Each review of a revision is shown what the revision was meant to fix.
+    const reviews = ctx.fake.requests.filter((r) => r.stage === "review");
+    assert.equal(reviews[0]?.userPrompt.includes("This draft is a revision"), false);
+    assert.match(reviews[2]?.userPrompt ?? "", /This draft is a revision[\s\S]*missing-content: The source's step 2 is missing\./);
   } finally { v.done(); }
 });
 

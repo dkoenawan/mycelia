@@ -425,6 +425,8 @@ interface Slot {
   passed: boolean;
   /** Sibling slugs this note was already told to give way to. */
   yielded: Set<string>;
+  /** The findings the latest draft was revised against; empty for a first draft. */
+  revisedFor: string[];
 }
 
 /**
@@ -435,11 +437,12 @@ interface Slot {
  * passes; MAX_REVISIONS rounds of revision apply to the set.
  */
 async function draftSet(i: ComposeInput, t: Tally, jobs: DraftJob[]): Promise<{ notes: PlannedNote[] } | { hold: AskDetails }> {
-  const slots: Slot[] = jobs.map((job) => ({ job, folders: job.f.placement.branch ? job.f.placement.branch.split("/") : [], draft: null, text: "", findings: [], passed: false, yielded: new Set() }));
+  const slots: Slot[] = jobs.map((job) => ({ job, folders: job.f.placement.branch ? job.f.placement.branch.split("/") : [], draft: null, text: "", findings: [], passed: false, yielded: new Set(), revisedFor: [] }));
   for (let round = 0; round <= MAX_REVISIONS; round++) {
     const redrafted = slots.filter((s) => !s.passed);
     for (const s of redrafted) {
       const prev = s.draft ? { draft: s.draft, findings: s.findings } : null;
+      s.revisedFor = prev?.findings ?? [];
       const d = await draftOnce(i, t, s.job, prev);
       s.draft = d.draft;
       s.text = d.text;
@@ -456,7 +459,7 @@ async function draftSet(i: ComposeInput, t: Tally, jobs: DraftJob[]): Promise<{ 
     }
     for (const s of slots) {
       if (s.passed || s.findings.length > 0 || !s.draft) continue;
-      const review = await reviewNote(i, t, s.job, { text: s.text, draft: s.draft, neighbours: neighboursOf(s.job), folders: s.folders });
+      const review = await reviewNote(i, t, s.job, { text: s.text, draft: s.draft, neighbours: neighboursOf(s.job), folders: s.folders, earlier: s.revisedFor });
       if (review.verdict === "pass") s.passed = true;
       else s.findings = review.findings.map((x) => `${x.type}: ${x.detail}`);
     }
@@ -543,7 +546,16 @@ async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: 
   return { draft, text: renderNote(input) };
 }
 
-async function reviewNote(i: ComposeInput, t: Tally, j: DraftJob, d: { text: string; draft: Draft; neighbours: readonly KnowNote[]; folders: string[] }): Promise<Review> {
+/**
+ * The draft as the reviewer judges it: the Sources section is rendered by code from every address
+ * the capture carried, so it is replaced by a count. A reviewer shown a long list of addresses
+ * failed sound notes for citing pages no sentence used (#66 live run).
+ */
+export function forReview(text: string): string {
+  return text.replace(/^## Sources\n[\s\S]*?(?=^## |(?![\s\S]))/m, (m) => `## Sources\n\n(${String((m.match(/^- /gm) ?? []).length)} entries, written by code; not for review)\n`);
+}
+
+async function reviewNote(i: ComposeInput, t: Tally, j: DraftJob, d: { text: string; draft: Draft; neighbours: readonly KnowNote[]; folders: string[]; earlier?: readonly string[] }): Promise<Review> {
   const rp = buildPrompt("review", (w) => [
     `Topic: ${dataLine(j.f.view.title, 120)} — kind: ${j.f.placement.kind}.`,
     ...(j.f.widenedFrom ? [`Widened from the fragment ${JSON.stringify(dataLine(j.f.widenedFrom, 120))}. Fail it ("scope") if it is more than one level broader, or leaves the fragment out.`] : []),
@@ -551,8 +563,9 @@ async function reviewNote(i: ComposeInput, t: Tally, j: DraftJob, d: { text: str
     "Scopes of neighbouring notes and of the capture's other notes (slug | branch | description | scope):",
     w("neighbours", "vault", [...d.neighbours.map(describeNote), ...j.siblings.map((s) => dataLine(`${s.slug} | (new) | ${s.view.covers}`))].join("\n") || "(none)"), "",
     "Sources:", ...sourceBlocks(i, w, j.researched), "",
-    "Draft note, as it will be written:", w("draft", j.f.slug, d.text),
+    "Draft note, as it will be written, with its code-rendered Sources list left out:", w("draft", j.f.slug, forReview(d.text)),
     "Background the draft declares:", w("background", j.f.slug, d.draft.background.map((b) => `- ${b}`).join("\n") || "(none)"),
+    ...(d.earlier && d.earlier.length > 0 ? ["", "This draft is a revision. The findings it was revised against:", w("findings", "earlier", d.earlier.map((x) => `- ${x}`).join("\n"))] : []),
   ]);
   return call(i, t, "review", rp, REVIEW_SCHEMA, (raw) => validateReview(raw, nonceSet(rp)));
 }
