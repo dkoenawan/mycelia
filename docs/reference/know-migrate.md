@@ -48,7 +48,7 @@ ingester run. Each entry is one transaction:
   two revisions of the set). The entry writes the ask a held capture gets,
   `00-inbox/<date>-migrate-<slug>.md`, with the last findings and the last draft of each note
   that didn't pass, and its ledger record (`outcome: held`) carries the findings. A rerun the same
-  day rewrites that ask.
+  day rewrites that ask. When the entry later lands, its asks move to `40-archive/capture/`.
 - The old version goes to `40-archive/notes/<slug>-<date>.md` (`-2`, `-3` if taken), byte for byte.
 - Checked before commit, rolled back on any failure: every planned write landed as planned, no link
   that resolved before is broken (wikilinks and `related:`), and the new notes pass `know check`.

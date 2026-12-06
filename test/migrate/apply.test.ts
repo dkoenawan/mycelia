@@ -236,7 +236,7 @@ test("a rewrite sends only the questions left in the plan", async () => {
   } finally { w.done(); }
 });
 
-test("a held entry writes the ask a held capture gets, with the findings and the last draft; the note is untouched (#66)", async () => {
+test("a held entry writes the ask a held capture gets, with the findings and the last draft; the note is untouched; landing later archives the ask (#66)", async () => {
   const v = flatVault();
   try {
     await planned(v.root);
@@ -259,6 +259,10 @@ test("a held entry writes the ask a held capture gets, with the findings and the
     // A rerun the same day rewrites the one ask instead of adding another.
     assert.equal(await run(["migrate", "apply", "--only", "agentic-planning"], harness(v.root, THIN, { provider: () => fake })), 1);
     assert.equal(readdirSync(path.join(v.root, "00-inbox")).filter((f) => f.includes("migrate-agentic-planning")).length, 1);
+    // Once the entry lands, its ask is resolved: moved to the archive, the inbox left clear.
+    assert.equal(await run(["migrate", "apply", "--only", "agentic-planning"], harness(v.root, THIN)), 0);
+    assert.equal(readdirSync(path.join(v.root, "00-inbox")).some((f) => f.includes("migrate-agentic-planning")), false);
+    assert.ok(existsSync(path.join(v.root, "40-archive/capture/2026-12-03-migrate-agentic-planning.md")));
   } finally { v.done(); }
 });
 

@@ -1,10 +1,10 @@
 // `know migrate apply` (#54): one plan entry at a time, each in the ingester's lock, journal,
 // check and rollback. Rebuild, rewrite, merge and split go through the #52/#53 pipeline
 // (composeNotes). Nothing here chooses a path or writes a file except through a journaled plan.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ProviderUnavailable } from "../ingest/agent/provider.ts";
-import { INBOX_DIR, itemStem, renderAsk, renderSideAsk, type AskDetails } from "../ingest/asks.ts";
+import { ARCHIVE_CAPTURE_DIR, INBOX_DIR, itemStem, renderAsk, renderSideAsk, type AskDetails } from "../ingest/asks.ts";
 import { addBacklink } from "../ingest/backlinks.ts";
 import { extractUrls, fetchSources, isThin } from "../ingest/fetch.ts";
 import { setFrontmatterKey } from "../ingest/fold.ts";
@@ -289,10 +289,19 @@ async function planCompose(env: EntryEnv, e: PlanEntry, research: ResearchPort):
     reserve(rel);
     ops.push({ op: "create", path: rel, content: renderSideAsk({ stem, date: ctx.runDate, ask: a }) });
   }
+  // The entry's earlier hold asks are resolved now: they move to the archive, as a held capture's do.
+  const resolved = existsSync(path.join(ctx.root, INBOX_DIR))
+    ? readdirSync(path.join(ctx.root, INBOX_DIR)).filter((f) => f.endsWith(`-migrate-${e.slug}.md`)).map((f) => `${INBOX_DIR}/${f}`)
+    : [];
+  for (const src of resolved) {
+    const dst = `${ARCHIVE_CAPTURE_DIR}/${ctx.vault.uniqueStem(path.posix.basename(src, ".md"), [src])}.md`;
+    reserve(dst);
+    ops.push({ op: "move", src, dst });
+  }
   for (const n of notes) reserve(n.rel);
   return {
     kind: "ops",
-    built: { ops, written: notes.map((n) => n.rel), archived: archives.get(e.path)?.rel ?? "", extra: composed.extra, targets: [...chosen.keys()], gone: removed.filter((r) => !inPlace.has(r)) },
+    built: { ops, written: notes.map((n) => n.rel), archived: archives.get(e.path)?.rel ?? "", extra: composed.extra, targets: [...chosen.keys()], gone: [...removed.filter((r) => !inPlace.has(r)), ...resolved] },
     undo,
   };
 }
