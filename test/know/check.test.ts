@@ -98,6 +98,9 @@ test("overlap: near-identical description and scope fails, distinct topics pass;
   assert.equal(similarity(new Set(["a", "b"]), new Set(["b", "c"])), 1 / 3);
   assert.equal(similarity(new Set(), new Set(["a"])), 0);
   assert.ok(words({ slug: "wild-yeast", fm: { description: "The wild yeast", scope: "x" } } as never).has("yeast"));
+  // What a scope leaves out, and who owns it, isn't a claim to cover it (#66).
+  const w = words({ slug: "bun-toasting", fm: { description: "Toasting buns", scope: "Covers toasting. Leaves out glazes and butter (see [[bun-finishing]])." } } as never);
+  assert.ok(w.has("toasting") && !w.has("glazes") && !w.has("finishing"));
 });
 
 test("depth: an L3 folder fails, L2 passes", () => {

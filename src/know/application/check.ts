@@ -30,8 +30,14 @@ function headings(body: string): Set<string> {
 
 const STOP = new Set("the and for with that this are not its from into only what when how who which about than also but can has have was were will your you our their there them then they any all one two out use used using via per".split(" "));
 
+/**
+ * The words that say what a note covers: its name, description and the covers part of its scope.
+ * What a scope leaves out, and the note that owns it, is the opposite of a claim, so it never
+ * counts towards overlap; counting it made a note that named its sibling overlap that sibling (#66).
+ */
 export function words(n: KnowNote): Set<string> {
-  const text = `${n.slug.replace(/-/g, " ")} ${str(n.fm?.["description"])} ${str(n.fm?.["scope"])}`.toLowerCase();
+  const covers = str(n.fm?.["scope"]).split(/\bleaves out\b/i)[0] ?? "";
+  const text = `${n.slug.replace(/-/g, " ")} ${str(n.fm?.["description"])} ${covers}`.toLowerCase();
   return new Set(text.split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !STOP.has(w)));
 }
 

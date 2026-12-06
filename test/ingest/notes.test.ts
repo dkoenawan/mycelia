@@ -14,6 +14,7 @@ import { checkIndex } from "../../src/know/application/check.ts";
 import { VaultIndex } from "../../src/ingest/vault.ts";
 import { Ledger } from "../../src/ingest/ledger.ts";
 import { FakeProvider } from "../../src/ingest/agent/fake.ts";
+import type { AgentRequest } from "../../src/ingest/agent/provider.ts";
 import { tempVault } from "../helpers/vault.ts";
 import { BOOTSTRAP_AREA, makeContext } from "../helpers/pipeline.ts";
 import { canaryOf, prose, splitBody, staged, type Script } from "../helpers/staged.ts";
@@ -93,7 +94,7 @@ test("several topics: one note each, same-branch links are wikilinks, cross-bran
     }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
-    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "draft", "review", "draft", "review"]);
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "draft", "draft", "review", "review"], "the set is drafted, then reviewed");
     const a = read(v.root, "30-resources/baking/reading-ledgers.md");
     assert.match(a, /scope: .*\(see bread-crumb\)|scope: .*see \[\[bread-crumb\]\]/);
     assert.ok(a.includes("related:\n  - planting-gardens"), "a note in another branch is a related slug");
@@ -103,6 +104,47 @@ test("several topics: one note each, same-branch links are wikilinks, cross-bran
     assert.deepEqual(problems(v.root), []);
     assert.deepEqual(out.kind === "ingested" ? out.resources : [], ["30-resources/baking/reading-ledgers.md", "30-resources/cooking/planting-gardens.md"]);
     assert.equal(ctx.journal.read(), null);
+  } finally { v.done(); }
+});
+
+test("siblings are checked as a set: an overlap is fixed by revising the broader note, with the sibling's scope as its boundary (#66)", async () => {
+  const v = vault({ "00-inbox/capture/post.md": POST });
+  try {
+    const ctx = await makeContext(v.root, staged({
+      topics: [{ title: "Bun toasting" }, { title: "Bun finishing" }],
+      places: [{ branch: "baking" }, { branch: "baking" }],
+      draft: (title, attempt) => (title === "Bun toasting"
+        ? { covers: attempt === 0 ? "bun toasting and bun finishing with glazes and butter" : "bun toasting: heat, timing and the pan" }
+        : { covers: "bun finishing with glazes and butter" }),
+    }));
+    const out = await processItem(ctx, await only(v.root, "post.md"));
+    assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
+    const drafts = ctx.fake.requests.filter((r) => r.stage === "draft");
+    const of = (title: string): AgentRequest[] => drafts.filter((r) => r.userPrompt.includes(`Topic: ${title} — `));
+    assert.equal(of("Bun finishing").length, 1, "the narrower sibling is drafted once");
+    assert.equal(of("Bun toasting").length, 2, "the broader one is revised");
+    assert.match(of("Bun toasting")[1]?.userPrompt ?? "", /overlap: this note overlaps its sibling bun-finishing, which covers bun finishing with glazes and butter/);
+    assert.equal(ctx.fake.requests.filter((r) => r.stage === "review").length, 2, "each note is reviewed once, after the set check");
+    assert.deepEqual(problems(v.root), [], "the set lands with no overlap");
+  } finally { v.done(); }
+});
+
+test("siblings: nothing lands until the whole set passes; one that never does holds every note, with its findings", async () => {
+  const v = vault({ "00-inbox/capture/post.md": POST });
+  try {
+    const ctx = await makeContext(v.root, staged({
+      topics: [{ title: "Reading ledgers" }, { title: "Planting gardens" }],
+      places: [{ branch: "baking" }, { branch: "baking" }],
+      review: (title) => (title === "Planting gardens" ? { verdict: "fail", findings: [{ type: "missing-content", detail: "The glaze step is missing." }] } : { verdict: "pass" }),
+    }));
+    const out = await processItem(ctx, await only(v.root, "post.md"));
+    assert.equal(out.kind, "held");
+    assert.equal(existsSync(path.join(v.root, "30-resources/baking/reading-ledgers.md")), false, "the passing sibling isn't filed alone");
+    const ask = read(v.root, out.kind === "held" ? out.ask : "");
+    assert.match(ask, /ingest_reason: review-failed/);
+    assert.match(ask, /- `planting-gardens: missing-content: The glaze step is missing\.`/);
+    assert.match(ask, /### planting-gardens\n/);
+    assert.equal(ctx.fake.requests.filter((r) => r.stage === "draft" && r.userPrompt.includes("Topic: Reading ledgers — ")).length, 1, "the passed sibling isn't redrafted");
   } finally { v.done(); }
 });
 
@@ -259,7 +301,7 @@ test("a note that restates the source in a few lines fails the gate, and a revis
   } finally { v.done(); }
 });
 
-test("a note that only ever restates the source is never filed: held after two revisions, no lite note", async () => {
+test("a note that only ever restates the source is never filed: held as check-failed after two revisions, the ask keeps the findings and the last draft", async () => {
   const v = vault({ "00-inbox/capture/post.md": POST });
   try {
     const short = { what_it_is: "It is a thing.", why_it_matters: "It matters.", how_it_works: "It works.", worked_example: "An example.", limits: "Limits." };
@@ -269,7 +311,11 @@ test("a note that only ever restates the source is never filed: held after two r
     assert.deepEqual(ctx.fake.requests.filter((r) => r.stage === "draft").length, 3);
     assert.equal(ctx.fake.requests.some((r) => r.stage === "review"), false);
     assert.equal(existsSync(path.join(v.root, "30-resources/baking/designing-agentic-workflows.md")), false);
-    assert.match(read(v.root, out.kind === "held" ? out.ask : ""), /ingest_reason: review-failed/);
+    const ask = read(v.root, out.kind === "held" ? out.ask : "");
+    assert.match(ask, /ingest_reason: check-failed/);
+    assert.match(ask, /Last findings:\n\n- `standard \(substance\): "What it is" is under 60 characters/);
+    assert.match(ask, /## Last drafts\n[\s\S]*### designing-agentic-workflows\n\n````markdown\n---\nname: designing-agentic-workflows[\s\S]*It is a thing\.[\s\S]*\n````\n$/);
+    assert.ok(ctx.ledger.itemRecords("post.md")[0]?.findings?.some((f) => f.includes("under 60 characters")), "the ledger carries the findings");
   } finally { v.done(); }
 });
 

@@ -71,8 +71,10 @@ export interface AskDetails {
   detail?: string;
   /** check-failed: the last failure reason. */
   lastFailure?: string;
-  /** review-failed: what the last review (or the standard's check) found, one line each. */
+  /** review-failed, check-failed, thin: what the last review or the standard's check found, one line each. */
   findings?: string[];
+  /** The last draft of each note that didn't pass, as it would have been written (#66). */
+  drafts?: { slug: string; text: string }[];
   /** thin: the questions a coherent note must answer and the capture doesn't. */
   questions?: string[];
   /** check-failed: raised by recovery, because an interrupted run couldn't be undone safely. */
@@ -94,8 +96,21 @@ export function askDescription(name: string, d: AskDetails): string {
     case "thin": return `Capture ${name} is too thin for a complete note and research found nothing to widen it with`;
     case "review-failed": return `Capture ${name} couldn't be written as a complete note: review failed after two revisions`;
     case "check-failed":
-      return d.interrupted ? `Capture ${name} was interrupted mid-run and couldn't be undone safely` : `Capture ${name} failed its check on 3 consecutive runs`;
+      if (d.interrupted) return `Capture ${name} was interrupted mid-run and couldn't be undone safely`;
+      return d.findings ? `Capture ${name} couldn't be written as complete notes: the standard's check failed after two revisions` : `Capture ${name} failed its check on 3 consecutive runs`;
   }
+}
+
+/** The last drafts, each whole in a fence no line of it can close, so its links and headings stay inert. */
+function draftLines(drafts: readonly { slug: string; text: string }[]): string[] {
+  if (drafts.length === 0) return [];
+  const out = ["", "## Last drafts", "", "As they would have been written. Nothing was filed; copy what is useful."];
+  for (const d of drafts) {
+    const longest = Math.max(3, ...[...d.text.matchAll(/^`{3,}/gm)].map((m) => m[0].length));
+    const fence = "`".repeat(longest + 1);
+    out.push("", `### ${d.slug.replace(/[\r\n]+/g, " ")}`, "", `${fence}markdown`, d.text.trimEnd(), fence);
+  }
+  return out;
 }
 
 export function askBody(name: string, d: AskDetails): string {
@@ -136,10 +151,17 @@ export function askBody(name: string, d: AskDetails): string {
           "- Then delete `.state/ingest-inbox/journal.json` and this ask.");
         break;
       }
+      if (d.findings) {
+        lines.push(`Capture ${link} was drafted three times and its notes still failed the standard's check, so no note was written (never a lite one).`, "",
+          "Last findings:", "", ...d.findings.map((f) => `- ${codeSpan(f)}`), "",
+          "To resolve it:", "", "- Add what's missing to the capture.", "- Or delete the capture to discard it.", "- Or delete this ask to retry it as it is.");
+        break;
+      }
       lines.push(`Capture ${link} failed its check on 3 consecutive runs, so it's held until you act.`, "",
         `Last failure: ${codeSpan(d.lastFailure ?? "unknown")}`, "", "To resolve it:", "", "- Edit the capture.", "- Or delete this ask to retry it as it is.");
       break;
   }
+  lines.push(...draftLines(d.drafts ?? []));
   return `${lines.join("\n")}\n`;
 }
 

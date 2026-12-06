@@ -115,7 +115,7 @@ function refreshAsks(ctx: ItemContext, removed: readonly string[], added?: OpenA
 /** Raise (or rewrite) the one ask for an item, in its own small transaction (DES-005). */
 export async function holdItem(ctx: ItemContext, item: CaptureItem, details: AskDetails, extra: Partial<ItemRecord> = {}): Promise<ItemOutcome> {
   const { op, rel } = planAsk({ item: item.name, sha: item.sha, runDate: ctx.runDate, details, asks: ctx.asks, ledger: ctx.ledger, vault: ctx.vault });
-  const record: ItemRecord = { ...base(ctx, item), outcome: "held", reason: details.reason, ask: rel, ...extra };
+  const record: ItemRecord = { ...base(ctx, item), outcome: "held", reason: details.reason, ask: rel, ...(details.findings ? { findings: details.findings } : {}), ...extra };
   const created = op.op === "create";
   if (created) ctx.vault.add(rel);
   const res = await transact(
