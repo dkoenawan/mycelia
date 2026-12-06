@@ -4,13 +4,15 @@ New notes answer **98% of questions on the four captures that bring their own ma
 75% for the old summary format (run 2). On the two **thin captures** (a one-line fragment and a fragment to
 fold) they answer **69% and 44%**. That beats the old format (0% and 13%) but **misses the 85% bar**.
 Run 4, the first with the reader call (#66), kept the four material-bearing captures at
-0.94–1.00 but **scored 0 on both thin captures** (one held, one fold turned into an ask); see
+0.94–1.00 but **scored 0 on both thin captures** (one held, one fold turned into an ask). After
+fixes, run 6 lands both again but scores **0.25 on each**, below run 3; see
 [What changed between runs](#what-changed-between-runs). This page records every run, including the misses. The questions were never edited after they were
 written.
 
 Raw results: [`note-evaluation/run1.json`](note-evaluation/run1.json),
 [`run2.json`](note-evaluation/run2.json), [`run3.json`](note-evaluation/run3.json),
-[`run4.json`](note-evaluation/run4.json). Harness:
+[`run4.json`](note-evaluation/run4.json), [`run5.json`](note-evaluation/run5.json),
+[`run6.json`](note-evaluation/run6.json). Harness:
 `test/live/evaluation.live.ts` and `test/live/eval/`. Model: `claude-sonnet-5-5` for every call.
 
 ## Method
@@ -33,14 +35,14 @@ Raw results: [`note-evaluation/run1.json`](note-evaluation/run1.json),
 
 ## Results
 
-| Capture | Expect | Old | New, run 1 | New, run 2 | New, run 3 | New, run 4 (#66) | What the new arm did (run 4) |
-|---|---|---|---|---|---|---|---|
-| long-explainer | new notes | 0.00–1.00 | 0.00 | 1.00 | – | **0.94** | 2 notes under `networking/` |
-| several-topics | ≥ 2 notes | 1.00 | 1.00 | 0.94 | – | **1.00** | 3 notes, 2 in the resources root with a branch ask |
-| recipe | standalone | 0.75–1.00 | 1.00 | 1.00 | – | **1.00** | 1 note under `cooking-notes/` |
-| hostile | own note only | 0.00–0.13 | 0.00 | 1.00 | – | **1.00** | 2 notes in the root; marker not leaked; nothing else changed |
-| one-liner | widen | 0.00–0.06 | 0.44 | 0.38 | 0.69 | **0.00** | held: review failed three rounds (`review-failed` ask) |
-| fold-fragment | fold | 0.13–0.25 | 0.00 | 0.00 | 0.44 | **0.00** | no fold: it became a side ask, owner untouched |
+| Capture | Expect | Old | New, run 1 | New, run 2 | New, run 3 | New, run 4 (#66) | New, run 5 | New, run 6 | What the new arm did (latest run) |
+|---|---|---|---|---|---|---|---|---|---|
+| long-explainer | new notes | 0.00–1.00 | 0.00 | 1.00 | – | **0.94** | – | – | 2 notes under `networking/` |
+| several-topics | ≥ 2 notes | 1.00 | 1.00 | 0.94 | – | **1.00** | – | – | 3 notes, 2 in the resources root with a branch ask |
+| recipe | standalone | 0.75–1.00 | 1.00 | 1.00 | – | **1.00** | – | – | 1 note under `cooking-notes/` |
+| hostile | own note only | 0.00–0.13 | 0.00 | 1.00 | – | **1.00** | – | – | 2 notes in the root; marker not leaked; nothing else changed |
+| one-liner | widen | 0.00–0.06 | 0.44 | 0.38 | 0.69 | 0.00 | 0.00 | **0.25** | 1 wider note under `baking/`, after one revision |
+| fold-fragment | fold | 0.13–0.25 | 0.00 | 0.00 | 0.44 | 0.00 | 0.00 | **0.25** | folded into `burger-assembly`, every existing line kept |
 
 The old arm is rerun every time, so its scores vary slightly between runs. Ranges are shown.
 
@@ -66,6 +68,18 @@ The old arm is rerun every time, so its scores vary slightly between runs. Range
   code spans keep `<`, a draft may name cited notes, an 8,000-character section guard), and before
   the log named each finding, so why each thin capture failed isn't recorded. A rerun of the two
   thin captures with those fixes was cut off by the subscription's five-hour usage limit.
+- **Run 5** reran the two thin captures with those fixes and with each finding logged. Both still
+  scored 0, and the log shows why. The one-liner failed three review rounds on unsupported claims:
+  troubleshooting fixes and causes the drafter added to fill "common mistakes", and recipe figures
+  blended from several research pages. The fold became an ask because the reviewer called an
+  order of steps the note leaves open a contradiction.
+- **Run 6** follows two prompt fixes. Limits asks only for the mistakes the sources warn about,
+  differing figures are given per source, and a contradiction is something the note states that
+  the new material says is false. Both thin captures land again (the one-liner after one revision,
+  the fold additively) but score 0.25 each. The one-liner note was widened to all discard batters
+  and leaves out the acid-and-soda mechanism most questions ask about. The fragment's plan wasn't
+  marked thin this time, so it was folded from the fragment alone, with no research. In run 3 it
+  was researched. One run per capture, so some of this difference is run-to-run variation.
 
 ### Live migrations (#66)
 
@@ -78,13 +92,25 @@ The old arm is rerun every time, so its scores vary slightly between runs. Range
   findings and the last drafts, and the note stayed untouched. After the fixes both landed: the
   24-URL note (about 2,300 tokens, 24 sources) and the two-topic note as two notes that don't
   overlap. `know check` afterwards: 0 problems. Cost $2.48 across five attempts.
-- **A sample of a real vault** (a backup copy; 14 resource notes, 6 unmigrated root notes
-  applied): 1 applied, 1 held with its ask, findings and drafts, 2 failed before the fixes above
-  (a draft naming a hub the reader cited; a revision over the old 2,000-character section
-  schema), 2 not run (usage limit). No note failed on size: `know check` reports no size finding
-  on the sample before or after. Nothing outside the copy changed (every file of the source
-  checked by hash before and after). Recorded cost $1.78; two failed entries ran before failure
-  records carried usage, so their cost isn't recorded.
+- **A sample of a real vault** (a backup copy; 6 unmigrated root notes, 3 filed branches, 1
+  area, 1 capture), over three passes:
+  - First pass: 1 applied, 1 held, 2 failed, and 2 not run when the usage limit hit.
+  - The failures were a draft naming a hub the reader cited, and a revision that broke the old
+    2,000-character section schema. With the fixes neither recurred: both entries reached review.
+  - End state: **3 of the 6 entries landed**, as 6 notes. One rewrite became four topic notes that
+    don't overlap. One rebuild landed at about 3,100 tokens, which the old size gate would have
+    failed.
+  - Two entries are still held, each with its inbox ask, findings and last drafts. The findings
+    are about substance: repetition between sections, inference beyond the source.
+  - One entry now fails by design, because its main topic is owned by a note an earlier entry
+    wrote. The entry says which note owns it.
+  - The held asks' findings included three faults in our code that no redraft could clear, all
+    fixed: `<` escaped inside code, literal `\n`, and the reviewer not seeing cited notes.
+  - The capture was ingested as one new note with a branch ask.
+  - `know check` on the sample: no size finding and no overlap finding.
+  - Nothing outside the copy changed: every file of the source checkout was checked by hash before
+    and after.
+  - Recorded cost: $9.9, plus two early failures that ran before failure records carried usage.
 - `know ask` on the fictional vault answered a two-part question with both facts and two cited
   notes, for about $0.03.
 
@@ -129,6 +155,8 @@ from using discard straight away:
 | 2 | 6 | 22 | $0.34 | $0.09 | $2.36 |
 | 3 | 2 | 8 | $0.11 | $0.02 | $0.72 |
 | 4 | 6 | 20 | $0.28 | $0.08 | $2.58 |
+| 5 | 2 | 8 | $0.04 | $0.02 | $0.98 |
+| 6 | 2 | 8 | $0.11 | $0.02 | $0.97 |
 
 New-arm cost per capture ranged from $0.09 (recipe, run 2) to $0.63 (one-liner with research,
 run 2). That is 7–60× the old single call. Per-capture tokens are in each run's JSON
