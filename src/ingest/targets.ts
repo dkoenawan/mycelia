@@ -1,8 +1,8 @@
 // Target index (DES-007): the seam for #13. It's the agent's starting hint, the
-// validator's allow-list and the source of the tool policy's read scope.
+// validator's allow-list and the source of the reader call's vault access.
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
-import type { ReadScope } from "./agent/provider.ts";
+import type { VaultAccess } from "./agent/provider.ts";
 import { oneLine, readFrontmatter } from "./frontmatter.ts";
 import type { VaultIndex } from "./vault.ts";
 
@@ -15,7 +15,7 @@ export interface Target {
 
 export interface TargetIndex {
   targets(): Target[];
-  readScope(): ReadScope;
+  vaultAccess(): VaultAccess;
 }
 
 export const TARGET_DIRS: readonly [string, Target["kind"]][] = [["20-areas", "area"], ["10-projects", "project"]];
@@ -66,8 +66,13 @@ export class FlatTargetIndex implements TargetIndex {
     return this.list.find((t) => t.slug.toLowerCase() === s);
   }
 
-  readScope(): ReadScope {
-    const root = realpathSync(this.root);
-    return { root, excluded: READ_EXCLUDED.map((d) => path.join(root, d)) };
+  vaultAccess(): VaultAccess {
+    return vaultAccessAt(this.root);
   }
+}
+
+/** The reader's view of a vault: the whole of it, realpath'd, minus the machine directories. */
+export function vaultAccessAt(vaultRoot: string): VaultAccess {
+  const root = realpathSync(vaultRoot);
+  return { kind: "vault", root, excluded: READ_EXCLUDED.map((d) => path.join(root, d)) };
 }

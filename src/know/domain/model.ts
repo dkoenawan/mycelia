@@ -39,11 +39,9 @@ export interface Finding {
 }
 
 export type FindingCode =
-  | "frontmatter" | "scope" | "sections" | "size" | "link" | "related"
+  | "frontmatter" | "scope" | "sections" | "link" | "related"
   | "cross-branch" | "duplicate" | "overlap" | "depth" | "crowded" | "unfiled";
 
-/** Notes over this many tokens (characters / 4) should be split (#49). */
-export const MAX_TOKENS = 2500;
 /** An L2 folder holds at most this many notes (hubs and READMEs aren't counted). */
 export const MAX_L2_NOTES = 20;
 /** Two notes whose name, description and scope word sets overlap by at least this much (Jaccard) are flagged. */

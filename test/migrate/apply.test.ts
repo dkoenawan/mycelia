@@ -1,7 +1,7 @@
 // `know migrate apply` end to end on a fictional flat vault, with a scripted model (#54).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import os from "node:os";
@@ -9,7 +9,11 @@ import { run } from "../../src/know/cli.ts";
 import { describeEntry } from "../../src/migrate/cli.ts";
 import { unresolvedLinks } from "../../src/migrate/links.ts";
 import { FakeResearch } from "../../src/ingest/research.ts";
-import { flatVault, harness, snapshot } from "../helpers/migrate.ts";
+import { flatVault, harness, itemOf, responder, snapshot } from "../helpers/migrate.ts";
+import { canaryOf } from "../helpers/staged.ts";
+import { FakeProvider, structured } from "../../src/ingest/agent/fake.ts";
+import { Ledger } from "../../src/ingest/ledger.ts";
+import { LEDGER_REL } from "../../src/ingest/run.ts";
 import { know } from "../know/fixtures.ts";
 import { parsePlan, PLAN_REL } from "../../src/migrate/model.ts";
 import { readIndex } from "../../src/know/adapters/disk.ts";
@@ -41,7 +45,7 @@ test("plan proposes one action per resource and the branches, and writes only th
     await planned(v.root);
     assert.deepEqual(snapshot(v.root), before);
     assert.deepEqual(actionOf(v.root), {
-      "agentic-planning": "rebuild", "always-name-the-owner": "move", "loaf-shaping": "keep", "crumb-guide": "move", "huge-note": "split",
+      "agentic-planning": "rebuild", "always-name-the-owner": "move", "loaf-shaping": "keep", "crumb-guide": "move", "huge-note": "move",
       "ledger-habits": "rewrite", "old-stub": "rewrite", "pantry-notes": "move", "tiny-stub": "retire", "crumb-primer": "merge",
     });
     const text = readFileSync(path.join(v.root, PLAN_REL), "utf8");
@@ -113,6 +117,8 @@ test("apply: know check is clean and no link that resolved before is broken", as
   const v = flatVault();
   try {
     await planned(v.root);
+    // Length alone never splits a note (#66); the operator asks for one.
+    editPlan(v.root, (t) => t.replace(/(slug: huge-note[\s\S]*?action: )move(\n[\s\S]*?\n {4}to: [a-z-]+\n)/, "$1split$2    questions: []\n"));
     const original = snapshot(v.root);
     const unresolvedBefore = unresolvedLinks(v.root);
     const h = harness(v.root, THIN);
@@ -228,6 +234,52 @@ test("a rewrite sends only the questions left in the plan", async () => {
     assert.equal(await run(["migrate", "apply", "--only", "ledger-habits"], h), 0, h.stdout.join("\n"));
     assert.deepEqual(research.requests[0]?.topics.flatMap((t) => t.questions), [], "the operator deleted both");
   } finally { w.done(); }
+});
+
+test("a held entry writes the ask a held capture gets, with the findings and the last draft; the note is untouched; landing later archives the ask (#66)", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    const base = responder(THIN);
+    const fake = new FakeProvider((req, n) => (req.stage === "review" && itemOf(req) === "agentic-post.md"
+      ? structured({ canary: canaryOf(req), verdict: "fail", findings: [{ type: "missing-content", detail: "The planning loop is never shown end to end." }] })
+      : base(req, n)));
+    const before = readFileSync(path.join(v.root, "30-resources/agentic-planning.md"), "utf8");
+    const h = harness(v.root, THIN, { provider: () => fake });
+    assert.equal(await run(["migrate", "apply", "--only", "agentic-planning"], h), 1, h.stdout.join("\n"));
+    assert.match(h.stdout.join("\n"), /^HELD rebuild agentic-planning: held \(held \(review-failed\): see 00-inbox\/2026-12-03-migrate-agentic-planning\.md\)$/m);
+    assert.equal(readFileSync(path.join(v.root, "30-resources/agentic-planning.md"), "utf8"), before);
+    const ask = readFileSync(path.join(v.root, "00-inbox/2026-12-03-migrate-agentic-planning.md"), "utf8");
+    assert.match(ask, /ingest_reason: review-failed/);
+    assert.match(ask, /- `missing-content: The planning loop is never shown end to end\.`/);
+    assert.match(ask, /## Last drafts\n[\s\S]*### agentic-planning\n\n````markdown\n---\nname: agentic-planning\n/);
+    const rec = new Ledger(path.join(v.root, LEDGER_REL)).itemRecords("migrate:agentic-planning").at(-1);
+    assert.equal(rec?.outcome, "held");
+    assert.ok(rec?.findings?.some((f) => f.includes("never shown end to end")));
+    // A rerun the same day rewrites the one ask instead of adding another.
+    assert.equal(await run(["migrate", "apply", "--only", "agentic-planning"], harness(v.root, THIN, { provider: () => fake })), 1);
+    assert.equal(readdirSync(path.join(v.root, "00-inbox")).filter((f) => f.includes("migrate-agentic-planning")).length, 1);
+    // Once the entry lands, its ask is resolved: moved to the archive, the inbox left clear.
+    assert.equal(await run(["migrate", "apply", "--only", "agentic-planning"], harness(v.root, THIN)), 0);
+    assert.equal(readdirSync(path.join(v.root, "00-inbox")).some((f) => f.includes("migrate-agentic-planning")), false);
+    assert.ok(existsSync(path.join(v.root, "40-archive/capture/2026-12-03-migrate-agentic-planning.md")));
+  } finally { v.done(); }
+});
+
+test("a failed entry's ledger record still carries what its model calls cost (#66)", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    const base = responder(THIN);
+    const fake = new FakeProvider(async (req, n) => {
+      const r = req.stage === "draft" && itemOf(req) === "agentic-post.md" ? structured({ canary: "wrong" }) : await base(req, n);
+      return { ...r, usage: { costUsd: 0.01 } };
+    });
+    assert.equal(await run(["migrate", "apply", "--only", "agentic-planning"], harness(v.root, THIN, { provider: () => fake })), 1);
+    const rec = new Ledger(path.join(v.root, LEDGER_REL)).itemRecords("migrate:agentic-planning").at(-1);
+    assert.equal(rec?.outcome, "failed");
+    assert.ok((rec?.usage?.["costUsd"] ?? 0) > 0.03, JSON.stringify(rec?.usage));
+  } finally { v.done(); }
 });
 
 test("retire points links at its redirect, or is blocked while notes link to it", async () => {

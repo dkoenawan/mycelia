@@ -1,7 +1,7 @@
 // `mycelia know check`: each rule has a failing and a passing fixture (#50).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkIndex, similarity, tokensOf, words } from "../../src/know/application/check.ts";
+import { checkIndex, similarity, words } from "../../src/know/application/check.ts";
 import { readIndex } from "../../src/know/adapters/disk.ts";
 import { VaultIndex } from "../../src/ingest/vault.ts";
 import { tempVault } from "../helpers/vault.ts";
@@ -60,12 +60,10 @@ test("kind: a kind may drop the sections that don't suit it; no kind needs all s
 
 const SECTIONS_WITHOUT_LIMITS = ["What it is", "Why it matters", "How it works", "How to apply", "Worked example", "Sources"];
 
-test("size: over 2,500 tokens (characters / 4) fails, at the limit passes", () => {
-  const base = resource("big");
-  const fill = (tokens: number): string => resource("big", { extra: "x".repeat(tokens * 4 - base.length) });
-  assert.equal(tokensOf(fill(2500)), 2500);
-  assert.deepEqual(findings({ [`${R}/a/big.md`]: fill(2500) }), []);
-  assert.deepEqual(findings({ [`${R}/a/big.md`]: fill(2501) }), [`size:${R}/a/big.md`]);
+test("size: a long single-topic note passes; there is no token budget (#66)", () => {
+  const big = resource("big", { extra: `${"A long, single-topic paragraph that keeps going. ".repeat(1000)}\n` });
+  assert.ok(big.length > 48_000);
+  assert.deepEqual(findings({ [`${R}/a/big.md`]: big }), []);
 });
 
 test("links and related: unresolved fail, resolved pass; aliases resolve", () => {
@@ -100,6 +98,9 @@ test("overlap: near-identical description and scope fails, distinct topics pass;
   assert.equal(similarity(new Set(["a", "b"]), new Set(["b", "c"])), 1 / 3);
   assert.equal(similarity(new Set(), new Set(["a"])), 0);
   assert.ok(words({ slug: "wild-yeast", fm: { description: "The wild yeast", scope: "x" } } as never).has("yeast"));
+  // What a scope leaves out, and who owns it, isn't a claim to cover it (#66).
+  const w = words({ slug: "bun-toasting", fm: { description: "Toasting buns", scope: "Covers toasting. Leaves out glazes and butter (see [[bun-finishing]])." } } as never);
+  assert.ok(w.has("toasting") && !w.has("glazes") && !w.has("finishing"));
 });
 
 test("depth: an L3 folder fails, L2 passes", () => {

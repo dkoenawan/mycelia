@@ -156,8 +156,8 @@ Origin: #36
 Resource notes in `30-resources/` follow a note standard and a one-parent folder structure
 (subject, optional topic, then notes). `mycelia know check` reports what doesn't meet it and
 `mycelia know hubs` regenerates each branch's hub. Agents look things up with
-`mycelia know map | find | near | open`, which cap every reply and keep a session budget (see
-the [bounded reader](docs/reference/know-reader.md)). See the [note
+`mycelia know ask "<question>"`, a reader call that reads in its own context and returns a short
+answer citing its notes (see the [vault reader](docs/reference/know-reader.md)). See the [note
 format](docs/reference/note-format.md) and
 [ADR-0011](docs/adr/0011-note-standard-and-resource-structure.md).
 
@@ -172,8 +172,8 @@ never files a short summary: a note that can't pass review, or a capture too thi
 one, is first researched on the web (screened questions, three searches and four pages per
 topic, in code); if that finds nothing it is written from the source and marked background.
 A fragment of a topic an existing note owns is folded into that note without changing a line
-of it, and the earlier version is kept in `40-archive/notes/`; a contradiction, a note that
-would pass 2,500 tokens, or a `type: feedback` note raises one ask instead. Research limits
+of it, and the earlier version is kept in `40-archive/notes/`; a contradiction or a
+`type: feedback` note raises one ask instead. Research limits
 and a block list of terms that must never be searched live in
 `control/research.local.yaml` ([example](control/research.example.yaml)). How it works:
 [`docs/reference/ingest-pipeline.md`](docs/reference/ingest-pipeline.md). The rest of `00-inbox/` is never ingested. See

@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { AgentItemError, type AgentProvider } from "../ingest/agent/provider.ts";
+import { AgentItemError, NO_ACCESS, type AgentProvider } from "../ingest/agent/provider.ts";
 import { ARCHIVE_CAPTURE_DIR } from "../ingest/asks.ts";
 import { atomicWrite, sha256 } from "../ingest/journal.ts";
 import { gate } from "../ingest/notes.ts";
@@ -14,8 +14,8 @@ import { loadResearchConfig, screenQuery } from "../ingest/research.ts";
 import { parseRawOutput, PLAN_SCHEMA, validatePlan } from "../ingest/stages.ts";
 import { parseWikilinks, VaultIndex } from "../ingest/vault.ts";
 import { readIndex } from "../know/adapters/disk.ts";
-import { checkIndex, tokensOf } from "../know/application/check.ts";
-import { MAX_TOKENS, type KnowNote } from "../know/domain/model.ts";
+import { checkIndex } from "../know/application/check.ts";
+import type { KnowNote } from "../know/domain/model.ts";
 import { inboundFiles } from "./links.ts";
 import { needsQuestions, parsePlan, PLAN_REL, PLAN_VERSION, renderPlan, type MigrationPlan, type PlanBranch, type PlanEntry } from "./model.ts";
 
@@ -59,7 +59,7 @@ function shallowReasons(n: KnowNote, index: ReturnType<typeof readIndex>, vault:
 export async function proposeQuestions(provider: AgentProvider, n: KnowNote, extra = ""): Promise<string[] | null> {
   const built = buildPrompt("plan", (w) => [`The captured item is ${JSON.stringify(`${n.slug}.md`)}. It is an existing note being rewritten.`, "", w("capture", `${n.slug}.md`, `${n.text}${extra}`)]);
   try {
-    const res = await provider.run({ stage: "plan", systemPrompt: built.systemPrompt, userPrompt: built.userPrompt, outputSchema: PLAN_SCHEMA, readScope: null, maxWebSearches: 0, maxTurns: 3, timeoutMs: 300_000 });
+    const res = await provider.run({ stage: "plan", systemPrompt: built.systemPrompt, userPrompt: built.userPrompt, outputSchema: PLAN_SCHEMA, access: NO_ACCESS, maxTurns: 3, timeoutMs: 300_000 });
     const v = validatePlan(res.output ?? parseRawOutput(res.rawText), { canary: built.canary, all: [built.canary, built.blockNonce] });
     if (!v.ok) return null;
     return [...v.value.openQuestions, ...v.value.topics.flatMap((t) => t.questions)].map((q) => dataLine(q, 200)).filter((q) => q !== "");
@@ -114,7 +114,6 @@ export async function buildPlan(i: PlanInput): Promise<MigrationPlan> {
     if (isFeedback(n)) { entries.push(placeOrKeep("operator correction: never rewritten by a model")); continue; }
     const into = mergeInto.get(n.slug);
     if (into !== undefined) { entries.push({ ...base, action: "merge", why: `overlaps ${into}, which owns the topic`, merge_into: into }); continue; }
-    if (tokensOf(n.text) > MAX_TOKENS) { entries.push({ ...base, action: "split", why: `about ${String(tokensOf(n.text))} tokens, over the ${String(MAX_TOKENS)} budget`, ...(capture ? { capture } : {}), ...where }); continue; }
     const shallow = shallowReasons(n, index, vault);
     if (shallow.length === 0) { entries.push(placeOrKeep("meets the standard")); continue; }
     const why = `shallow (${[...new Set(shallow)].join(", ")}; see \`know check\`)`;

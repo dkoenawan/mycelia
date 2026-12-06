@@ -232,7 +232,7 @@ export class Researcher implements ResearchPort {
         try {
           res = await this.o.provider.run({
             stage: "search", systemPrompt: built.systemPrompt, userPrompt: built.userPrompt, outputSchema: SEARCH_SCHEMA,
-            readScope: null, maxWebSearches: 1, maxTurns: 4, timeoutMs: Math.min(SEARCH_CALL_MS, Math.max(1000, left())),
+            access: { kind: "web", maxSearches: 1 }, maxTurns: 4, timeoutMs: Math.min(SEARCH_CALL_MS, Math.max(1000, left())),
           });
         } catch (e) {
           if (e instanceof AgentItemError) { log(`  research: a search failed (${e.message})`); continue; }

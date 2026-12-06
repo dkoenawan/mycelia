@@ -4,38 +4,39 @@
 //   mycelia know check     report problems against the note standard (changes nothing)
 //   mycelia know hubs      rebuild each hub's generated children list
 //   mycelia know migrate plan | apply   move a flat vault onto the note standard (#54)
+//   mycelia know ask "question"   the reader call (#66): a short answer citing the notes it used
 //   mycelia know map [l1] | find "words" | near slug | open slug [heading]
-//                          the bounded reader (#51); --session <id> keeps the budget across calls
+//                          the reader's tools, one call each (#51)
 //
 // Exit codes: 0 clean; 1 problems found (check), a hub skipped (hubs), or a read
-// that found nothing or hit the session limit; 2 usage error. Never runs git add or commit.
+// that found nothing; 2 usage error; 4 the model is unavailable (ask). Never runs git add or commit.
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import type { AgentProvider } from "../ingest/agent/provider.ts";
+import { AgentItemError, ProviderUnavailable, type AgentProvider } from "../ingest/agent/provider.ts";
 import type { ResearchPort } from "../ingest/research.ts";
 import { VaultIndex } from "../ingest/vault.ts";
 import { REPO_ROOT } from "../lib/paths.ts";
 import { utcDate } from "../lib/dates.ts";
 import { readIndex } from "./adapters/disk.ts";
-import { loadSession, logMiss, saveSession, SESSION_ID } from "./adapters/session-store.ts";
-import { KnowReader, newSession } from "./application/reader.ts";
+import { vaultAccessAt } from "../ingest/targets.ts";
+import { askVault } from "./application/ask.ts";
+import { KnowReader } from "./application/reader.ts";
 import { checkIndex } from "./application/check.ts";
 import { planHubs } from "./application/hubs.ts";
 
-export const EXIT = { ok: 0, problems: 1, usage: 2 } as const;
+export const EXIT = { ok: 0, problems: 1, usage: 2, stopped: 4 } as const;
 
 export const USAGE = [
   "usage: mycelia know <command>",
   "  check    report problems against the note standard; changes nothing, exits 1 if any",
   "  hubs     rebuild each hub's children list between its markers",
+  '  ask "question"        the reader call: a short answer citing the notes it used (uses the model)',
   "  map [l1]              subjects and topics, labels only (cap 2,500 tokens)",
   '  find "words"          up to 8 notes, never their text (cap 500)',
   "  near slug             parent, siblings or children, related, links (cap 500)",
-  "  open slug [heading]   one note, or its outline and first section (cap 2,500)",
+  "  open slug [heading]   one note whole, or one section of it",
   "  migrate plan          propose an action per resource note into .state/know/ (writes nothing else)",
   "  migrate apply [--dry-run] [--only <slug>]   apply the edited plan, one entry at a time",
-  "  The four readers share a session budget of 12,000 tokens and 5 opens.",
-  "  --session <id> (or MYCELIA_KNOW_SESSION) keeps it across calls; without one each call starts fresh.",
 ].join("\n");
 
 export interface KnowDeps {
@@ -43,11 +44,9 @@ export interface KnowDeps {
   root: string;
   /** Today, YYYY-MM-DD, for new hubs. */
   today: () => string;
-  /** Session id for the reader's budget, or undefined for a one-call session. */
-  session?: string | undefined;
   out: (line: string) => void;
   err: (line: string) => void;
-  /** `migrate` only (#54): the model, the clock and the environment. Tests inject fakes; the CLI leaves them unset. */
+  /** `ask` and `migrate` (#54, #66): the model, the clock and the environment. Tests inject fakes; the CLI leaves them unset. */
   provider?: (() => AgentProvider) | undefined;
   now?: (() => Date) | undefined;
   env?: NodeJS.ProcessEnv | undefined;
@@ -56,7 +55,7 @@ export interface KnowDeps {
 }
 
 export function defaultDeps(): KnowDeps {
-  return { root: REPO_ROOT, today: () => utcDate(new Date()), session: process.env["MYCELIA_KNOW_SESSION"] || undefined, out: (l) => process.stdout.write(`${l}\n`), err: (l) => process.stderr.write(`${l}\n`) };
+  return { root: REPO_ROOT, today: () => utcDate(new Date()), out: (l) => process.stdout.write(`${l}\n`), err: (l) => process.stderr.write(`${l}\n`) };
 }
 
 const plural = (n: number, one: string): string => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -95,25 +94,31 @@ function cmdHubs(args: string[], deps: KnowDeps): number {
 }
 
 function cmdRead(cmd: "map" | "find" | "near" | "open", args: string[], deps: KnowDeps): number {
-  let id = deps.session;
-  const rest: string[] = [];
-  for (let i = 0; i < args.length; i++) {
-    const a = args[i] ?? "";
-    if (a === "--session") { id = args[++i]; if (id === undefined) { deps.err(USAGE); return EXIT.usage; } }
-    else if (a.startsWith("--session=")) id = a.slice("--session=".length);
-    else rest.push(a);
-  }
-  if (id !== undefined && !SESSION_ID.test(id)) { deps.err("know: a session id is letters, digits, . _ - and at most 64 characters"); return EXIT.usage; }
-  const session = id === undefined ? newSession() : loadSession(deps.root, id);
-  const reader = new KnowReader(readIndex(deps.root), session, (c, arg) => { logMiss(deps.root, id ?? "none", c, arg); });
+  const reader = new KnowReader(readIndex(deps.root));
   const reply =
-    cmd === "map" ? reader.map(rest[0]) :
-    cmd === "find" ? reader.find(rest.join(" ")) :
-    cmd === "near" ? reader.near(rest[0] ?? "") :
-    reader.open(rest[0] ?? "", rest.slice(1).join(" "));
-  if (id !== undefined) saveSession(deps.root, id, session);
+    cmd === "map" ? reader.map(args[0]) :
+    cmd === "find" ? reader.find(args.join(" ")) :
+    cmd === "near" ? reader.near(args[0] ?? "") :
+    reader.open(args[0] ?? "", args.slice(1).join(" "));
   deps.out(reply.text);
   return reply.kind === "ok" ? EXIT.ok : reply.kind === "usage" ? EXIT.usage : EXIT.problems;
+}
+
+async function cmdAsk(args: string[], deps: KnowDeps): Promise<number> {
+  const question = args.join(" ").trim();
+  if (question === "") { deps.err('usage: mycelia know ask "question"'); return EXIT.usage; }
+  try {
+    const provider = deps.provider ? deps.provider() : new (await import("../ingest/agent/claude-code.ts")).ClaudeCodeProvider();
+    const r = await askVault(provider, vaultAccessAt(deps.root), [{ id: "q", text: question }]);
+    const a = r.answers[0];
+    deps.out(a?.answer ?? "(no answer)");
+    for (const c of a?.cites ?? []) deps.out(`- ${c.slug}${c.heading ? ` (${c.heading})` : ""}`);
+    return a && a.cites.length > 0 ? EXIT.ok : EXIT.problems;
+  } catch (e) {
+    if (e instanceof ProviderUnavailable) { deps.err(`know ask: the model is unavailable (${e.message})`); return EXIT.stopped; }
+    if (e instanceof AgentItemError) { deps.err(`know ask: ${e.message}`); return EXIT.problems; }
+    throw e;
+  }
 }
 
 /** Run one `know` subcommand. Returns the exit code. */
@@ -122,6 +127,7 @@ export function run(args: string[], deps: KnowDeps = defaultDeps()): Promise<num
   switch (cmd) {
     case "check": return Promise.resolve(cmdCheck(rest, deps));
     case "hubs": return Promise.resolve(cmdHubs(rest, deps));
+    case "ask": return cmdAsk(rest, deps);
     case "map": case "find": case "near": case "open": return Promise.resolve(cmdRead(cmd, rest, deps));
     case "migrate": return import("../migrate/cli.ts").then((m) => m.run(rest, deps));
     default:

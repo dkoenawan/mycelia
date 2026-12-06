@@ -41,7 +41,7 @@ it marks something worth writing.
 ```
 
 Resource notes in `30-resources/` follow the note standard: `scope`, the required sections,
-at most 2,500 tokens, one owning note per topic. The format and examples are in
+sized by its topic (no token budget), one owning note per topic. The format and examples are in
 [`docs/reference/note-format.md`](docs/reference/note-format.md); `mycelia know check`
 enforces it (ADR-0011).
 
@@ -55,10 +55,10 @@ amendment). Never weaken the gate (`src/ingest/notes.ts`), the additive check
 (`src/ingest/fold.ts`) or that isolation to make a capture land; fix the capture or the
 prompt. Pipeline and rules: [`docs/reference/ingest-pipeline.md`](docs/reference/ingest-pipeline.md).
 
-**Reading the vault.** An agent that needs knowledge from the vault uses
-`mycelia know map | find | near | open --session <id>` instead of bulk Read, Glob or Grep. Replies are capped, the
-session has a budget of 12,000 tokens and 5 opens, and at the limit the agent answers from
-what it has or states what is missing. Never route around the limit by reading files directly
+**Reading the vault.** An agent that needs knowledge from the vault asks for it:
+`mycelia know ask "<question>"`, or a subagent of its own that uses only
+`mycelia know map | find | near | open`. Either reads in its own context and hands back a short
+answer citing the notes it used. Never bulk Read, Glob or Grep the vault into your own context
 ([`docs/reference/know-reader.md`](docs/reference/know-reader.md)).
 
 **Linking rule.** Use `[[wikilinks]]` inside one L1 branch of `30-resources/`. Between

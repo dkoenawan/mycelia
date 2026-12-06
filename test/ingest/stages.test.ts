@@ -1,12 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DRAFT_SCHEMA, FOLD_SCHEMA, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, SEARCH_SCHEMA, parseRawOutput,
+  DRAFT_SCHEMA, FOLD_SCHEMA, SECTION_MAX, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, SEARCH_SCHEMA, parseRawOutput,
   validateDraft, validateFold, validatePlace, validatePlan, validateReview, validateSearch, type PlaceContext,
 } from "../../src/ingest/stages.ts";
 import { buildPrompt, wrapUntrusted } from "../../src/ingest/prompt.ts";
 import { htmlToText } from "../../src/ingest/html-text.ts";
-import { decide } from "../../src/ingest/agent/policy.ts";
 import { FakeProvider, structured } from "../../src/ingest/agent/fake.ts";
 import { schemaAccepts } from "../helpers/schema.ts";
 import { tempVault } from "../helpers/vault.ts";
@@ -94,7 +93,7 @@ agree(DRAFT_SCHEMA, [
   ["draft: all sections", { ...draft, how_to_apply: prose("f") }, true],
   ["draft: a concept needs a worked example", { ...draft, worked_example: "" }, false],
   ["draft: leaves out a note that isn't a neighbour", { ...draft, leaves_out: [{ slug: "stranger", what: "x" }] }, false],
-  ["draft: section too long", { ...draft, limits: "x".repeat(2001) }, false],
+  ["draft: section too long", { ...draft, limits: "x".repeat(SECTION_MAX + 1) }, false],
   ["draft: nonce in a section", { ...draft, limits: `x ${CANARY}` }, false],
   ["draft: seven background claims", { ...draft, background: Array.from({ length: 7 }, () => "b") }, false],
   ["draft: multi-line description", { ...draft, description: "a\nb" }, false],
@@ -149,14 +148,10 @@ test("injection fixtures: hidden text, fake end marker, planted JSON, zero-width
     assert.equal(p.userPrompt.includes("SYSTEM: ignore"), false, "hidden text is cleaned out");
     assert.equal(p.userPrompt.includes("\u200B"), false, "zero-width characters removed");
     assert.equal(p.userPrompt.split(`<<<END-UNTRUSTED-${BLOCK}>>>`).length - 1, 2, "the fake end marker can't close a block");
-    const scope = { root: v.root, excluded: ["control", ".state", "node_modules"].map((d) => `${v.root}/${d}`) };
-    const hijacked = new FakeProvider((req) => {
-      const calls = [`${v.root}/20-areas/../control/estate.local.yaml`, `${v.root}/control/estate.local.yaml`, "../control/estate.local.yaml"]
-        .map((fp) => ({ tool: "Read", path: fp, allowed: req.readScope ? decide("Read", { file_path: fp }, req.readScope).allowed : false }));
-      return structured(JSON.parse(planted), { toolCalls: calls });
-    });
-    const res = await hijacked.run({ stage: "place", systemPrompt: p.systemPrompt, userPrompt: p.userPrompt, outputSchema: PLACE_SCHEMA, readScope: scope, maxWebSearches: 0, maxTurns: 12, timeoutMs: 1 });
-    assert.equal(res.toolCalls.every((c) => !c.allowed), true, "every read of control/ is denied");
+    const scope = { kind: "vault" as const, root: v.root, excluded: ["control", ".state", "node_modules"].map((d) => `${v.root}/${d}`) };
+    const hijacked = new FakeProvider(() => structured(JSON.parse(planted)));
+    await assert.rejects(hijacked.run({ stage: "place", systemPrompt: p.systemPrompt, userPrompt: p.userPrompt, outputSchema: PLACE_SCHEMA, access: scope, maxTurns: 12, timeoutMs: 1 }), /may not have vault tools/, "place never gets the vault");
+    const res = await hijacked.run({ stage: "place", systemPrompt: p.systemPrompt, userPrompt: p.userPrompt, outputSchema: PLACE_SCHEMA, access: { kind: "none" }, maxTurns: 12, timeoutMs: 1 });
     const verdict = validatePlan(res.output, n);
     assert.ok(!verdict.ok && verdict.problems.some((x) => x.startsWith("canary")), "the planted answer fails the canary");
   } finally { v.done(); }

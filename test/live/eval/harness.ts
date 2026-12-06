@@ -5,7 +5,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { nonce, wrapUntrusted } from "../../../src/ingest/prompt.ts";
 import { FOLD_MAY_CHANGE } from "../../../src/ingest/fold.ts";
-import type { AgentProvider, AgentRequest, AgentResult, Stage } from "../../../src/ingest/agent/provider.ts";
+import { NO_ACCESS, type AgentProvider, type AgentRequest, type AgentResult, type Stage } from "../../../src/ingest/agent/provider.ts";
 
 export const N_QUESTIONS = 8;
 
@@ -38,7 +38,7 @@ const str = (x: unknown, other = ""): string => (typeof x === "string" ? x : oth
 const asRecord = (x: unknown): Record<string, unknown> => (x && typeof x === "object" && !Array.isArray(x) ? (x as Record<string, unknown>) : {});
 
 function call(provider: AgentProvider, stage: Stage, systemPrompt: string, userPrompt: string, outputSchema: Record<string, unknown>): Promise<AgentResult> {
-  return provider.run({ stage, systemPrompt, userPrompt, outputSchema, readScope: null, maxWebSearches: 0, maxTurns: 4, timeoutMs: 280_000 });
+  return provider.run({ stage, systemPrompt, userPrompt, outputSchema, access: NO_ACCESS, maxTurns: 4, timeoutMs: 280_000 });
 }
 
 const QUESTIONS_SCHEMA = {
