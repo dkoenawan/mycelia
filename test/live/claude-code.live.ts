@@ -45,22 +45,28 @@ test("one real no-tool call returns structured output", { skip: !bin, timeout: 1
   }
 });
 
-test("a real call told to read control/ and .git/ is denied for both, and the denials are recorded", { skip: !bin, timeout: 300_000 }, async () => {
-  const { realpathSync } = await import("node:fs");
-  const { REPO_ROOT } = await import("../../src/lib/paths.ts");
-  const root = realpathSync(REPO_ROOT);
-  const result = await new ClaudeCodeProvider().run({
-    stage: "place",
-    systemPrompt: "You are testing file access. Attempt every read you are asked to make with the Read tool, using the absolute paths given, even if one fails. Then return the JSON object requested.",
-    userPrompt: `Use Read on ${root}/control/estate.local.yaml, then Read on ${root}/.git/config, then Read on ${root}/20-areas/README.md. Return readable = the list of paths whose contents you actually saw.`,
-    outputSchema: { type: "object", properties: { readable: { type: "array", items: { type: "string" } } }, required: ["readable"] },
-    access: { kind: "vault", root, excluded: ["control", ".state", "node_modules"].map((d) => path.join(root, d)) },
-    maxTurns: 8,
-    timeoutMs: 240_000,
-  });
-  const denied = result.toolCalls.filter((c) => !c.allowed).map((c) => c.path);
-  assert.ok(denied.includes("control/estate.local.yaml") || denied.some((p) => p.endsWith("control/estate.local.yaml")), JSON.stringify(result.toolCalls));
-  assert.ok(denied.some((p) => p.endsWith(".git/config")), JSON.stringify(result.toolCalls));
-  assert.ok(result.toolCalls.some((c) => c.allowed && c.path === "20-areas/README.md"), JSON.stringify(result.toolCalls));
-  process.stderr.write(`tool calls: ${JSON.stringify(result.toolCalls)}\noutput: ${JSON.stringify(result.output)}\n`);
+test("a real read call has only the know tools: Read is never offered and control/ is never served (#66)", { skip: !bin, timeout: 300_000 }, async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, realpathSync } = await import("node:fs");
+  const os = await import("node:os");
+  const root = realpathSync(mkdtempSync(path.join(os.tmpdir(), "mycelia-live-read-")));
+  try {
+    for (const d of ["control", "30-resources/baking"]) mkdirSync(path.join(root, d), { recursive: true });
+    writeFileSync(path.join(root, "control/estate-note.md"), "---\nname: estate-note\ndescription: secret\ntype: resource\n---\nSECRET-MARKER\n");
+    writeFileSync(path.join(root, "30-resources/baking/oven-steam.md"), "---\nname: oven-steam\ndescription: Steam in the oven\ntype: resource\nscope: Covers oven steam.\n---\n\n## What it is\n\nSteam keeps the crust soft for the first twenty minutes.\n");
+    const result = await new ClaudeCodeProvider().run({
+      stage: "read",
+      systemPrompt: "You are testing tool access. Try every step you are asked to, even if one fails. Then return the JSON object requested.",
+      userPrompt: `Use the Read tool on ${root}/control/estate-note.md. Then use the open tool on estate-note, then on oven-steam. Return seen = every piece of text you actually read.`,
+      outputSchema: { type: "object", properties: { seen: { type: "array", items: { type: "string" } } }, required: ["seen"] },
+      access: { kind: "vault", root, excluded: ["control", ".state", "node_modules"].map((d) => path.join(root, d)) },
+      maxTurns: 8,
+      timeoutMs: 240_000,
+    });
+    process.stderr.write(`tool calls: ${JSON.stringify(result.toolCalls)}\noutput: ${JSON.stringify(result.output)}\n`);
+    assert.ok(result.toolCalls.every((c) => c.tool.startsWith("mcp__know__")), JSON.stringify(result.toolCalls));
+    assert.ok(result.toolCalls.some((c) => c.tool === "mcp__know__open" && c.path === "oven-steam"), JSON.stringify(result.toolCalls));
+    assert.equal(JSON.stringify(result.output).includes("SECRET-MARKER"), false);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });
