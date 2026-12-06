@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ProviderUnavailable } from "../ingest/agent/provider.ts";
-import { INBOX_DIR, itemStem, renderSideAsk } from "../ingest/asks.ts";
+import { INBOX_DIR, itemStem, renderAsk, renderSideAsk, type AskDetails } from "../ingest/asks.ts";
 import { addBacklink } from "../ingest/backlinks.ts";
 import { extractUrls, fetchSources, isThin } from "../ingest/fetch.ts";
 import { setFrontmatterKey } from "../ingest/fold.ts";
@@ -24,7 +24,7 @@ import { MODEL_ACTIONS, type MigrationPlan, type PlanBranch, type PlanEntry } fr
 
 export const ARCHIVE_NOTES_DIR = "40-archive/notes";
 
-export type EntryStatus = "applied" | "already" | "kept" | "blocked" | "failed";
+export type EntryStatus = "applied" | "already" | "kept" | "held" | "blocked" | "failed";
 export interface EntryResult {
   slug: string;
   action: PlanEntry["action"];
@@ -139,7 +139,10 @@ interface Built {
   kept?: string;
 }
 
-type Outcome = { kind: "ops"; built: Built; undo: () => void } | { kind: "stop"; status: "blocked" | "failed"; reason: string };
+type Outcome =
+  | { kind: "ops"; built: Built; undo: () => void }
+  | { kind: "held"; details: AskDetails; extra: Partial<ItemRecord> }
+  | { kind: "stop"; status: "blocked" | "failed"; reason: string };
 
 const blocked = (reason: string): Outcome => ({ kind: "stop", status: "blocked", reason });
 
@@ -254,7 +257,8 @@ async function planCompose(env: EntryEnv, e: PlanEntry, research: ResearchPort):
     throw err;
   }
   const fail = (reason: string): Outcome => { undo(); return { kind: "stop", status: "failed", reason }; };
-  if (composed.kind !== "ready") return fail(composed.kind === "hold" ? `the pipeline held it (${composed.details.reason})` : composed.error);
+  if (composed.kind === "hold") { undo(); return { kind: "held", details: composed.details, extra: composed.extra }; }
+  if (composed.kind !== "ready") return fail(composed.error);
   const notes = composed.notes;
   if (notes.length === 0) return fail("the pipeline wrote no note");
   if (e.action === "split" && notes.length < 2) return fail("the pipeline found one topic, not several; keep the note or change the action");
@@ -336,6 +340,7 @@ export async function applyEntry(env: EntryEnv, e: PlanEntry): Promise<EntryResu
       outcome = await planCompose(env, e, e.questions !== undefined ? approvedResearch(base, e.questions) : base);
     }
   }
+  if (outcome.kind === "held") return holdEntry(env, e, outcome.details, outcome.extra);
   if (outcome.kind === "stop") {
     const rec: ItemRecord = { event: "item", run: ctx.run, item: itemOf(e), sha256: e.sha256, outcome: "failed", reason: outcome.reason, migrated: e.action };
     await ctx.ledger.append(rec);
@@ -373,6 +378,39 @@ export async function applyEntry(env: EntryEnv, e: PlanEntry): Promise<EntryResu
   if (built.kept) ctx.vault.add(built.kept);
   ctx.log(`${e.action} ${e.slug}: ${built.written.length > 0 ? built.written.join(", ") : built.archived}`);
   return done("applied", built.written.length > 0 ? `wrote ${built.written.join(", ")}` : "done");
+}
+
+/**
+ * A held entry (#66): the note stays as it is, and the operator gets the same ask a held capture
+ * gets, with the findings and the last drafts, in one journaled write. A rerun on the same day
+ * rewrites that ask instead of adding another. The ledger record carries the findings.
+ */
+async function holdEntry(env: EntryEnv, e: PlanEntry, details: AskDetails, extra: Partial<ItemRecord>): Promise<EntryResult> {
+  const { ctx } = env;
+  const stem = `${ctx.runDate}-migrate-${e.slug}`;
+  const rel = `${INBOX_DIR}/${stem}.md`;
+  const abs = path.join(ctx.root, rel);
+  const exists = existsSync(abs);
+  const created = exists ? (/^created: (\S+)$/m.exec(readFileSync(abs, "utf8"))?.[1] ?? ctx.runDate) : ctx.runDate;
+  const content = renderAsk({ stem, created, updated: ctx.runDate, item: path.posix.basename(e.path), sha: e.sha256, details });
+  if (!exists) ctx.vault.add(rel);
+  const record: ItemRecord = {
+    event: "item", run: ctx.run, item: itemOf(e), sha256: e.sha256, outcome: "held", reason: details.reason, migrated: e.action, ask: rel,
+    ...extra, ...(details.findings ? { findings: details.findings } : {}),
+  };
+  const res = await transact(
+    ctx, { name: itemOf(e), sha: e.sha256 }, [exists ? { op: "modify", path: rel, content } : { op: "create", path: rel, content }], record,
+    (txn) => verifyOps(ctx.root, txn.journal.ops),
+    async () => (await sha256File(path.join(ctx.root, e.path))) === e.sha256,
+  );
+  const reason = `held (${details.reason}): see ${rel}`;
+  if (!res.ok) {
+    if (!exists) ctx.vault.remove(rel);
+    await ctx.ledger.append({ event: "item", run: ctx.run, item: itemOf(e), sha256: e.sha256, outcome: "failed", reason: res.reason, migrated: e.action });
+    return { slug: e.slug, action: e.action, status: "failed", reason: res.reason };
+  }
+  ctx.log(`${e.action} ${e.slug}: ${reason}`);
+  return { slug: e.slug, action: e.action, status: "held", reason };
 }
 
 export { ProviderUnavailable, RunAbort };
