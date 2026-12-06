@@ -217,6 +217,20 @@ test("the vault reaches place and draft as the reader's cited answers, never as 
   } finally { v.done(); }
 });
 
+test("a draft may name in leaves_out a note the reader cited, though no neighbour list carried it (#66)", async () => {
+  const v = vault({ "00-inbox/capture/post.md": POST });
+  try {
+    const ctx = await makeContext(v.root, staged({
+      places: [{ branch: "baking", neighbours: [] }],
+      read: () => ({ answer: "The baking hub owns the branch; bread-crumb owns crumb texture.", cites: [{ slug: "baking" }] }),
+      draft: () => ({ leaves_out: [{ slug: "baking", what: "the rest of baking" }] }),
+    }));
+    const out = await processItem(ctx, await only(v.root, "post.md"));
+    assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
+    assert.match(read(v.root, "30-resources/baking/designing-agentic-workflows.md"), /scope: .*Leaves out the rest of baking \(see \[\[baking\]\]\)/);
+  } finally { v.done(); }
+});
+
 test("too thin and research fails: the note is tried from the source and marked background; held only when even that isn't coherent", async () => {
   const v = vault({ "00-inbox/capture/post.md": "Toast the bun.\n" });
   try {

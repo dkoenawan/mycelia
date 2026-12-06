@@ -348,6 +348,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
       return {
         plan, f, siblings: fresh.filter((o) => o !== f), resources, candidates: candidates[f.topic] ?? [], researched, researchFailed, urls, index,
         known: known ? renderAnswers([questions[f.topic] ?? topicQuestion(f.view, f.topic)], [known]) : "",
+        cited: [...new Set((known?.cites ?? []).map((c) => c.slug))].map((slug) => index.notes.find((n) => n.slug === slug && n.kind === "resource")).filter((n): n is KnowNote => n !== undefined),
       };
     }));
     if ("hold" in set) { release(); return { kind: "hold", details: set.hold, extra: extraOf(t) }; }
@@ -393,6 +394,8 @@ interface DraftJob {
   index: KnowIndex;
   /** The reader's cited answer on this topic, rendered; "" when there is none. */
   known: string;
+  /** The resource notes (hubs included) the reader cited on this topic: the draft may name them in leaves_out. */
+  cited: KnowNote[];
 }
 
 /** The standard's gate in code: know check on the rendered note, plus a substance floor. */
@@ -505,11 +508,13 @@ async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: 
   const kind: Kind = f.placement.kind;
   const folders = f.placement.branch ? f.placement.branch.split("/") : [];
   const slugBranch = new Map<string, string>();
-  for (const n of j.resources) slugBranch.set(n.slug, n.folders[0] ?? "");
+  for (const n of [...j.resources, ...j.cited]) slugBranch.set(n.slug, n.folders[0] ?? "");
   for (const s of j.siblings) slugBranch.set(s.slug, s.placement.branch.split("/")[0] ?? "");
   const l1 = folders[0] ?? "";
   const neighbours = neighboursOf(j);
-  const linkable = [...neighbours.map((n) => n.slug), ...j.siblings.map((s) => s.slug)];
+  const cited = j.cited.filter((c) => !neighbours.some((n) => n.slug === c.slug));
+  // The reader's citations are notes the draft has been told about, so it may name them too (#66 real-sample run).
+  const linkable = [...neighbours.map((n) => n.slug), ...cited.map((n) => n.slug), ...j.siblings.map((s) => s.slug)];
   const optional = OPTIONAL_FIELDS[kind];
   const may = SECTION_FIELDS.filter(([k]) => optional.includes(k)).map(([, h]) => h);
   const open = [...j.plan.openQuestions, ...f.view.questions].slice(0, 8);
@@ -522,7 +527,7 @@ async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: 
     `Kind: ${kind}. Sections you may leave empty: ${may.length > 0 ? may.join(", ") : "none, write every section"}.`,
     `Branch: ${f.placement.branch || "(none: this note will sit unfiled)"}`, "",
     "Neighbouring notes (slug | branch | description | scope). Name one in leaves_out only to say it owns what this note leaves out:",
-    ...(neighbours.length > 0 ? neighbours.map((n) => `- ${describeNote(n)}`) : ["- (none)"]),
+    ...(neighbours.length > 0 || cited.length > 0 ? [...neighbours, ...cited].map((n) => `- ${describeNote(n)}`) : ["- (none)"]),
     "Other notes made from this capture, written alongside this one (slug — covers). Each owns its own topic; leave it to them:",
     ...(j.siblings.length > 0 ? j.siblings.map((s) => `- ${s.slug} — ${dataLine(s.view.covers, 300)}`) : ["- (none)"]), "",
     ...(j.known ? ["What the vault already says on this topic, from the reader. Agree with it, or name a disagreement in background:", w("vault", "reader", j.known), ""] : []),
