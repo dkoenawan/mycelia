@@ -547,12 +547,13 @@ async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: 
 }
 
 /**
- * The draft as the reviewer judges it: the Sources section is rendered by code from every address
- * the capture carried, so it is replaced by a count. A reviewer shown a long list of addresses
- * failed sound notes for citing pages no sentence used (#66 live run).
+ * The draft as the reviewer judges it. The Sources and Related sections are rendered by code (every
+ * address the capture carried; the links, areas and projects placement chose), and a draft can't
+ * change them, so each is replaced by a count. A reviewer shown them failed sound notes for pages
+ * no sentence cited and for an area link, round after round (#66 live run).
  */
 export function forReview(text: string): string {
-  return text.replace(/^## Sources\n[\s\S]*?(?=^## |(?![\s\S]))/m, (m) => `## Sources\n\n(${String((m.match(/^- /gm) ?? []).length)} entries, written by code; not for review)\n`);
+  return text.replace(/^## (Sources|Related)\n[\s\S]*?(?=^## |(?![\s\S]))/gm, (m, h: string) => `## ${h}\n\n(${String((m.match(/^- /gm) ?? []).length)} entries, written by code; not for review)\n\n`);
 }
 
 async function reviewNote(i: ComposeInput, t: Tally, j: DraftJob, d: { text: string; draft: Draft; neighbours: readonly KnowNote[]; folders: string[]; earlier?: readonly string[] }): Promise<Review> {

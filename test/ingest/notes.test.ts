@@ -156,6 +156,8 @@ test("the reviewer judges what a note says: a long code-rendered Sources list re
     assert.equal((await processItem(ctx, await only(v.root, "post.md"))).kind, "ingested");
     const review = ctx.fake.requests.find((r) => r.stage === "review")?.userPrompt ?? "";
     assert.match(review, /## Sources\n\n\(25 entries, written by code; not for review\)/);
+    assert.match(review, /## Related\n\n\(1 entries, written by code; not for review\)/);
+    assert.equal(review.includes("[[career]]"), false);
     assert.equal(review.includes("<https://example.org/ref-3>"), false);
     assert.ok(read(v.root, "30-resources/baking/designing-agentic-workflows.md").includes("- <https://example.org/ref-23>"), "the note itself keeps every source");
   } finally { v.done(); }
