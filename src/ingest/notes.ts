@@ -9,10 +9,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { AgentItemError, NO_ACCESS, type AgentProvider, type Stage, type VaultAccess } from "./agent/provider.ts";
 import { readIndex, noteFromText } from "../know/adapters/disk.ts";
-import { checkIndex, tokensOf } from "../know/application/check.ts";
+import { checkIndex } from "../know/application/check.ts";
 import { askVault, READ_LIMITS, renderAnswers, type CitedAnswer, type Question } from "../know/application/ask.ts";
 import { SearchIndex } from "../know/application/search.ts";
-import { HUB_END, HUB_START, MAX_TOKENS, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
+import { HUB_END, HUB_START, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
 import type { AskDetails, SideAsk } from "./asks.ts";
 import type { ItemRecord } from "./ledger.ts";
 import { buildPrompt, dataLine, type BuiltPrompt } from "./prompt.ts";
@@ -518,9 +518,9 @@ const oneLineOf = (s: string): string => sanitize(s, [], { singleLine: true });
 
 /**
  * Fold a fragment into its owner (#53). The model returns the note's whole body; code checks that
- * every existing line survives unchanged and in order, that the result is within the token budget
- * and passes the standard, and a separate review call judges what was added. A contradiction, an
- * over-budget fold, or a fold that can't pass review becomes one ask, and the owner is untouched.
+ * every existing line survives unchanged and in order and that the result passes the standard, and a
+ * separate review call judges what was added. A contradiction, or a fold that can't pass review,
+ * becomes one ask, and the owner is untouched.
  */
 async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: PlannedFold } | { ask: SideAsk }> {
   const { owner, view, addition } = j.target;
@@ -554,7 +554,6 @@ async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: 
     let findings: string[];
     if (!built.ok) findings = built.problems;
     else {
-      if (tokensOf(built.text) > MAX_TOKENS) return ask("over-budget", addition);
       findings = foldGate(owner, original, built.text, j, i.vault);
       if (findings.length === 0) {
         const review = await reviewFold(i, t, j, { original, text: built.text, added: built.added, background: fold.background });

@@ -14,8 +14,8 @@ import { loadResearchConfig, screenQuery } from "../ingest/research.ts";
 import { parseRawOutput, PLAN_SCHEMA, validatePlan } from "../ingest/stages.ts";
 import { parseWikilinks, VaultIndex } from "../ingest/vault.ts";
 import { readIndex } from "../know/adapters/disk.ts";
-import { checkIndex, tokensOf } from "../know/application/check.ts";
-import { MAX_TOKENS, type KnowNote } from "../know/domain/model.ts";
+import { checkIndex } from "../know/application/check.ts";
+import type { KnowNote } from "../know/domain/model.ts";
 import { inboundFiles } from "./links.ts";
 import { needsQuestions, parsePlan, PLAN_REL, PLAN_VERSION, renderPlan, type MigrationPlan, type PlanBranch, type PlanEntry } from "./model.ts";
 
@@ -114,7 +114,6 @@ export async function buildPlan(i: PlanInput): Promise<MigrationPlan> {
     if (isFeedback(n)) { entries.push(placeOrKeep("operator correction: never rewritten by a model")); continue; }
     const into = mergeInto.get(n.slug);
     if (into !== undefined) { entries.push({ ...base, action: "merge", why: `overlaps ${into}, which owns the topic`, merge_into: into }); continue; }
-    if (tokensOf(n.text) > MAX_TOKENS) { entries.push({ ...base, action: "split", why: `about ${String(tokensOf(n.text))} tokens, over the ${String(MAX_TOKENS)} budget`, ...(capture ? { capture } : {}), ...where }); continue; }
     const shallow = shallowReasons(n, index, vault);
     if (shallow.length === 0) { entries.push(placeOrKeep("meets the standard")); continue; }
     const why = `shallow (${[...new Set(shallow)].join(", ")}; see \`know check\`)`;

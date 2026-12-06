@@ -41,7 +41,7 @@ test("plan proposes one action per resource and the branches, and writes only th
     await planned(v.root);
     assert.deepEqual(snapshot(v.root), before);
     assert.deepEqual(actionOf(v.root), {
-      "agentic-planning": "rebuild", "always-name-the-owner": "move", "loaf-shaping": "keep", "crumb-guide": "move", "huge-note": "split",
+      "agentic-planning": "rebuild", "always-name-the-owner": "move", "loaf-shaping": "keep", "crumb-guide": "move", "huge-note": "move",
       "ledger-habits": "rewrite", "old-stub": "rewrite", "pantry-notes": "move", "tiny-stub": "retire", "crumb-primer": "merge",
     });
     const text = readFileSync(path.join(v.root, PLAN_REL), "utf8");
@@ -113,6 +113,8 @@ test("apply: know check is clean and no link that resolved before is broken", as
   const v = flatVault();
   try {
     await planned(v.root);
+    // Length alone never splits a note (#66); the operator asks for one.
+    editPlan(v.root, (t) => t.replace(/(slug: huge-note[\s\S]*?action: )move(\n[\s\S]*?\n {4}to: [a-z-]+\n)/, "$1split$2    questions: []\n"));
     const original = snapshot(v.root);
     const unresolvedBefore = unresolvedLinks(v.root);
     const h = harness(v.root, THIN);

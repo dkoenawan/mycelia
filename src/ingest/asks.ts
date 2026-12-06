@@ -196,10 +196,10 @@ export function planResolvedAsks(item: string, asks: readonly OpenAsk[], ledger:
 
 /**
  * overlap: a topic an existing note owns that couldn't be folded in (a feedback note, or the fold failed review).
- * contradiction: the fragment disagrees with the owner. over-budget: the fold would pass the token budget.
+ * contradiction: the fragment disagrees with the owner.
  * branch: a note filed unfiled, proposing a branch.
  */
-export type SideAskKind = "overlap" | "contradiction" | "over-budget" | "branch";
+export type SideAskKind = "overlap" | "contradiction" | "branch";
 
 export interface SideAsk {
   kind: SideAskKind;
@@ -220,7 +220,6 @@ export function renderSideAsk(o: { stem: string; date: string; ask: SideAsk }): 
   const description = {
     overlap: `Add to [[${a.note}]]? A capture covers a topic it already owns`,
     contradiction: `Does a capture contradict [[${a.note}]]? Nothing was folded in`,
-    "over-budget": `Add to [[${a.note}]]? Folding a capture in would make it too long`,
     branch: `Which branch should [[${a.note}]] live in? No existing branch fits`,
   }[a.kind];
   const fm = renderFrontmatter([
@@ -238,12 +237,6 @@ export function renderSideAsk(o: { stem: string; date: string; ask: SideAsk }): 
       `[[${a.archivedLinkTarget}]] covers a topic that [[${a.note}]] already owns, and it disagrees with the note. Nothing was changed.`, "",
       "## What disagrees", "", a.text, "",
       "To resolve it:", "", `- Decide which is right, edit [[${a.note}]] by hand, then delete this ask.`, "- Or delete this ask to keep the note as it is.",
-    ]
-    : a.kind === "over-budget"
-    ? [
-      `[[${a.archivedLinkTarget}]] covers a topic that [[${a.note}]] already owns, but folding it in would pass the note's size budget, so nothing was changed.`, "",
-      "## Proposed addition", "", a.text, "",
-      "To resolve it:", "", `- Split [[${a.note}]] or add the text above to a new note, then delete this ask.`, "- Or delete this ask to drop it.",
     ]
     : [
       `[[${a.note}]] was written from [[${a.archivedLinkTarget}]], but no existing subject or topic folder fits it, so it sits unfiled in the resources root.`, "",

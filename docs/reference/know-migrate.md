@@ -15,11 +15,14 @@ Reads every resource note (not hubs) and writes one file, `.state/know/migrate-p
 
 1. `type: feedback`: `move` into its branch if it has none, else `keep`. Never a model action.
 2. Its text overlaps an earlier note (`know check`'s overlap rule): `merge` into that note.
-3. Over the 2,500-token budget: `split` (from its capture if it has one).
-4. It fails the content rules (frontmatter, scope, sections, size, substance): `rebuild` if its
+3. It fails the content rules (frontmatter, scope, sections, substance): `rebuild` if its
    `Sources` link to an archived capture under `40-archive/capture/`, `retire` if it has fewer than
    15 words, no capture and nothing links to it, else `rewrite`.
-5. Otherwise `move` if it is unfiled and names an area or project, else `keep`.
+4. Otherwise `move` if it is unfiled and names an area or project, else `keep`.
+
+Length is never a rule: `plan` doesn't propose `split` (#66). A rebuild or rewrite still makes
+several notes when the pipeline's plan step finds several topics in the source; set `split` by
+hand to require that.
 
 A new branch for an area is `<area>-notes`, because a hub is named for its folder and must not
 share a name with the area note. Rewrite, merge and split-from-the-note entries carry

@@ -556,21 +556,18 @@ test("fold: a reviewer's contradiction finding is an ask too; other findings rev
   } finally { w.done(); }
 });
 
-test("fold: one that would pass 2,500 tokens becomes an ask holding the proposed addition; no review is spent on it", async () => {
+test("fold: a long addition is folded in on its merits; there is no token budget (#66)", async () => {
   const v = vault({ "00-inbox/capture/post.md": POST });
   try {
-    const before = read(v.root, OWNER);
     const ctx = await makeContext(v.root, staged({
       topics: [{ title: "Crumb and hydration" }], places: [FOLD_PLACE],
       fold: (note) => ({ body: `${splitBody(note)}\n## Added\n\n${prose("a very long addition", 10_400)}\n` }),
     }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested");
-    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "fold"]);
-    assert.equal(read(v.root, OWNER), before);
-    const ask = read(v.root, "00-inbox/2026-10-01-ask-over-budget-bread-crumb.md");
-    assert.match(ask, /ask_kind: over-budget/);
-    assert.ok(ask.includes("Wetter dough opens the crumb."));
+    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "fold", "review"]);
+    assert.ok(read(v.root, OWNER).includes("a very long addition"));
+    assert.deepEqual(problems(v.root), []);
   } finally { v.done(); }
 });
 

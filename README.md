@@ -172,8 +172,8 @@ never files a short summary: a note that can't pass review, or a capture too thi
 one, is first researched on the web (screened questions, three searches and four pages per
 topic, in code); if that finds nothing it is written from the source and marked background.
 A fragment of a topic an existing note owns is folded into that note without changing a line
-of it, and the earlier version is kept in `40-archive/notes/`; a contradiction, a note that
-would pass 2,500 tokens, or a `type: feedback` note raises one ask instead. Research limits
+of it, and the earlier version is kept in `40-archive/notes/`; a contradiction or a
+`type: feedback` note raises one ask instead. Research limits
 and a block list of terms that must never be searched live in
 `control/research.local.yaml` ([example](control/research.example.yaml)). How it works:
 [`docs/reference/ingest-pipeline.md`](docs/reference/ingest-pipeline.md). The rest of `00-inbox/` is never ingested. See

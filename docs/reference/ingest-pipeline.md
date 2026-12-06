@@ -44,8 +44,7 @@ search and review have no vault; place, fold and draft have no web.
   check re-verifies exact text, additivity and the archived copy. A fold is never made into a
   `type: feedback` note, and one capture folds into a given note once.
 - **Folds that become an ask** (the capture is still ingested and archived, the owner untouched):
-  a **contradiction** (from the fold call or the reviewer), a fold that would pass 2,500 tokens
-  (**over-budget**), a feedback owner, a second fold into the same owner, or a fold that failed
+  a **contradiction** (from the fold call or the reviewer), a feedback owner, a second fold into the same owner, or a fold that failed
   the check or review after two revisions (**overlap**). Each is
   `00-inbox/<date>-ask-<kind>-<owner>.md` and holds what to decide.
 - **Never a lite note.** The gate fails a note whose sections hold fewer than 1,200 characters

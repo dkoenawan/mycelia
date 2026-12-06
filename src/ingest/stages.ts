@@ -256,7 +256,7 @@ export interface Review {
 
 // --- fold: sees the vault, never the web ----------------------------------------
 
-/** A folded note may be longer than the budget so the overrun is seen and becomes an ask, not a schema error. */
+/** The longest body a fold may return: room for a note sized by its topic plus what the fold adds. */
 export const FOLD_BODY_MAX = 40_000;
 
 export const FOLD_SCHEMA = {

@@ -2,7 +2,7 @@
 // index and a link resolver, returns findings. Report only, it changes nothing.
 import { parseWikilinks, stripCode } from "../../ingest/vault.ts";
 import {
-  HUB_END, HUB_SECTIONS, HUB_START, MAX_L2_NOTES, MAX_TOKENS, NOTE_KINDS, NOTE_TYPES, OPTIONAL_SECTIONS, OVERLAP_THRESHOLD, REQUIRED_FIELDS, RESOURCE_SECTIONS,
+  HUB_END, HUB_SECTIONS, HUB_START, MAX_L2_NOTES, NOTE_KINDS, NOTE_TYPES, OPTIONAL_SECTIONS, OVERLAP_THRESHOLD, REQUIRED_FIELDS, RESOURCE_SECTIONS,
   type Finding, type FindingCode, type KnowIndex, type KnowNote,
 } from "../domain/model.ts";
 
@@ -13,7 +13,6 @@ export interface CheckDeps {
 
 const str = (v: unknown): string => (typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "");
 const isHub = (n: KnowNote): boolean => str(n.fm?.["type"]) === "hub";
-export const tokensOf = (text: string): number => Math.ceil(text.length / 4);
 
 function aliasesOf(n: KnowNote): string[] {
   const a = n.fm?.["aliases"];
@@ -73,9 +72,6 @@ function checkNote(n: KnowNote, deps: CheckDeps, byName: Map<string, KnowNote[]>
   const missing = required.filter((s) => !have.has(s));
   if (missing.length > 0) add("sections", n.path, `missing section${missing.length === 1 ? "" : "s"}: ${missing.map((s) => `"${s}"`).join(", ")}`);
   if (hub && !(n.body.includes(HUB_START) && n.body.indexOf(HUB_END) > n.body.indexOf(HUB_START))) add("sections", n.path, `hub is missing its generated-children markers (${HUB_START} … ${HUB_END})`);
-
-  const tokens = tokensOf(n.text);
-  if (tokens > MAX_TOKENS) add("size", n.path, `about ${tokens} tokens, over the ${MAX_TOKENS} budget (characters / 4); split it`);
 
   const l1 = n.folders[0];
   const seen = new Set<string>();

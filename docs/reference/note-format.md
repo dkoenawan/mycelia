@@ -63,7 +63,11 @@ version in `40-archive/notes/`.
 ### Kinds
 
 A `kind` may leave out sections that don't suit it. Nothing else changes: the note is still
-one topic, complete, and at most 2,500 tokens.
+one topic and complete.
+
+A note is as long as its topic needs. There is no token budget: length alone never splits a
+note, and a note that covers two topics is two notes because it covers two topics (ADR-0011
+amendment, #66). Only the 256 KB read limit applies (ADR-0006).
 
 | Kind | For | May drop |
 |---|---|---|
@@ -175,7 +179,6 @@ resources; areas and projects count only as link targets and for slug uniqueness
 | `frontmatter` | No or unreadable frontmatter, a missing required field, `name` not equal to the filename, an unknown `type`, or a malformed `aliases` |
 | `scope` | No `scope` |
 | `sections` | A required section is missing, or a hub's markers are |
-| `size` | Over 2,500 tokens, counted as characters ÷ 4. Split the note |
 | `link` | A `[[wikilink]]` that doesn't resolve |
 | `related` | A `related` slug that doesn't resolve, or one written as a wikilink |
 | `cross-branch` | A wikilink from one L1 branch into another |
