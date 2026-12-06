@@ -53,6 +53,9 @@ import { promisify } from "node:util";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { CanUseTool, HookCallback, Options, SDKMessage, SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import { resolveClaude } from "../../lib/claude-bin.ts";
+import { readerIndex } from "../../know/application/ask.ts";
+import { KnowReader } from "../../know/application/reader.ts";
+import { createKnowServer, KNOW_TOOLS, SERVER_NAME } from "../../know/adapters/sdk-tools.ts";
 import { decide } from "./policy.ts";
 import {
   AgentItemError,
@@ -133,7 +136,7 @@ export function classifyFault(code: string | undefined, text: string): Fault | n
 function describePath(input: unknown): string {
   if (input && typeof input === "object") {
     const o = input as Record<string, unknown>;
-    for (const k of ["file_path", "path", "pattern", "query"]) {
+    for (const k of ["file_path", "path", "pattern", "query", "slug", "words", "l1"]) {
       const v = o[k];
       if (typeof v === "string") return v;
     }
@@ -150,6 +153,8 @@ interface ExecOptions {
   outputSchema: Record<string, unknown> | null;
   maxTurns: number;
   timeoutMs: number;
+  /** The read stage only: the in-process know server, its tools the call's only ones (#66). */
+  know?: ReturnType<typeof createKnowServer>;
 }
 
 export interface ClaudeCodeProviderOptions {
@@ -229,10 +234,12 @@ export class ClaudeCodeProvider implements AgentProvider {
     checkAccess(req);
     const bin = resolveClaude(this.env);
     if (!bin) throw new ProviderUnavailable(MSG_NOT_FOUND);
-    const tools: string[] = req.access.kind === "vault" ? [...READ_TOOLS] : req.access.kind === "web" ? [...WEB_TOOLS] : [];
+    const reading = req.stage === "read" && req.access.kind === "vault";
+    const tools: string[] = reading ? [] : req.access.kind === "vault" ? [...READ_TOOLS] : req.access.kind === "web" ? [...WEB_TOOLS] : [];
     return this.execute({
       bin, systemPrompt: req.systemPrompt, prompt: req.userPrompt, tools, access: req.access,
       outputSchema: req.outputSchema, maxTurns: req.maxTurns, timeoutMs: req.timeoutMs,
+      ...(reading && req.access.kind === "vault" ? { know: createKnowServer(new KnowReader(readerIndex(req.access))) } : {}),
     });
   }
 
@@ -247,12 +254,15 @@ export class ClaudeCodeProvider implements AgentProvider {
       abort.abort();
     }, o.timeoutMs);
     const toolCalls: ToolCall[] = [];
-    const allowedTools = new Set<string>([...o.tools, ...(o.outputSchema ? [STRUCTURED_OUTPUT_TOOL] : [])]);
+    const knowTools = o.know ? KNOW_TOOLS : [];
+    const allowedTools = new Set<string>([...o.tools, ...knowTools, ...(o.outputSchema ? [STRUCTURED_OUTPUT_TOOL] : [])]);
+    const allowedServers = o.know ? [SERVER_NAME] : [];
 
     const scope = o.access.kind === "vault" ? o.access : null;
     const takeSearch = searchBudget(o.access.kind === "web" ? o.access.maxSearches : 0);
     const decide = (tool: string, input: unknown, toolUseId: string): { allowed: boolean; path: string; reason: string } => {
       if (tool === STRUCTURED_OUTPUT_TOOL && o.outputSchema) return { allowed: true, path: "", reason: "output" };
+      if (knowTools.includes(tool)) return { allowed: true, path: describePath(input), reason: "vault reader" };
       if ((WEB_TOOLS as readonly string[]).includes(tool) && o.tools.includes(tool)) {
         if (!takeSearch(toolUseId)) return { allowed: false, path: describePath(input), reason: "search budget used" };
         return { allowed: true, path: describePath(input), reason: "web search" };
@@ -286,7 +296,7 @@ export class ClaudeCodeProvider implements AgentProvider {
       tools: o.tools,
       disallowedTools: DISALLOWED_TOOLS,
       settingSources: [],
-      mcpServers: {},
+      mcpServers: o.know ? { [SERVER_NAME]: o.know } : {},
       strictMcpConfig: true,
       permissionMode: "default",
       maxTurns: o.maxTurns,
@@ -306,10 +316,8 @@ export class ClaudeCodeProvider implements AgentProvider {
     try {
       for await (const m of query({ prompt: o.prompt, options }) as AsyncIterable<SDKMessage>) {
         if (m.type === "system" && m.subtype === "init") {
-          const extra = m.tools.filter((t) => !allowedTools.has(t));
-          if (extra.length > 0 || m.mcp_servers.length > 0) {
-            trip({ kind: "infra", detail: `unexpected tools or MCP servers offered to the agent: ${[...extra, ...m.mcp_servers.map((s) => s.name)].join(", ")}` });
-          }
+          const extra = [...m.tools.filter((t) => !allowedTools.has(t)), ...m.mcp_servers.map((s) => s.name).filter((s) => !allowedServers.includes(s))];
+          if (extra.length > 0) trip({ kind: "infra", detail: `unexpected tools or MCP servers offered to the agent: ${extra.join(", ")}` });
         } else if (m.type === "system" && m.subtype === "api_retry") {
           const f = classifyFault(m.error, "");
           if (f && f.kind !== "infra") trip(f);

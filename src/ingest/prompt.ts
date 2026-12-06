@@ -13,6 +13,7 @@ const COMMON = readFileSync(path.join(PROMPTS, "common.txt"), "utf8");
 const STAGE_TEXT: Record<Stage, string> = {
   plan: readFileSync(path.join(PROMPTS, "plan.txt"), "utf8"),
   search: readFileSync(path.join(PROMPTS, "search.txt"), "utf8"),
+  read: readFileSync(path.join(PROMPTS, "read.txt"), "utf8"),
   fold: readFileSync(path.join(PROMPTS, "fold.txt"), "utf8"),
   place: readFileSync(path.join(PROMPTS, "place.txt"), "utf8"),
   draft: readFileSync(path.join(PROMPTS, "draft.txt"), "utf8"),

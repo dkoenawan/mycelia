@@ -9,6 +9,7 @@ import path from "node:path";
 import { AgentItemError, NO_ACCESS, type Access, type AgentProvider, type Stage, type VaultAccess } from "./agent/provider.ts";
 import { readIndex, noteFromText } from "../know/adapters/disk.ts";
 import { checkIndex, tokensOf } from "../know/application/check.ts";
+import { READ_LIMITS } from "../know/application/ask.ts";
 import { SearchIndex } from "../know/application/search.ts";
 import { HUB_END, HUB_START, MAX_TOKENS, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
 import type { AskDetails, SideAsk } from "./asks.ts";
@@ -28,6 +29,7 @@ import type { VaultIndex } from "./vault.ts";
 export const STAGE_LIMITS: Record<Stage, { maxTurns: number; timeoutMs: number }> = {
   plan: { maxTurns: 3, timeoutMs: 300_000 },
   search: { maxTurns: 4, timeoutMs: 90_000 },
+  read: READ_LIMITS,
   place: { maxTurns: 20, timeoutMs: 600_000 },
   fold: { maxTurns: 20, timeoutMs: 900_000 },
   draft: { maxTurns: 20, timeoutMs: 900_000 },

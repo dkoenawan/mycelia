@@ -67,7 +67,12 @@ export class FlatTargetIndex implements TargetIndex {
   }
 
   vaultAccess(): VaultAccess {
-    const root = realpathSync(this.root);
-    return { kind: "vault", root, excluded: READ_EXCLUDED.map((d) => path.join(root, d)) };
+    return vaultAccessAt(this.root);
   }
+}
+
+/** The reader's view of a vault: the whole of it, realpath'd, minus the machine directories. */
+export function vaultAccessAt(vaultRoot: string): VaultAccess {
+  const root = realpathSync(vaultRoot);
+  return { kind: "vault", root, excluded: READ_EXCLUDED.map((d) => path.join(root, d)) };
 }

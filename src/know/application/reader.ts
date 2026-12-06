@@ -1,38 +1,22 @@
-// The bounded vault reader (#51): `map`, `find`, `near` and `open` over the
-// knowledge index, each reply capped, all of them drawing on one session budget.
-// Pure of I/O: the index comes in, the session is plain data, and a miss goes
-// to a callback (the CLI logs it under `.state/know/`).
+// The vault reader (#51, #66): `map`, `find`, `near` and `open` over the knowledge
+// index. `map`, `find` and `near` list notes and are capped; `open` returns a note
+// whole (up to the 256 KB read limit) or one section. What keeps a caller's context
+// small is the reader call that uses these tools in its own context and returns a
+// short cited answer (ask.ts, ADR-0011 amendment), not a cap here. Pure of I/O.
 import path from "node:path";
 import { aliasesOf, SearchIndex } from "./search.ts";
-import { capText, label, oneLine, sanitiseBlock, tokenCount } from "./text.ts";
+import { capText, label, oneLine, sanitiseBlock } from "./text.ts";
 import { RESOURCES_DIR, type KnowIndex, type KnowNote } from "../domain/model.ts";
 
-/** Hard caps on the final text of a reply, in tokens (characters / 4). */
-export const CAPS = { map: 2500, find: 500, near: 500, open: 2500 } as const;
-/** The session budget. */
-export const LIMITS = { tokens: 12_000, opens: 5 } as const;
+/** Caps on the final text of the listing replies, in tokens (characters / 4). `open` has none. */
+export const CAPS = { map: 2500, find: 500, near: 500 } as const;
 export const MAX_RESULTS = 8;
 /** Notes are read up to this many bytes (ADR-0006's read limit). */
 export const MAX_NOTE_CHARS = 256 * 1024;
 const DESC_CHARS = 140;
 const NEAR_PER_TYPE = 12;
-/** Room kept in a reply for its budget line. */
-const FOOTER_RESERVE_CHARS = 90;
-/** Below this many tokens left, nothing useful fits and the session counts as at its limit. */
-const MIN_REPLY_TOKENS = 40;
 
-export interface Session {
-  /** Tokens spent on replies so far. */
-  tokens: number;
-  /** Keys of what was opened, `slug` or `slug#heading`. */
-  opens: string[];
-}
-
-export function newSession(): Session {
-  return { tokens: 0, opens: [] };
-}
-
-export type ReplyKind = "ok" | "usage" | "missing" | "limit";
+export type ReplyKind = "ok" | "usage" | "missing";
 
 export interface Reply {
   text: string;
@@ -40,9 +24,6 @@ export interface Reply {
 }
 
 export type Command = "map" | "find" | "near" | "open";
-export type OnMiss = (command: Command, arg: string) => void;
-
-const fmt = (n: number): string => n.toLocaleString("en-US");
 
 function str(v: unknown): string {
   return typeof v === "string" ? v : "";
@@ -98,52 +79,20 @@ function section(o: Outline, idx: number): string {
 export class KnowReader {
   private readonly search: SearchIndex;
   private readonly notes: KnowNote[];
-  private readonly session: Session;
-  private readonly onMiss: OnMiss;
 
-  constructor(index: KnowIndex, session: Session, onMiss: OnMiss = () => undefined) {
-    this.session = session;
-    this.onMiss = onMiss;
+  constructor(index: KnowIndex) {
     this.notes = index.notes.map((n) => (n.text.length > MAX_NOTE_CHARS ? { ...n, body: n.body.slice(0, MAX_NOTE_CHARS) } : n)).sort(bySlug);
     this.search = new SearchIndex(this.notes);
   }
 
-  /** What is left of the session. */
-  left(): { tokens: number; opens: number } {
-    return { tokens: Math.max(0, LIMITS.tokens - this.session.tokens), opens: Math.max(0, LIMITS.opens - this.session.opens.length) };
+  /** The one place a reply is made: the cap, when the command has one, applies to the final text. */
+  private reply(kind: ReplyKind, body: string, cap?: number): Reply {
+    return { text: cap === undefined ? body : capText(body, cap), kind };
   }
 
-  private atLimit(): boolean {
-    const l = this.left();
-    return l.tokens < MIN_REPLY_TOKENS || l.opens === 0;
-  }
-
-  /** The one place a reply is made: limit check, cap on the final text, budget line, charge. */
-  private reply(command: Command, arg: string, kind: ReplyKind, cap: number, body: string, opened?: string): Reply {
-    if (this.atLimit()) {
-      this.onMiss(command, oneLine(arg, 200));
-      return this.finish("limit", `Session budget used up (${fmt(LIMITS.tokens)} tokens or ${LIMITS.opens} opens). Answer from what you have, or state what is missing.`, cap);
-    }
-    if (opened !== undefined) this.session.opens.push(opened);
-    return this.finish(kind, body, cap);
-  }
-
-  private finish(kind: ReplyKind, body: string, cap: number): Reply {
-    const room = Math.min(cap, this.left().tokens);
-    let text = "";
-    let left = this.left();
-    for (let i = 0; i < 3; i++) {
-      const budgetLine = `[budget: ${fmt(left.tokens)} tokens left, ${left.opens} opens left]`;
-      const bodyCap = Math.max(1, room - Math.ceil((budgetLine.length + 1) / 4));
-      const clipped = capText(body, bodyCap);
-      text = `${clipped}\n${budgetLine}`;
-      const spent = tokenCount(text);
-      const next = { tokens: Math.max(0, this.left().tokens - spent), opens: left.opens };
-      if (next.tokens === left.tokens) break;
-      left = next;
-    }
-    this.session.tokens = Math.min(LIMITS.tokens, this.session.tokens + tokenCount(text));
-    return { text, kind };
+  /** The canonical slug of a note, or undefined: how code checks a reader's citations. */
+  slugOf(slug: string): string | undefined {
+    return this.resolve(slug)?.slug;
   }
 
   private resolve(slug: string): KnowNote | undefined {
@@ -174,36 +123,36 @@ export class KnowReader {
       const areas = this.notes.filter((n) => n.kind === "area").length;
       const projects = this.notes.filter((n) => n.kind === "project").length;
       lines.push(`also: ${areas} area notes, ${projects} project notes (use find)`);
-      return this.reply("map", "", "ok", CAPS.map, lines.join("\n"));
+      return this.reply("ok", lines.join("\n"), CAPS.map);
     }
 
     const name = l1s.find((s) => s === arg || s.toLowerCase() === arg.toLowerCase());
     if (name === undefined) {
-      return this.reply("map", arg, "missing", CAPS.map, `No subject "${oneLine(arg, 60)}". Subjects: ${l1s.map((s) => oneLine(s, 40)).join(", ") || "none"}.`);
+      return this.reply("missing", `No subject "${oneLine(arg, 60)}". Subjects: ${l1s.map((s) => oneLine(s, 40)).join(", ") || "none"}.`, CAPS.map);
     }
     const lines = [`${oneLine(name, 60)} — ${label(hubDesc(name, [name]), name)}`];
     for (const t of l2sOf(name)) lines.push(`  ${oneLine(t, 60)} — ${label(hubDesc(t, [name, t]), t)} (${count([name, t])} notes)`);
     const direct = resources.filter((n) => !isHub(n) && n.folders.length === 1 && n.folders[0] === name).length;
     lines.push(`  direct notes: ${direct}`);
-    return this.reply("map", arg, "ok", CAPS.map, lines.join("\n"));
+    return this.reply("ok", lines.join("\n"), CAPS.map);
   }
 
   // ---- find --------------------------------------------------------------
 
   find(query: string): Reply {
     const q = oneLine(query, 200);
-    if (q === "") return this.reply("find", "", "usage", CAPS.find, 'usage: find "words"');
+    if (q === "") return this.reply("usage", 'usage: find "words"', CAPS.find);
     const hits = this.search.rank(q, MAX_RESULTS);
-    if (hits.length === 0) return this.reply("find", q, "missing", CAPS.find, `No notes match "${oneLine(q, 80)}". Try other words, or state what is missing.`);
+    if (hits.length === 0) return this.reply("missing", `No notes match "${oneLine(q, 80)}". Try other words, or state what is missing.`, CAPS.find);
     const lines = hits.map((h) => `${oneLine(h.note.slug, 60)} | ${oneLine(branchOf(h.note), 60)} | ${oneLine(h.note.fm?.["description"], DESC_CHARS)} | ${h.field}`);
-    return this.reply("find", q, "ok", CAPS.find, lines.join("\n"));
+    return this.reply("ok", lines.join("\n"), CAPS.find);
   }
 
   // ---- near --------------------------------------------------------------
 
   near(slug: string): Reply {
     const n = this.resolve(slug);
-    if (!n) return this.reply("near", slug, "missing", CAPS.near, `No note "${oneLine(slug, 60)}". Use find.`);
+    if (!n) return this.reply("missing", `No note "${oneLine(slug, 60)}". Use find.`, CAPS.near);
     const dir = dirOf(n);
     const sameDir = this.notes.filter((x) => x.kind === n.kind && dirOf(x) === dir && x.path !== n.path);
     const lines = [`${oneLine(n.slug, 60)} (${oneLine(branchOf(n), 60)})`];
@@ -233,7 +182,7 @@ export class KnowReader {
     push(listTyped("related", [...new Set(related.map(known).filter((x): x is KnowNote => x !== undefined && x.path !== n.path).map((x) => x.slug))]));
     const linked = [...new Set(wikilinks(n.body).map(known).filter((x): x is KnowNote => x !== undefined && x.path !== n.path).map((x) => x.slug))];
     push(listTyped("link", linked));
-    return this.reply("near", slug, "ok", CAPS.near, lines.join("\n"));
+    return this.reply("ok", lines.join("\n"), CAPS.near);
   }
 
   // ---- open --------------------------------------------------------------
@@ -241,34 +190,18 @@ export class KnowReader {
   open(slug: string, heading?: string): Reply {
     const n = this.resolve(slug);
     const h = heading?.trim() ?? "";
-    const arg = h === "" ? slug : `${slug} ${h}`;
-    if (!n) return this.reply("open", arg, "missing", CAPS.open, `No note "${oneLine(slug, 60)}". Use find.`);
-    const key = h === "" ? n.slug : `${n.slug}#${h.toLowerCase()}`;
-    if (this.session.opens.includes(key)) {
-      return this.reply("open", arg, "ok", CAPS.open, `already opened: ${oneLine(n.slug, 60)}${h === "" ? "" : ` (${oneLine(h, 60)})`}. Use what you read earlier.`);
-    }
+    if (!n) return this.reply("missing", `No note "${oneLine(slug, 60)}". Use find.`);
     const o = outline(n.body);
     const head = `# ${oneLine(n.slug, 60)} (${oneLine(branchOf(n), 60)})\n${oneLine(n.fm?.["description"], DESC_CHARS)}`;
-    const budgetFits = (s: string): boolean => tokenCount(s) <= CAPS.open - Math.ceil(FOOTER_RESERVE_CHARS / 4);
-
-    if (h !== "") {
-      const want = h.toLowerCase();
-      const idx = o.heads.findIndex((x) => x.text.toLowerCase() === want);
-      const at = idx >= 0 ? idx : o.heads.findIndex((x) => x.text.toLowerCase().startsWith(want));
-      const found = at >= 0 ? at : o.heads.findIndex((x) => x.text.toLowerCase().includes(want));
-      if (found < 0) {
-        const list = o.heads.slice(0, 40).map((x) => `- ${x.text}`).join("\n");
-        return this.reply("open", arg, "missing", CAPS.open, `${head}\nNo heading "${oneLine(h, 60)}". Headings:\n${list}`);
-      }
-      return this.reply("open", arg, "ok", CAPS.open, `${head}\n\n${sanitiseBlock(section(o, found))}`, key);
+    if (h === "") return this.reply("ok", `${head}\n\n${sanitiseBlock(n.body.trim())}`);
+    const want = h.toLowerCase();
+    const idx = o.heads.findIndex((x) => x.text.toLowerCase() === want);
+    const at = idx >= 0 ? idx : o.heads.findIndex((x) => x.text.toLowerCase().startsWith(want));
+    const found = at >= 0 ? at : o.heads.findIndex((x) => x.text.toLowerCase().includes(want));
+    if (found < 0) {
+      const list = o.heads.slice(0, 40).map((x) => `- ${x.text}`).join("\n");
+      return this.reply("missing", `${head}\nNo heading "${oneLine(h, 60)}". Headings:\n${list}`);
     }
-
-    const whole = `${head}\n\n${sanitiseBlock(n.body.trim())}`;
-    if (budgetFits(whole)) return this.reply("open", arg, "ok", CAPS.open, whole, key);
-
-    const list = o.heads.slice(0, 60).map((x) => `${"  ".repeat(Math.max(0, x.level - 1))}- ${x.text}`).join("\n");
-    const first = o.heads.length > 0 ? section(o, 0) : n.body.trim();
-    const text = `${head}\n\nOver ${fmt(CAPS.open)} tokens: outline and first section. Ask for a section with open ${oneLine(n.slug, 60)} "<heading>".\nOutline:\n${list}\n\nFirst section:\n${sanitiseBlock(first)}`;
-    return this.reply("open", arg, "ok", CAPS.open, text, key);
+    return this.reply("ok", `${head}\n\n${sanitiseBlock(section(o, found))}`);
   }
 }
