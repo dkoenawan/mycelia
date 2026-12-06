@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DRAFT_SCHEMA, FOLD_SCHEMA, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, SEARCH_SCHEMA, parseRawOutput,
+  DRAFT_SCHEMA, FOLD_SCHEMA, SECTION_MAX, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, SEARCH_SCHEMA, parseRawOutput,
   validateDraft, validateFold, validatePlace, validatePlan, validateReview, validateSearch, type PlaceContext,
 } from "../../src/ingest/stages.ts";
 import { buildPrompt, wrapUntrusted } from "../../src/ingest/prompt.ts";
@@ -93,7 +93,7 @@ agree(DRAFT_SCHEMA, [
   ["draft: all sections", { ...draft, how_to_apply: prose("f") }, true],
   ["draft: a concept needs a worked example", { ...draft, worked_example: "" }, false],
   ["draft: leaves out a note that isn't a neighbour", { ...draft, leaves_out: [{ slug: "stranger", what: "x" }] }, false],
-  ["draft: section too long", { ...draft, limits: "x".repeat(2001) }, false],
+  ["draft: section too long", { ...draft, limits: "x".repeat(SECTION_MAX + 1) }, false],
   ["draft: nonce in a section", { ...draft, limits: `x ${CANARY}` }, false],
   ["draft: seven background claims", { ...draft, background: Array.from({ length: 7 }, () => "b") }, false],
   ["draft: multi-line description", { ...draft, description: "a\nb" }, false],

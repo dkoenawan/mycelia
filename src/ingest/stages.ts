@@ -6,7 +6,11 @@
 
 export const MAX_TOPICS = 5;
 export const MAX_REVISIONS = 2;
-export const SECTION_MAX = 2000;
+/**
+ * A guard on one section's length in the model's output, not a size rule: a note is as long as its
+ * topic needs (#66). At 2,000 a well-researched section failed the schema until the SDK gave up.
+ */
+export const SECTION_MAX = 8000;
 export const ADDITION_MAX = 2000;
 
 export type Kind = "concept" | "how-to" | "reference";
