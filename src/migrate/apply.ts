@@ -142,7 +142,7 @@ interface Built {
 type Outcome =
   | { kind: "ops"; built: Built; undo: () => void }
   | { kind: "held"; details: AskDetails; extra: Partial<ItemRecord> }
-  | { kind: "stop"; status: "blocked" | "failed"; reason: string };
+  | { kind: "stop"; status: "blocked" | "failed"; reason: string; extra?: Partial<ItemRecord> };
 
 const blocked = (reason: string): Outcome => ({ kind: "stop", status: "blocked", reason });
 
@@ -258,7 +258,7 @@ async function planCompose(env: EntryEnv, e: PlanEntry, research: ResearchPort):
   }
   const fail = (reason: string): Outcome => { undo(); return { kind: "stop", status: "failed", reason }; };
   if (composed.kind === "hold") { undo(); return { kind: "held", details: composed.details, extra: composed.extra }; }
-  if (composed.kind !== "ready") return fail(composed.error);
+  if (composed.kind !== "ready") { undo(); return { kind: "stop", status: "failed", reason: composed.error, extra: composed.extra }; }
   const notes = composed.notes;
   if (notes.length === 0) return fail("the pipeline wrote no note");
   if (e.action === "split" && notes.length < 2) return fail("the pipeline found one topic, not several; keep the note or change the action");
@@ -342,7 +342,8 @@ export async function applyEntry(env: EntryEnv, e: PlanEntry): Promise<EntryResu
   }
   if (outcome.kind === "held") return holdEntry(env, e, outcome.details, outcome.extra);
   if (outcome.kind === "stop") {
-    const rec: ItemRecord = { event: "item", run: ctx.run, item: itemOf(e), sha256: e.sha256, outcome: "failed", reason: outcome.reason, migrated: e.action };
+    // A failure after model calls still records what they cost.
+    const rec: ItemRecord = { event: "item", run: ctx.run, item: itemOf(e), sha256: e.sha256, outcome: "failed", reason: outcome.reason, migrated: e.action, ...outcome.extra };
     await ctx.ledger.append(rec);
     return done(outcome.status, outcome.reason);
   }

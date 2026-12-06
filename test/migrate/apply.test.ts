@@ -262,6 +262,22 @@ test("a held entry writes the ask a held capture gets, with the findings and the
   } finally { v.done(); }
 });
 
+test("a failed entry's ledger record still carries what its model calls cost (#66)", async () => {
+  const v = flatVault();
+  try {
+    await planned(v.root);
+    const base = responder(THIN);
+    const fake = new FakeProvider(async (req, n) => {
+      const r = req.stage === "draft" && itemOf(req) === "agentic-post.md" ? structured({ canary: "wrong" }) : await base(req, n);
+      return { ...r, usage: { costUsd: 0.01 } };
+    });
+    assert.equal(await run(["migrate", "apply", "--only", "agentic-planning"], harness(v.root, THIN, { provider: () => fake })), 1);
+    const rec = new Ledger(path.join(v.root, LEDGER_REL)).itemRecords("migrate:agentic-planning").at(-1);
+    assert.equal(rec?.outcome, "failed");
+    assert.ok((rec?.usage?.["costUsd"] ?? 0) > 0.03, JSON.stringify(rec?.usage));
+  } finally { v.done(); }
+});
+
 test("retire points links at its redirect, or is blocked while notes link to it", async () => {
   const v = flatVault();
   try {
