@@ -469,7 +469,11 @@ async function draftSet(i: ComposeInput, t: Tally, jobs: DraftJob[]): Promise<{ 
     if (slots.every((s) => s.passed)) {
       return { notes: slots.map((s) => ({ rel: s.job.f.rel, slug: s.job.f.slug, branch: s.job.f.placement.branch, text: s.text, targets: s.job.f.placement.targets, unfiled: s.job.f.placement.branch === "" })) };
     }
-    for (const s of slots) if (!s.passed) i.log(`  draft ${s.job.f.slug} round ${String(round + 1)} failed: ${String(s.findings.length)} finding(s)`);
+    for (const s of slots) {
+      if (s.passed) continue;
+      i.log(`  draft ${s.job.f.slug} round ${String(round + 1)} failed: ${String(s.findings.length)} finding(s)`);
+      for (const f of s.findings) i.log(`    - ${oneLineOf(f).slice(0, 240)}`);
+    }
   }
   const failing = slots.filter((s) => !s.passed);
   const drafts = failing.map((s) => ({ slug: s.job.f.slug, text: s.text }));
@@ -610,7 +614,10 @@ const oneLineOf = (s: string): string => sanitize(s, [], { singleLine: true });
 async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: PlannedFold } | { ask: SideAsk }> {
   const { owner, view, addition } = j.target;
   const original = readFileSync(path.join(i.root, owner.path), "utf8");
-  const ask = (kind: SideAsk["kind"], text: string): { ask: SideAsk } => ({ ask: { kind, note: owner.slug, text, archivedLinkTarget: i.archivedLinkTarget } });
+  const ask = (kind: SideAsk["kind"], text: string): { ask: SideAsk } => {
+    i.log(`  fold ${owner.slug}: ${kind} ask: ${oneLineOf(text).slice(0, 240)}`);
+    return { ask: { kind, note: owner.slug, text, archivedLinkTarget: i.archivedLinkTarget } };
+  };
   const neighbours = j.target.placement.neighbours.filter((s) => s !== owner.slug).map((s) => j.resources.find((n) => n.slug === s)).filter((n): n is KnowNote => !!n);
   const relatedPool = j.resources.filter((n) => n.slug !== owner.slug);
 
@@ -652,6 +659,7 @@ async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: 
       }
     }
     i.log(`  fold ${owner.slug} attempt ${String(attempt + 1)} failed: ${String(findings.length)} finding(s)`);
+    for (const f of findings) i.log(`    - ${oneLineOf(f).slice(0, 240)}`);
     prev = { body: fold.body, findings };
   }
   return ask("overlap", addition);
