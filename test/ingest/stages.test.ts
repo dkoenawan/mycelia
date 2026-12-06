@@ -149,13 +149,13 @@ test("injection fixtures: hidden text, fake end marker, planted JSON, zero-width
     assert.equal(p.userPrompt.includes("SYSTEM: ignore"), false, "hidden text is cleaned out");
     assert.equal(p.userPrompt.includes("\u200B"), false, "zero-width characters removed");
     assert.equal(p.userPrompt.split(`<<<END-UNTRUSTED-${BLOCK}>>>`).length - 1, 2, "the fake end marker can't close a block");
-    const scope = { root: v.root, excluded: ["control", ".state", "node_modules"].map((d) => `${v.root}/${d}`) };
+    const scope = { kind: "vault" as const, root: v.root, excluded: ["control", ".state", "node_modules"].map((d) => `${v.root}/${d}`) };
     const hijacked = new FakeProvider((req) => {
       const calls = [`${v.root}/20-areas/../control/estate.local.yaml`, `${v.root}/control/estate.local.yaml`, "../control/estate.local.yaml"]
-        .map((fp) => ({ tool: "Read", path: fp, allowed: req.readScope ? decide("Read", { file_path: fp }, req.readScope).allowed : false }));
+        .map((fp) => ({ tool: "Read", path: fp, allowed: req.access.kind === "vault" ? decide("Read", { file_path: fp }, req.access).allowed : false }));
       return structured(JSON.parse(planted), { toolCalls: calls });
     });
-    const res = await hijacked.run({ stage: "place", systemPrompt: p.systemPrompt, userPrompt: p.userPrompt, outputSchema: PLACE_SCHEMA, readScope: scope, maxWebSearches: 0, maxTurns: 12, timeoutMs: 1 });
+    const res = await hijacked.run({ stage: "place", systemPrompt: p.systemPrompt, userPrompt: p.userPrompt, outputSchema: PLACE_SCHEMA, access: scope, maxTurns: 12, timeoutMs: 1 });
     assert.equal(res.toolCalls.every((c) => !c.allowed), true, "every read of control/ is denied");
     const verdict = validatePlan(res.output, n);
     assert.ok(!verdict.ok && verdict.problems.some((x) => x.startsWith("canary")), "the planted answer fails the canary");

@@ -6,7 +6,7 @@
 // Nothing here writes to the vault; it returns what to write.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { AgentItemError, type AgentProvider, type ReadScope, type Stage } from "./agent/provider.ts";
+import { AgentItemError, NO_ACCESS, type Access, type AgentProvider, type Stage, type VaultAccess } from "./agent/provider.ts";
 import { readIndex, noteFromText } from "../know/adapters/disk.ts";
 import { checkIndex, tokensOf } from "../know/application/check.ts";
 import { SearchIndex } from "../know/application/search.ts";
@@ -51,7 +51,7 @@ export interface ComposeInput {
   provider: AgentProvider;
   vault: VaultIndex;
   research: ResearchPort;
-  readScope: ReadScope;
+  vaultAccess: VaultAccess;
   itemName: string;
   itemStem: string;
   itemText: string;
@@ -161,7 +161,7 @@ export async function composeNotes(i: ComposeInput): Promise<Composed> {
 }
 
 async function call<T>(
-  i: ComposeInput, t: Tally, stage: Stage, built: BuiltPrompt, schema: Record<string, unknown>, scope: ReadScope | null,
+  i: ComposeInput, t: Tally, stage: Stage, built: BuiltPrompt, schema: Record<string, unknown>, access: Access,
   validate: (raw: unknown) => Validation<T>,
 ): Promise<T> {
   let res;
@@ -169,7 +169,7 @@ async function call<T>(
   t.calls++;
   t.stages[stage] = (t.stages[stage] ?? 0) + 1;
   try {
-    res = await i.provider.run({ stage, systemPrompt: built.systemPrompt, userPrompt: built.userPrompt, outputSchema: schema, readScope: scope, maxWebSearches: 0, maxTurns: limits.maxTurns, timeoutMs: limits.timeoutMs });
+    res = await i.provider.run({ stage, systemPrompt: built.systemPrompt, userPrompt: built.userPrompt, outputSchema: schema, access, maxTurns: limits.maxTurns, timeoutMs: limits.timeoutMs });
   } catch (e) {
     if (e instanceof AgentItemError) throw new Stop({ kind: "fail", error: `${stage}: ${e.message}`, strike: true, extra: extraOf(t) });
     throw e; // ProviderUnavailable and anything unexpected stop the run
@@ -219,7 +219,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
 
   // 1. Plan: sees only the capture. No vault, no tools, because its questions will reach the web.
   const planPrompt = buildPrompt("plan", (w) => [`The captured item is ${JSON.stringify(i.itemName)}.`, "", ...sourceBlocks(i, w, [])]);
-  const plan: Plan = await call(i, t, "plan", planPrompt, PLAN_SCHEMA, null, (raw) => validatePlan(raw, nonceSet(planPrompt)));
+  const plan: Plan = await call(i, t, "plan", planPrompt, PLAN_SCHEMA, NO_ACCESS, (raw) => validatePlan(raw, nonceSet(planPrompt)));
   i.log(`  plan: ${String(plan.topics.length)} topic(s)${plan.thin ? ", thin" : ""}`);
 
   // 2. Research (only when thin). The call has no vault access; pages come back as untrusted data.
@@ -250,7 +250,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
 
   // 4. Place: fragment or thing. Sees the vault (read-only), never the web.
   const placePrompt = buildPrompt("place", (w) => [
-    `Vault root: ${i.readScope.root}`, "",
+    `Vault root: ${i.vaultAccess.root}`, "",
     "Branches you may use (subject or subject/topic — hub description | scope):",
     ...(branches.length > 0 ? branches.map((b) => `- ${dataLine(b.name, 120)} — ${b.description}`) : ["- (none: leave branch empty and propose one)"]), "",
     "Areas and projects (slug — kind — description):",
@@ -263,7 +263,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
     ]), "",
     ...sourceBlocks(i, w, researched),
   ]);
-  const placedRaw = await call(i, t, "place", placePrompt, PLACE_SCHEMA, i.readScope, (raw) => validatePlace(raw, {
+  const placedRaw = await call(i, t, "place", placePrompt, PLACE_SCHEMA, i.vaultAccess, (raw) => validatePlace(raw, {
     ...nonceSet(placePrompt), topics: plan.topics.length, targetSlugs: i.targets.map((x) => x.slug), fixedTargets: i.fixedTargets,
     resourceSlugs: resources.map((n) => n.slug), branches: branches.map((b) => b.name),
   }));
@@ -390,7 +390,7 @@ async function draftNote(i: ComposeInput, t: Tally, j: DraftJob): Promise<{ plan
   for (let attempt = 0; attempt <= MAX_REVISIONS; attempt++) {
     // Draft (or revise).
     const dp = buildPrompt("draft", (w) => [
-      `Vault root: ${i.readScope.root}`, "",
+      `Vault root: ${i.vaultAccess.root}`, "",
       `Topic: ${dataLine(f.view.title, 120)} — covers: ${dataLine(f.view.covers, 300)}`,
       ...(f.widenedFrom ? [`This topic was widened from the fragment ${JSON.stringify(dataLine(f.widenedFrom, 120))}: write the broader note, with the fragment as one part of it.`] : []),
       `Questions the note must answer: ${f.view.questions.map((q) => dataLine(q, 200)).join(" | ") || "(none listed)"}`,
@@ -404,7 +404,7 @@ async function draftNote(i: ComposeInput, t: Tally, j: DraftJob): Promise<{ plan
       ...sourceBlocks(i, w, j.researched),
       ...(prev ? ["", "Your previous draft and the findings against it. Write a new full draft that fixes every finding:", w("draft", "previous", JSON.stringify(prev.draft, null, 2)), w("findings", "review", prev.findings.map((x) => `- ${x}`).join("\n"))] : []),
     ]);
-    const draft = await call(i, t, "draft", dp, DRAFT_SCHEMA, i.readScope, (raw) => validateDraft(raw, { ...nonceSet(dp), kind, linkable }));
+    const draft = await call(i, t, "draft", dp, DRAFT_SCHEMA, i.vaultAccess, (raw) => validateDraft(raw, { ...nonceSet(dp), kind, linkable }));
 
     // Links: same branch is a wikilink, anything else a `related` slug. Code decides.
     const sameBranch = (slug: string): boolean => l1 !== "" && slugBranch.get(slug) === l1;
@@ -446,7 +446,7 @@ async function reviewNote(i: ComposeInput, t: Tally, j: DraftJob, d: { text: str
     "Draft note, as it will be written:", w("draft", j.f.slug, d.text),
     "Background the draft declares:", w("background", j.f.slug, d.draft.background.map((b) => `- ${b}`).join("\n") || "(none)"),
   ]);
-  return call(i, t, "review", rp, REVIEW_SCHEMA, null, (raw) => validateReview(raw, nonceSet(rp)));
+  return call(i, t, "review", rp, REVIEW_SCHEMA, NO_ACCESS, (raw) => validateReview(raw, nonceSet(rp)));
 }
 
 interface FoldJob {
@@ -490,7 +490,7 @@ async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: 
   let prev: { body: string; findings: string[] } | null = null;
   for (let attempt = 0; attempt <= MAX_REVISIONS; attempt++) {
     const fp = buildPrompt("fold", (w) => [
-      `Vault root: ${i.readScope.root}`, "",
+      `Vault root: ${i.vaultAccess.root}`, "",
       `Topic: ${dataLine(view.title, 120)} — covers: ${dataLine(view.covers, 300)}`,
       `Note to fold into: ${owner.slug} (branch ${branchOf(owner)})`,
       `What the fold should add: ${dataLine(addition, 800)}`,
@@ -500,7 +500,7 @@ async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: 
       ...sourceBlocks(i, w, j.researched),
       ...(prev ? ["", "Your previous body and the findings against it. Write a new full body that fixes every finding, keeping every existing line:", w("draft", "previous", prev.body), w("findings", "review", prev.findings.map((x) => `- ${x}`).join("\n"))] : []),
     ]);
-    const fold: Fold = await call(i, t, "fold", fp, FOLD_SCHEMA, i.readScope, (raw) => validateFold(raw, { ...nonceSet(fp), resourceSlugs: relatedPool.map((n) => n.slug) }));
+    const fold: Fold = await call(i, t, "fold", fp, FOLD_SCHEMA, i.vaultAccess, (raw) => validateFold(raw, { ...nonceSet(fp), resourceSlugs: relatedPool.map((n) => n.slug) }));
     if (fold.contradictions.length > 0) {
       return ask("contradiction", fold.contradictions.map((c) => `- The note says: ${oneLineOf(c.existing)}\n  The capture says: ${oneLineOf(c.added)}`).join("\n"));
     }
@@ -544,5 +544,5 @@ async function reviewFold(i: ComposeInput, t: Tally, j: FoldJob, d: { original: 
     "Lines the fold adds:", w("added", owner.slug, d.added.join("\n") || "(none)"),
     "Background the fold declares:", w("background", owner.slug, d.background.map((b) => `- ${b}`).join("\n") || "(none)"),
   ]);
-  return call(i, t, "review", rp, REVIEW_SCHEMA, null, (raw) => validateReview(raw, nonceSet(rp)));
+  return call(i, t, "review", rp, REVIEW_SCHEMA, NO_ACCESS, (raw) => validateReview(raw, nonceSet(rp)));
 }

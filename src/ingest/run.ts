@@ -261,7 +261,7 @@ export async function processItem(ctx: ItemContext, item: CaptureItem): Promise<
   try {
     composed = await composeNotes({
       root: ctx.root, runDate: ctx.runDate, provider: ctx.provider, vault: ctx.vault, research: ctx.research ?? noResearch,
-      readScope: ctx.targets.readScope(), itemName: item.name, itemStem: stem, itemText: text, sources, targets: ctx.targets.targets(),
+      vaultAccess: ctx.targets.vaultAccess(), itemName: item.name, itemStem: stem, itemText: text, sources, targets: ctx.targets.targets(),
       fixedTargets: fixed.map((t) => t.slug), archivedRel, archivedLinkTarget, urls, log: ctx.log,
     });
   } catch (e) {

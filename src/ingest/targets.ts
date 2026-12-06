@@ -2,7 +2,7 @@
 // validator's allow-list and the source of the tool policy's read scope.
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
-import type { ReadScope } from "./agent/provider.ts";
+import type { VaultAccess } from "./agent/provider.ts";
 import { oneLine, readFrontmatter } from "./frontmatter.ts";
 import type { VaultIndex } from "./vault.ts";
 
@@ -15,7 +15,7 @@ export interface Target {
 
 export interface TargetIndex {
   targets(): Target[];
-  readScope(): ReadScope;
+  vaultAccess(): VaultAccess;
 }
 
 export const TARGET_DIRS: readonly [string, Target["kind"]][] = [["20-areas", "area"], ["10-projects", "project"]];
@@ -66,8 +66,8 @@ export class FlatTargetIndex implements TargetIndex {
     return this.list.find((t) => t.slug.toLowerCase() === s);
   }
 
-  readScope(): ReadScope {
+  vaultAccess(): VaultAccess {
     const root = realpathSync(this.root);
-    return { root, excluded: READ_EXCLUDED.map((d) => path.join(root, d)) };
+    return { kind: "vault", root, excluded: READ_EXCLUDED.map((d) => path.join(root, d)) };
   }
 }

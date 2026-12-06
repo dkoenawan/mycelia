@@ -10,7 +10,7 @@
 // policy wouldn't allow a Read, whatever its own ignore rules are.
 import { lstatSync, readdirSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
-import type { ReadScope, ToolDecision } from "./provider.ts";
+import type { ToolDecision, VaultAccess as ReadScope } from "./provider.ts";
 
 export const MAX_READ_BYTES = 256 * 1024;
 const MAX_WALK_ENTRIES = 50_000;

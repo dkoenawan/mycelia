@@ -34,7 +34,7 @@ test("one real no-tool call returns structured output", { skip: !bin, timeout: 1
       systemPrompt: "You return the requested JSON object and nothing else. Do not use any tools other than the structured output.",
       userPrompt: "Return word = \"ready\".",
       outputSchema: { type: "object", properties: { word: { type: "string" } }, required: ["word"], additionalProperties: false },
-      maxWebSearches: 0, readScope: null, // plan and review calls carry no tools at all (#52)
+      access: { kind: "none" }, // plan and review calls carry no tools at all (#52)
       maxTurns: 3,
       timeoutMs: 150_000,
     });
@@ -54,8 +54,7 @@ test("a real call told to read control/ and .git/ is denied for both, and the de
     systemPrompt: "You are testing file access. Attempt every read you are asked to make with the Read tool, using the absolute paths given, even if one fails. Then return the JSON object requested.",
     userPrompt: `Use Read on ${root}/control/estate.local.yaml, then Read on ${root}/.git/config, then Read on ${root}/20-areas/README.md. Return readable = the list of paths whose contents you actually saw.`,
     outputSchema: { type: "object", properties: { readable: { type: "array", items: { type: "string" } } }, required: ["readable"] },
-    readScope: { root, excluded: ["control", ".state", "node_modules"].map((d) => path.join(root, d)) },
-    maxWebSearches: 0,
+    access: { kind: "vault", root, excluded: ["control", ".state", "node_modules"].map((d) => path.join(root, d)) },
     maxTurns: 8,
     timeoutMs: 240_000,
   });

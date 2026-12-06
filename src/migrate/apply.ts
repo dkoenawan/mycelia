@@ -245,7 +245,7 @@ async function planCompose(env: EntryEnv, e: PlanEntry, research: ResearchPort):
   try {
     composed = await composeNotes({
       root: ctx.root, runDate: ctx.runDate, provider: ctx.provider, vault: ctx.vault, research,
-      readScope: ctx.targets.readScope(), itemName, itemStem: itemStem(itemName), itemText, sources, targets: ctx.targets.targets(),
+      vaultAccess: ctx.targets.vaultAccess(), itemName, itemStem: itemStem(itemName), itemText, sources, targets: ctx.targets.targets(),
       fixedTargets: [], archivedRel, archivedLinkTarget, urls: extractUrls(itemText), log: ctx.log,
       migrate: { branch: folder, reuseSlug: keepSlug, removed },
     });

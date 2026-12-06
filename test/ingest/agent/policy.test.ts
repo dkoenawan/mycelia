@@ -4,10 +4,10 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSyn
 import os from "node:os";
 import path from "node:path";
 import { decide, safePattern } from "../../../src/ingest/agent/policy.ts";
-import type { ReadScope } from "../../../src/ingest/agent/provider.ts";
+import type { VaultAccess } from "../../../src/ingest/agent/provider.ts";
 
 // A throwaway vault: root/{20-areas,docs/sub,control,.state,.git,node_modules,30-resources/.hidden}
-function vault(): { root: string; outside: string; scope: ReadScope; done: () => void } {
+function vault(): { root: string; outside: string; scope: VaultAccess; done: () => void } {
   const base = realpathSync(mkdtempSync(path.join(os.tmpdir(), "mycelia-policy-")));
   const root = path.join(base, "vault");
   const outside = path.join(base, "outside");
@@ -35,7 +35,8 @@ function vault(): { root: string; outside: string; scope: ReadScope; done: () =>
   symlinkSync(path.join(root, "control", "notes.md"), path.join(root, "20-areas", "link-to-control.md"));
   symlinkSync(path.join(outside, "secret.md"), path.join(root, "docs", "link-outside.md"));
   symlinkSync(path.join(root, "control"), path.join(root, "40-archive", "ctl"));
-  const scope: ReadScope = {
+  const scope: VaultAccess = {
+    kind: "vault",
     root,
     excluded: ["control", ".state", "node_modules"].map((d) => path.join(root, d)),
   };

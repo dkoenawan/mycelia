@@ -58,11 +58,12 @@ import {
   AgentItemError,
   ProviderNotReady,
   ProviderUnavailable,
+  type Access,
   type AgentProvider,
-  assertIsolated,
+  checkAccess,
   type AgentRequest,
   type AgentResult,
-  type ReadScope,
+  NO_ACCESS,
   type ToolCall,
   type ToolDecider,
 } from "./provider.ts";
@@ -145,12 +146,10 @@ interface ExecOptions {
   systemPrompt: string;
   prompt: string;
   tools: string[];
-  scope: ReadScope | null;
+  access: Access;
   outputSchema: Record<string, unknown> | null;
   maxTurns: number;
   timeoutMs: number;
-  /** Web searches the call may make (0: none). */
-  maxWebSearches: number;
 }
 
 export interface ClaudeCodeProviderOptions {
@@ -191,7 +190,7 @@ export class ClaudeCodeProvider implements AgentProvider {
     try {
       await this.execute({
         bin, systemPrompt: "Reply with exactly one word.", prompt: "Reply with the word: ready",
-        tools: [], scope: null, outputSchema: null, maxTurns: 1, timeoutMs: AUTH_TIMEOUT_MS, maxWebSearches: 0,
+        tools: [], access: NO_ACCESS, outputSchema: null, maxTurns: 1, timeoutMs: AUTH_TIMEOUT_MS,
       });
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
@@ -227,13 +226,13 @@ export class ClaudeCodeProvider implements AgentProvider {
   }
 
   async run(req: AgentRequest): Promise<AgentResult> {
-    assertIsolated(req);
+    checkAccess(req);
     const bin = resolveClaude(this.env);
     if (!bin) throw new ProviderUnavailable(MSG_NOT_FOUND);
-    const tools: string[] = req.readScope ? [...READ_TOOLS] : req.maxWebSearches > 0 ? [...WEB_TOOLS] : [];
+    const tools: string[] = req.access.kind === "vault" ? [...READ_TOOLS] : req.access.kind === "web" ? [...WEB_TOOLS] : [];
     return this.execute({
-      bin, systemPrompt: req.systemPrompt, prompt: req.userPrompt, tools, scope: req.readScope,
-      outputSchema: req.outputSchema, maxTurns: req.maxTurns, timeoutMs: req.timeoutMs, maxWebSearches: req.maxWebSearches,
+      bin, systemPrompt: req.systemPrompt, prompt: req.userPrompt, tools, access: req.access,
+      outputSchema: req.outputSchema, maxTurns: req.maxTurns, timeoutMs: req.timeoutMs,
     });
   }
 
@@ -250,15 +249,16 @@ export class ClaudeCodeProvider implements AgentProvider {
     const toolCalls: ToolCall[] = [];
     const allowedTools = new Set<string>([...o.tools, ...(o.outputSchema ? [STRUCTURED_OUTPUT_TOOL] : [])]);
 
-    const takeSearch = searchBudget(o.maxWebSearches);
+    const scope = o.access.kind === "vault" ? o.access : null;
+    const takeSearch = searchBudget(o.access.kind === "web" ? o.access.maxSearches : 0);
     const decide = (tool: string, input: unknown, toolUseId: string): { allowed: boolean; path: string; reason: string } => {
       if (tool === STRUCTURED_OUTPUT_TOOL && o.outputSchema) return { allowed: true, path: "", reason: "output" };
       if ((WEB_TOOLS as readonly string[]).includes(tool) && o.tools.includes(tool)) {
         if (!takeSearch(toolUseId)) return { allowed: false, path: describePath(input), reason: "search budget used" };
         return { allowed: true, path: describePath(input), reason: "web search" };
       }
-      if (!o.scope || !o.tools.includes(tool)) return { allowed: false, path: describePath(input), reason: "tool not offered" };
-      return this.decider(tool, input, o.scope);
+      if (!scope || !o.tools.includes(tool)) return { allowed: false, path: describePath(input), reason: "tool not offered" };
+      return this.decider(tool, input, scope);
     };
 
     const preToolUse: HookCallback = (input) => {
@@ -282,7 +282,7 @@ export class ClaudeCodeProvider implements AgentProvider {
     const options: Options = {
       pathToClaudeCodeExecutable: o.bin,
       cwd,
-      ...(o.scope ? { additionalDirectories: [o.scope.root] } : {}),
+      ...(scope ? { additionalDirectories: [scope.root] } : {}),
       tools: o.tools,
       disallowedTools: DISALLOWED_TOOLS,
       settingSources: [],

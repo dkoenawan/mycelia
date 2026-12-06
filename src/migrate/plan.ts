@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { AgentItemError, type AgentProvider } from "../ingest/agent/provider.ts";
+import { AgentItemError, NO_ACCESS, type AgentProvider } from "../ingest/agent/provider.ts";
 import { ARCHIVE_CAPTURE_DIR } from "../ingest/asks.ts";
 import { atomicWrite, sha256 } from "../ingest/journal.ts";
 import { gate } from "../ingest/notes.ts";
@@ -59,7 +59,7 @@ function shallowReasons(n: KnowNote, index: ReturnType<typeof readIndex>, vault:
 export async function proposeQuestions(provider: AgentProvider, n: KnowNote, extra = ""): Promise<string[] | null> {
   const built = buildPrompt("plan", (w) => [`The captured item is ${JSON.stringify(`${n.slug}.md`)}. It is an existing note being rewritten.`, "", w("capture", `${n.slug}.md`, `${n.text}${extra}`)]);
   try {
-    const res = await provider.run({ stage: "plan", systemPrompt: built.systemPrompt, userPrompt: built.userPrompt, outputSchema: PLAN_SCHEMA, readScope: null, maxWebSearches: 0, maxTurns: 3, timeoutMs: 300_000 });
+    const res = await provider.run({ stage: "plan", systemPrompt: built.systemPrompt, userPrompt: built.userPrompt, outputSchema: PLAN_SCHEMA, access: NO_ACCESS, maxTurns: 3, timeoutMs: 300_000 });
     const v = validatePlan(res.output ?? parseRawOutput(res.rawText), { canary: built.canary, all: [built.canary, built.blockNonce] });
     if (!v.ok) return null;
     return [...v.value.openQuestions, ...v.value.topics.flatMap((t) => t.questions)].map((q) => dataLine(q, 200)).filter((q) => q !== "");

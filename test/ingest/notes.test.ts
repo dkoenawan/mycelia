@@ -65,10 +65,11 @@ test("single topic: plan, place, draft, review in order; the note lands in its b
     assert.deepEqual(rec?.stageCalls, { plan: 1, place: 1, draft: 1, review: 1 });
     assert.equal(rec?.usage?.["calls"], 4);
     // Containment per stage: plan and review have no tools; place and draft see the vault only.
-    const byStage = Object.fromEntries(ctx.fake.requests.map((r) => [r.stage, r.readScope]));
-    assert.equal(byStage["plan"], null);
-    assert.equal(byStage["review"], null);
-    assert.ok(byStage["place"] && byStage["draft"]);
+    const byStage = Object.fromEntries(ctx.fake.requests.map((r) => [r.stage, r.access.kind]));
+    assert.equal(byStage["plan"], "none");
+    assert.equal(byStage["review"], "none");
+    assert.equal(byStage["place"], "vault");
+    assert.equal(byStage["draft"], "vault");
   } finally { v.done(); }
 });
 
@@ -467,8 +468,8 @@ test("fold: additive over the owner, the earlier version kept in 40-archive/, so
     assert.deepEqual(rec?.resources, [], "no new note");
     const review = ctx.fake.requests.find((r) => r.stage === "review");
     assert.ok(review?.userPrompt.includes("Lines the fold adds:") && review.userPrompt.includes("## Added"), "the reviewer is shown what was added");
-    assert.equal(review?.readScope, null, "and has no tools");
-    assert.equal(ctx.fake.requests.find((r) => r.stage === "fold")?.maxWebSearches, 0, "the fold sees the vault and never the web");
+    assert.equal(review?.access.kind, "none", "and has no tools");
+    assert.notEqual(ctx.fake.requests.find((r) => r.stage === "fold")?.access.kind, "web", "the fold never sees the web");
   } finally { v.done(); }
 });
 
@@ -629,17 +630,13 @@ test("research: a one-line capture, a search with no vault, guarded fetching, an
     assert.equal(rec?.stageCalls?.["search"], 2);
     // The search calls saw a question, not the capture, the vault or the sources.
     for (const r of ctx.fake.requests.filter((q) => q.stage === "search")) {
-      assert.equal(r.readScope, null);
-      assert.equal(r.maxWebSearches, 1);
+      assert.deepEqual(r.access, { kind: "web", maxSearches: 1 });
       assert.equal(r.userPrompt.includes("Toast the bun"), false, "the capture's text never reaches the web");
       assert.equal(/bread-crumb|baking|career|Vault root/.test(r.userPrompt), false, "nor does anything from the vault");
     }
-    // Isolation across the whole run: no call has both, only search has the web, and every vault call has no web.
-    for (const r of ctx.fake.requests) {
-      assert.equal(r.readScope !== null && r.maxWebSearches > 0, false, `${r.stage} has vault and web tools together`);
-      if (r.maxWebSearches > 0) assert.equal(r.stage, "search");
-    }
-    assert.ok(ctx.fake.requests.some((r) => r.readScope !== null), "the same run did give the vault to place and draft");
+    // Isolation across the whole run: only search has the web; the vault went to other calls.
+    for (const r of ctx.fake.requests) if (r.access.kind === "web") assert.equal(r.stage, "search");
+    assert.ok(ctx.fake.requests.some((r) => r.access.kind === "vault"), "the same run did give the vault to another call");
   } finally { v.done(); }
 });
 
