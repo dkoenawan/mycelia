@@ -44,6 +44,11 @@ ingester run. Each entry is one transaction:
   keeps the old name (links keep resolving), the branch is the plan's, the pipeline may not fold
   into another note (that fails the entry and says which note owns the topic), and research may
   send only the entry's `questions:`.
+- Held, the note untouched: the pipeline couldn't make notes that pass (code gate or review, after
+  two revisions of the set). The entry writes the ask a held capture gets,
+  `00-inbox/<date>-migrate-<slug>.md`, with the last findings and the last draft of each note
+  that didn't pass, and its ledger record (`outcome: held`) carries the findings. A rerun the same
+  day rewrites that ask.
 - The old version goes to `40-archive/notes/<slug>-<date>.md` (`-2`, `-3` if taken), byte for byte.
 - Checked before commit, rolled back on any failure: every planned write landed as planned, no link
   that resolved before is broken (wikilinks and `related:`), and the new notes pass `know check`.
@@ -51,7 +56,7 @@ ingester run. Each entry is one transaction:
   recorded is skipped, which is what makes a rerun safe.
 
 `--dry-run` prints each entry's writes and each rewrite's questions, takes no lock, and calls no
-model. `--only <slug>` applies one entry. Exit codes: 0 done, 1 an entry blocked or failed, 2
+model. `--only <slug>` applies one entry. Exit codes: 0 done, 1 an entry held, blocked or failed, 2
 usage, an invalid plan or the ingester can't start, 3 lock held, 4 stopped (model unavailable, or
 a file edited after an interrupted run).
 

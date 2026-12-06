@@ -16,15 +16,24 @@ code before it is used (`src/ingest/stages.ts`). The orchestration is `src/inges
 | 1 | **Plan** | model, no tools | the capture and fetched pages only | One to five topics, each with a title, a scope and the questions a coherent note must answer. Says whether the material is too thin |
 | 2 | **Research** (thin only) | code, with a **search** call that has only web search | screened questions, nothing else | Page URLs; the guarded fetcher reads them. Falls back to the source and marked background |
 | 3 | **Overlap** | code | the vault index | For each topic, the closest existing notes (the `know find` ranking) |
-| 4 | **Place** | model, read-only vault tools | the vault, the branch list, the closest notes | Per topic: **standalone, fold or widen** with a one-line reason, a kind, an existing branch (or none), up to three areas or projects, up to five neighbouring notes |
-| 5a | **Draft** (standalone, widen) | model, read-only vault tools | the capture, the neighbours' scopes, the branch, research pages | A full note: description, scope, six sections, aliases, every claim added beyond the source, open questions |
-| 5b | **Fold** (fold) | model, read-only vault tools | the owner note whole, the capture, research pages | The owner's whole body with the new lines added, contradictions, a scope and `related` |
+| 3b | **Read** | model, only the know reader's tools, its own context | the vault, one question per topic | A cited answer of at most 1,200 characters per topic: what the vault says, and which notes own the topic and its neighbours ([know-reader](know-reader.md)) |
+| 4 | **Place** | model, **no tools** | the reader's answers, the branch list, the closest notes | Per topic: **standalone, fold or widen** with a one-line reason, a kind, an existing branch (or none), up to three areas or projects, up to five neighbouring notes |
+| 5a | **Draft** (standalone, widen) | model, **no tools** | the capture, the reader's answer on its topic, the neighbours' and siblings' scopes, the branch, research pages | A full note: description, scope, six sections, aliases, every claim added beyond the source, open questions |
+| 5b | **Fold** (fold) | model, **no tools** | the owner note whole (read by code), the capture, research pages | The owner's whole body with the new lines added, contradictions, a scope and `related` |
 | 6 | **Gate** | code | the rendered note, or the folded note | `know check` (for a fold, only what it adds), plus a substance floor for new notes; the additive check for folds |
 | 7 | **Review** | model, **no tools**, a separate call | the source, the draft or the added lines, neighbours' scopes | Findings against the standard: unsupported claims, missing content, reliance on the source, overlap, contradiction, scope |
 | 8 | **Revise** | model | the draft and its findings | A new full draft or body. At most twice |
 
-Steps 5 to 8 run per note. No call has both the vault and the web (ADR-0006 amendment): plan,
-search and review have no vault; place, fold and draft have no web.
+A capture's new notes are drafted and checked **as one set** (#66): each draft is gated on its own
+against the vault, then the set is checked together. When two siblings overlap (`know check`'s
+overlap rule), the broader one is revised with the other's scope as its boundary, and both if the
+same pair overlaps again. A note that passed review stays passed unless the set check reopens it.
+Nothing is accepted until every note of the set passes, and the two revisions are the set's.
+Folds run per owner after the set.
+
+Only the read stage sees the vault, and only through the know tools; only the search stage sees
+the web (ADR-0006 amendment, ADR-0011 amendment). Each call's access is one value checked against
+a stage table, so no call can have both. Every other call has no tools.
 
 ## Rules the code enforces
 
@@ -49,8 +58,10 @@ search and review have no vault; place, fold and draft have no web.
   `00-inbox/<date>-ask-<kind>-<owner>.md` and holds what to decide.
 - **Never a lite note.** The gate fails a note whose sections hold fewer than 1,200 characters
   in all, or any section under 60. After the first draft and two revisions still failing, the
-  capture is held with an ask carrying the last findings (`ingest_reason: review-failed`).
-  `know check` problems count as findings.
+  capture is held with an ask carrying the last findings and the last draft of each note that
+  didn't pass, and the ledger record carries the findings. The reason is `check-failed` when only
+  the code gate failed (`know check`, the substance floor, a sibling overlap) and `review-failed`
+  when a review did. A note is as long as its topic needs: there is no token budget.
 - **Too thin: research.** If the plan says the material can't carry a coherent note, code
   researches it (`src/ingest/research.ts`), per topic:
   1. Each question is **screened** first. One with an email address, an IP address, a URL with
@@ -97,15 +108,15 @@ the write set. Any failure rolls every file back together.
 
 Canary and block nonces per call; untrusted blocks with defanged markers; validators reject
 nonces and canaries in text; the sanitiser renders model text inert; no egress from the agent;
-write-set check; hash-guarded rollback. The review call gets the same treatment, and has no tools.
-The place and draft calls keep the `Read`, `Glob` and `Grep` policy of ADR-0006: the know reader
-tools (#51's spike) were not swapped in, because that needs the provider's init-message guard
-and hook changed and a live run was not possible here.
+write-set check; hash-guarded rollback. No call has Read, Glob or Grep (#66): the reader call's
+tools are the in-process know server's, which only serve notes inside the vault's resources,
+areas and projects (hidden, excluded and symlinked paths never appear), and the provider stops a
+call whose init message offers any other tool or MCP server.
 
 ## Limits and ledger
 
 - At most 10 items per run, and no new item after 40 minutes, as before.
-- Per call: plan 3 turns / 5 min, search 4 / 90 s, place 20 / 10 min, fold 20 / 15 min, draft
+- Per call: plan 3 turns / 5 min, search 4 / 90 s, read 30 / 10 min, place 20 / 10 min, fold 20 / 15 min, draft
   20 / 15 min, review 3 / 10 min (`STAGE_LIMITS`).
 - Each item's ledger record carries `usage` summed over every call, search calls included
   (tokens, cost, `calls`), `stageCalls`, `resources` (every note), `asksRaised`, `scopes` (the
@@ -117,8 +128,8 @@ and hook changed and a live run was not possible here.
 `mycelia know migrate apply` runs this pipeline on notes that already exist, in the same lock,
 journal and ledger (items are `migrate:<slug>`): see [know-migrate](know-migrate.md). The pipeline
 differs only by `ComposeInput.migrate`: the plan's branch is used and the first note keeps the old
-name, a `fold` decision fails the entry, and `removed` notes are left out of the index so a note
-isn't judged against its own earlier version. After a rollback at session start the vault index is
+name, a `fold` decision fails the entry, and `removed` notes are left out of the index and of the
+reader's view so a note isn't judged against its own earlier version. After a rollback at session start the vault index is
 rebuilt, because it was built before the rollback undid files.
 
 ## What isn't verified
