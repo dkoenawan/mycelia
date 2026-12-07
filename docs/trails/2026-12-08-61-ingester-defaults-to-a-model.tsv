@@ -1,0 +1,6 @@
+ts	phase	decision	why	evidence	result
+2026-12-08T00:00:00Z	start	goal: issue #61, ingester picks its model; stop at verified, PR for maintainer	unattended trellis run on branch trellis/61-*	issue #61	open
+2026-12-08T00:00:00Z	design	resolveModel(explicit, env): option, then ANTHROPIC_MODEL, then "sonnet"; blank counts as unset; passed as options.model	issue prescribes this order; the SDK default (Fable 5.2) needs usage credits; alias sonnet matches the issue and the pstack rule	src/ingest/agent/claude-code.ts	done
+2026-12-08T00:00:00Z	assume	kept a constructor option `model` and a module-level DEFAULT_MODEL, no per-call model on AgentRequest	all callers construct the provider with no args; smallest change	src/ingest/cli.ts, src/migrate/cli.ts, src/goals/adapters/session.ts	assumed
+2026-12-08T00:00:00Z	verify	task check:node	gate	478 pass, 0 fail, incl. new order test	green
+2026-12-08T00:00:00Z	not-done	live Sonnet call and cron-line cleanup (drop ANTHROPIC_MODEL stopgap) after deploy	no interactive credentials; cron is outside the repo	issue stopgap section	open: operator
