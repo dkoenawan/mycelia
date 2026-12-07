@@ -2,10 +2,12 @@
 
 > Built by `skills/close/scripts/findings-index.sh`. Don't edit by hand.
 
-**3** decision · **5** risk · **0** learning · **0** trellis
+**4** decision · **6** risk · **0** learning · **0** trellis
 
 | Date | Type | Finding | PR |
 |---|---|---|---|
+| 2026-12-07 | risk | [Focus draft is a carry-over, not a judgment, until the retro exists](2026-12-07-38-draft-is-deterministic.md) | "#70" |
+| 2026-12-07 | decision | [Confirmed quarterly focus lives in 01-vision beside the year goals](2026-12-07-38-focus-record-location.md) | "#70" |
 | 2026-12-03 | risk | [know migrate is verified only on a fictional vault with a fake model](2026-12-03-54-migrate-unverified-on-real-vault.md) | "#60" |
 | 2026-12-02 | risk | [Substance-gate thresholds and the new prompts are untested against a real model](2026-12-02-52-gate-thresholds-unmeasured.md) | "#58" |
 | 2026-12-02 | risk | [Live WebSearch under the SDK isolation is unverified; research may silently fall back](2026-12-02-53-live-websearch-unverified.md) | "#59" |
