@@ -135,6 +135,14 @@ npx mycelia goals sign-off 2027     # make the draft 2027's goals, in 01-vision/
 npx mycelia goals validate <path>   # check a note: errors, warnings and what it found
 ```
 
+Each quarter, choose which pillars and secondary goals are in **focus**, **maintain**ed or
+**paused** (paused is a choice, never a failure). The agent drafts it; you confirm it:
+
+```bash
+npx mycelia focus draft 2027-q1     # proposal in 00-inbox/2027-q1-focus.md
+npx mycelia focus confirm 2027-q1   # make it the quarter's focus, in 01-vision/ ([reference](docs/reference/quarterly-focus.md))
+```
+
 **Needs:** Node.js 22.18 or later (`task deps:node`), and for the session, Claude Code
 installed and logged in. The session's agent can only save the draft; it can't write
 anywhere else, and nothing writes to `20-areas/`.

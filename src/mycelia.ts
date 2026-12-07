@@ -22,6 +22,7 @@ export interface GroupEntry {
 
 export const GROUPS: Readonly<Record<string, GroupEntry>> = {
   goals: { summary: "year goals: validate, session, save-draft, sign-off", load: () => import("./goals/cli.ts") },
+  focus: { summary: "quarterly focus: draft, confirm, show", load: () => import("./focus/cli.ts") },
   know: { summary: "knowledge notes: check, hubs, and the bounded reader (map, find, near, open)", load: () => import("./know/cli.ts") },
 };
 
