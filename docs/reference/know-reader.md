@@ -1,42 +1,55 @@
-# Reference: the bounded vault reader
+# Reference: the vault reader
 
-`mycelia know map | find | near | open` read the knowledge index (resources, areas and
-projects) through hard caps and a session budget, so an agent can look things up without
-bulk-reading the vault. Built for #51 as part of #49; the structure it reads is in
-[note-format.md](note-format.md) and [ADR-0011](../adr/0011-note-standard-and-resource-structure.md).
+Vault knowledge reaches an agent as **short, cited answers**, never as bulk reads. One reader call
+(`mycelia know ask`, and the pipeline's `read` stage) runs in its own context with the four reader
+tools below as its only tools, reads as much as a question needs, and returns at most 1,200
+characters per answer with the notes it relied on. However large the vault or a note is, the
+caller's context only grows by the answer. Built for #51 and #66 as part of #49; the structure it
+reads is in [note-format.md](note-format.md) and
+[ADR-0011](../adr/0011-note-standard-and-resource-structure.md) (and its #66 amendment).
 
-## Commands
+## Asking
+
+```bash
+npx mycelia know ask "how is a sourdough starter kept between bakes?"
+```
+
+prints the answer and then one line per cited note (`- slug (heading)`). Exit codes: 0 answered
+with at least one cited note, 1 the vault has nothing on it or the answer was refused, 2 usage,
+4 the model is unavailable.
+
+Code bounds the call, not a prompt (`src/know/application/ask.ts`):
+
+- One provider call, stage `read`, the only stage whose access may be the vault, and only as the
+  in-process `know` server's tools (`map`, `find`, `near`, `open`). No Read, Glob, Grep, web or
+  any other tool. The Claude Code provider stops the call if its init message offers anything else.
+- At most 12 questions a call, 30 turns and 10 minutes.
+- Each answer is at most 1,200 characters, with at most 8 citations. Every cited slug must name a
+  note the reader's tools could see; an unknown slug, a missing or extra answer, a wrong canary or
+  a nonce in the text rejects the whole answer.
+- There is no session budget and no per-note cap inside the reader: what keeps a caller's context
+  small is that it gets the answer, not the reads.
+
+The ingest pipeline asks one question per planned topic before placing it, and gives the answers
+to place and draft as data ([ingest-pipeline.md](ingest-pipeline.md)).
+
+## The reader's tools
+
+Also runnable one call at a time, for a person or a test (`mycelia know map | find | near | open`).
 
 | Command | Returns | Cap (tokens) |
 |---|---|---|
 | `map [l1]` | Subjects (L1) and their topics (L2) with labels of at most 8 words. With a subject, that subject's topics and counts. No note text | 2,500 |
 | `find "words"` | Up to 8 results, one line each: `slug \| branch \| description \| matched field`. Searches bodies, never returns them | 500 |
 | `near slug` | One hop, typed: `parent`, `sibling` (or `child` for a hub), `related` (the `related:` slugs), `link` (wikilinks in the note) | 500 |
-| `open slug [heading]` | The note, or one section with a heading. A note over the cap returns its outline and first section | 2,500 |
+| `open slug [heading]` | The note whole, or one section with a heading (up to the 256 KB read limit) | none |
 
 Tokens are characters / 4, counted in Unicode code points. The cap applies to the **final
-text**, including the budget line. A reply that had to be cut ends with
-`[truncated: reply capped at N tokens]`.
+text**. A reply that had to be cut ends with `[truncated: reply capped at N tokens]`.
 
 A label is the hub's `description`, cut to 8 words, or the folder name when there is no hub.
-`near` and `open` accept an alias in place of the slug.
-
-## Session budget
-
-Every reply draws on one budget: **12,000 tokens and 5 opens**. This is enforced in code
-(`src/know/application/reader.ts`), not in a prompt.
-
-- Each reply ends with `[budget: N tokens left, M opens left]`.
-- `open` on something already opened returns `already opened`, and costs no open. A note and
-  a heading of it are separate keys, so reading a section of a note whose outline came back
-  costs one more open.
-- At the limit (fewer than 40 tokens left, or no opens left) every command replies *"Session
-  budget used up … Answer from what you have, or state what is missing."* and appends the
-  refused command to `.state/know/misses.jsonl` (`ts`, `session`, `command`, `arg`).
-- In the CLI, `--session <id>` (or `MYCELIA_KNOW_SESSION`) keeps the budget across calls in
-  `.state/know/sessions/<id>.json`. An id is letters, digits, `.`, `_`, `-`, at most 64
-  characters. **Without an id each call starts a fresh budget**, so an agent must pass one.
-- Exit codes: 0 answered, 1 nothing found or the limit hit, 2 usage error.
+`near` and `open` accept an alias in place of the slug. Exit codes: 0 answered, 1 nothing found,
+2 usage error.
 
 ## Ranking
 
@@ -59,14 +72,14 @@ expected note must be in the top 3 for at least 90%. The result is printed in th
   read inside the checkout, as in ADR-0006. A note is read up to 256 KB.
 - **Results are data.** Slugs, descriptions, labels and headings are cut to one line, with
   control, bidirectional and zero-width characters removed, and capped in length. A line that
-  starts like the reader's own `[budget` or `[truncated` is escaped, so a note can't forge
-  them. Note text from `open` has invisible characters removed and the same escaping.
+  starts like the reader's own `[truncated` is escaped, so a note can't forge it. Note text from `open` has invisible characters removed and the same escaping.
 - `map`, `find` and `near` never print body text. `open` is the only command that does.
 
-## As SDK tools (spike)
+## As SDK tools
 
-`src/know/adapters/sdk-tools.ts` serves the same four functions as in-process tools
-(`createSdkMcpServer`), one budget per server. See
-[the spike's findings](../research/know-reader-as-sdk-tools.md).
+`src/know/adapters/sdk-tools.ts` serves the four tools in-process (`createSdkMcpServer`), over
+the index the call's vault access allows. It was a spike in #51
+([findings](../research/know-reader-as-sdk-tools.md)); #65 and #66 made it the reader call's
+only tools.
 
-Origin: #51, #54
+Origin: #51, #54, #65, #66

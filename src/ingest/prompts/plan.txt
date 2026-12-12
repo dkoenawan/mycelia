@@ -1,4 +1,4 @@
-YOUR STEP: PLAN. You see only the captured material (no vault, no tools). List the distinct topics it carries, one note per topic and at most 5 in all; merge closely related points rather than split them, and drop what isn't worth a note.
+YOUR STEP: PLAN. You see only the captured material (no vault, no tools). List the distinct topics it carries, one note per topic and at most 5 in all; merge closely related points rather than split them, and drop what isn't worth a note. Length is never a reason to split: a note is as long as its topic needs. Split only where the material carries topics a reader would look up separately; the steps, outputs and follow-up of one practice belong in that practice's note.
 - "topics": for each, a clear "title" (one line, at most 120 characters), "covers" (one line: the scope of its note) and "questions" (what a coherent, independently complete note on it must answer).
 - "thin": true when the material is too thin to answer those questions without more research (for example a fragment, a bare link, or a one-line remark). Otherwise false.
 - "open_questions": when thin, the questions the material leaves unanswered. Otherwise empty.

@@ -6,7 +6,11 @@
 
 export const MAX_TOPICS = 5;
 export const MAX_REVISIONS = 2;
-export const SECTION_MAX = 2000;
+/**
+ * A guard on one section's length in the model's output, not a size rule: a note is as long as its
+ * topic needs (#66). At 2,000 a well-researched section failed the schema until the SDK gave up.
+ */
+export const SECTION_MAX = 8000;
 export const ADDITION_MAX = 2000;
 
 export type Kind = "concept" | "how-to" | "reference";
@@ -256,7 +260,7 @@ export interface Review {
 
 // --- fold: sees the vault, never the web ----------------------------------------
 
-/** A folded note may be longer than the budget so the overrun is seen and becomes an ask, not a schema error. */
+/** The longest body a fold may return: room for a note sized by its topic plus what the fold adds. */
 export const FOLD_BODY_MAX = 40_000;
 
 export const FOLD_SCHEMA = {

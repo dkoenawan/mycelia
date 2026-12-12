@@ -111,7 +111,8 @@ test("target index: lists area and project notes, keeps unparseable ones, leaves
     assert.equal(idx.excluded, 1);
     assert.equal(idx.warnings.length, 2);
     assert.equal(idx.bySlug("CAREER")?.relPath, "20-areas/career.md");
-    const scope = idx.readScope();
+    const scope = idx.vaultAccess();
+    assert.equal(scope.kind, "vault");
     assert.equal(scope.root, v.root);
     assert.deepEqual(scope.excluded, ["control", ".state", "node_modules"].map((d) => path.join(v.root, d)));
   } finally { v.done(); }

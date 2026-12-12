@@ -58,6 +58,8 @@ export interface Script {
   fold?: (note: string, attempt: number, req: AgentRequest) => { body?: string; contradictions?: { existing: string; added: string }[]; scope?: string; related?: string[]; background?: string[] };
   /** URLs a search finds (default none). */
   search?: (query: string, req: AgentRequest) => string[];
+  /** The reader's answer to one question, by its text (default: the vault has nothing on it). */
+  read?: (question: string, req: AgentRequest) => { answer: string; cites?: { slug: string; heading?: string }[] };
   /** Usage reported with every answer (tokens, cost), to test the ledger. */
   usage?: Record<string, number>;
   /** Replace a stage's answer entirely. */
@@ -95,6 +97,10 @@ export function staged(script: Script = {}): FakeResponder {
       case "search": {
         const query = /<<<UNTRUSTED-[0-9a-f]+ source="question"[^\n]*>>>\n([\s\S]*?)\n<<<END/.exec(req.userPrompt)?.[1] ?? "";
         return structured({ canary, urls: script.search?.(query, req) ?? [] });
+      }
+      case "read": {
+        const qs = [...req.userPrompt.matchAll(/source="question" name="([^"]*)">>>\n([\s\S]*?)\n<<<END/g)];
+        return structured({ canary, answers: qs.map((m) => ({ id: m[1], cites: [], ...(script.read?.(m[2] ?? "", req) ?? { answer: `No note covers ${m[2] ?? ""}.` }) })) });
       }
       case "place":
         return structured({

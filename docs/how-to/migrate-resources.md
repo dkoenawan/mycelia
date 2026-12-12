@@ -115,9 +115,11 @@ earlier version in `40-archive/notes/<slug>-<date>.md` side by side. The new not
 complete on its own, keep its name, and every link that pointed at it still resolves.
 
 If not:
-- `FAILED ... (the pipeline held it ...)`: the note didn't pass review three times, or research
-  found nothing and the draft was too thin. Nothing was written. Add what the note lacks to the
-  source (the capture, or the note itself, then `plan` again) or change its action.
+- `HELD ... see 00-inbox/<date>-migrate-<slug>.md`: the notes didn't pass the check or review
+  after two revisions, or research found nothing and the draft was too thin. The note is
+  untouched. The ask lists the findings and holds the last drafts: add what the note lacks to the
+  source (the capture, or the note itself, then `plan` again), or change its action, then delete
+  the ask.
 - `another note owns "..."`: the topic belongs to a note that exists. Change the entry to `merge` or `retire`.
 - `BLOCKED ... changed after the plan was made`: you edited the note; run `plan` again.
 - `BLOCKED ... links to [[x]]`: set `redirect:` or leave the note.
@@ -128,14 +130,14 @@ If not:
 npx mycelia know migrate apply
 ```
 
-Good: every entry reads `ok`, and the last lines are `N applied, ... 0 blocked, 0 failed`.
+Good: every entry reads `ok`, and the last lines are `N applied, ... 0 held, 0 blocked, 0 failed`.
 Entries run in a fixed order: retires, moves, then the model's work, then merges.
 
 It is safe to stop (Ctrl-C, or the machine going away) and run it again. An entry that was cut
 off is rolled back when the next run starts, finished entries are skipped, and the final vault is
 the one an uninterrupted run gives. If the rerun reports `files changed since the interrupted
 run`, you edited a file the cut-off entry touched; put it back or finish the edit, then run again.
-Exit codes: 0 done, 1 some entry blocked or failed (the rest ran), 2 the plan or the setup is
+Exit codes: 0 done, 1 some entry held, blocked or failed (the rest ran), 2 the plan or the setup is
 wrong, 3 the ingester holds its lock (wait, or do step 2), 4 stopped.
 
 ## 8. Rebuild the hubs and check
