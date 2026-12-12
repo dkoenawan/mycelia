@@ -1,5 +1,5 @@
-// Spike check (#51): the four readers served as in-process SDK tools answer
-// over the MCP protocol, share one budget, and carry their caps with them.
+// The four readers served as in-process SDK tools (#65, #66) answer over the MCP
+// protocol; they are the reader call's only tools.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -7,12 +7,12 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { tempVault } from "../helpers/vault.ts";
 import { readIndex } from "../../src/know/adapters/disk.ts";
 import { createKnowServer, SERVER_NAME } from "../../src/know/adapters/sdk-tools.ts";
-import { KnowReader, newSession } from "../../src/know/application/reader.ts";
+import { KnowReader } from "../../src/know/application/reader.ts";
 import { corpusFiles } from "./corpus.ts";
 
 async function connect(): Promise<{ client: Client; done: () => Promise<void> }> {
   const v = tempVault(corpusFiles());
-  const cfg = createKnowServer(new KnowReader(readIndex(v.root), newSession()));
+  const cfg = createKnowServer(new KnowReader(readIndex(v.root)));
   assert.equal(cfg.type, "sdk");
   assert.equal(cfg.name, SERVER_NAME);
   const [a, b] = InMemoryTransport.createLinkedPair();
@@ -33,15 +33,13 @@ test("the server lists map, find, near and open, and each answers", async () => 
   assert.match(text(await client.callTool({ name: "near", arguments: { slug: "loaf-shaping" } })), /parent: bread/);
   const opened = await client.callTool({ name: "open", arguments: { slug: "oven-steam" } });
   assert.match(text(opened), /Preheat a dutch oven/);
-  assert.match(text(await client.callTool({ name: "open", arguments: { slug: "oven-steam" } })), /already opened/);
   await done();
 });
 
-test("the budget is shared across tools, and a refusal is an error result", async () => {
+test("a miss is an error result", async () => {
   const { client, done } = await connect();
-  for (const s of ["oven-steam", "loaf-shaping", "bread-scoring", "pie-crust", "composting"]) await client.callTool({ name: "open", arguments: { slug: s } });
-  const r = await client.callTool({ name: "find", arguments: { words: "tomato" } });
+  const r = await client.callTool({ name: "open", arguments: { slug: "no-such-note" } });
   assert.equal((r as { isError?: boolean }).isError, true);
-  assert.match(text(r), /state what is missing/i);
+  assert.match(text(r), /Use find/);
   await done();
 });

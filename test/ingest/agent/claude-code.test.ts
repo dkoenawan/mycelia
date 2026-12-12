@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ClaudeCodeProvider, MSG_NOT_FOUND, MSG_NOT_LOGGED_IN, classifyFault, rateLimitDetail, searchBudget } from "../../../src/ingest/agent/claude-code.ts";
+import { ClaudeCodeProvider, MSG_NOT_FOUND, MSG_NOT_LOGGED_IN, DEFAULT_MODEL, classifyFault, resolveModel, rateLimitDetail, searchBudget } from "../../../src/ingest/agent/claude-code.ts";
 import { ProviderNotReady } from "../../../src/ingest/agent/provider.ts";
 import { FakeProvider, structured } from "../../../src/ingest/agent/fake.ts";
 
@@ -66,7 +66,7 @@ test("classifyFault separates infrastructure faults from item errors", () => {
 
 test("FakeProvider returns canned results and records requests", async () => {
   const fake = new FakeProvider((_req, n) => structured({ n }));
-  const req = { stage: "plan" as const, systemPrompt: "s", userPrompt: "u", outputSchema: {}, readScope: { root: "/", excluded: [] }, maxWebSearches: 0, maxTurns: 1, timeoutMs: 1 };
+  const req = { stage: "plan" as const, systemPrompt: "s", userPrompt: "u", outputSchema: {}, access: { kind: "none" as const }, maxTurns: 1, timeoutMs: 1 };
   assert.deepEqual((await fake.run(req)).output, { n: 1 });
   assert.deepEqual((await fake.run(req)).output, { n: 2 });
   assert.equal(fake.requests.length, 2);
@@ -88,4 +88,12 @@ test("a web search counts once, though the hook and the permission callback both
   assert.equal(take("toolu_b"), false, "a second search is over budget");
   assert.equal(take("toolu_b"), false);
   assert.equal(searchBudget(0)("toolu_c"), false);
+});
+
+test("the model resolves: explicit option, then ANTHROPIC_MODEL, then sonnet (#61)", () => {
+  assert.equal(DEFAULT_MODEL, "sonnet");
+  assert.equal(resolveModel("opus", { ANTHROPIC_MODEL: "haiku" }), "opus");
+  assert.equal(resolveModel(undefined, { ANTHROPIC_MODEL: "haiku" }), "haiku");
+  assert.equal(resolveModel(undefined, {}), "sonnet");
+  assert.equal(resolveModel("", { ANTHROPIC_MODEL: " " }), "sonnet");
 });

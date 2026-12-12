@@ -6,6 +6,11 @@ status: accepted
 deciders: [operator]
 ---
 
+> **Amended (#66, 2026-12-06):** vault reading goes through a reader call, notes are sized by
+> topic rather than a token limit, a source's notes are drafted and checked as a set, and held
+> work keeps its findings and draft. See [the amendment](#amendment-a-reader-call-and-notes-sized-by-topic-66)
+> below; the 2,500-token limit in the outcome is withdrawn.
+
 ## Context
 
 Resource notes are shallow, don't stand alone, overlap, and sit in one flat folder, so an
@@ -64,6 +69,68 @@ ADR-0006's journal, rollback, ledger and gate are unchanged and still govern wri
 - **New constraints:** `know check` is the gate for resource notes; hubs are edited only
   outside their markers; `VaultIndex` ignores `node_modules`, so its files never take
   vault names.
+
+## Amendment: a reader call, and notes sized by topic (#66)
+
+Date: 2026-12-06. Folds in #65.
+
+### Evidence
+
+A real `know migrate apply` showed the 2,500-token limit discarding good work:
+
+- A rebuilt note's body was 1,866 tokens. The `## Sources` list that code renders added 608 and the
+  frontmatter 163, so the file was 2,639 tokens. The drafter can only shorten the body, so all three
+  attempts failed the size check, the review never ran, and the entry was recorded as
+  `review-failed`. Most entries of that run failed this way.
+- A source with two topics: the main note passed on its third attempt and was frozen, still holding
+  part of its sibling's topic. The sibling then failed the overlap check against it three times
+  (similarity 0.65), and could never pass, because only the frozen note could change.
+- A held migrate entry kept only its hold reason. The findings and the drafts were dropped, and no
+  inbox ask was written.
+
+The limit was a guess. It was sized so one `know open` (cap 2,500) returned a whole note and a
+session (12,000 tokens, 5 opens) read about five. Its real job was to stop an agent's context
+filling with vault text. A separate reader protects that context without limiting the knowledge.
+
+### Decision
+
+- **Vault reading is a reader call.** A pipeline call that needs vault knowledge doesn't get vault
+  tools. Code first asks the reader: one provider call (stage `read`) in its own context whose only
+  tools are `know map | find | near | open`, served in-process (`src/know/adapters/sdk-tools.ts`).
+  It returns short answers, each citing the notes it relied on. Code caps each answer's length,
+  checks that every cited slug is a note, and passes the answers to plan-driven calls as data.
+  What is bounded is what comes back (the answer cap) and the reader's own spend (turns and a
+  timeout), not note size and not each tool reply. A note whose exact text a call needs (the owner
+  of a fold) is read by code and passed in. People and agents outside the pipeline use the same
+  reader through `mycelia know ask "<question>"`. The session budget (12,000 tokens, 5 opens) and
+  `--session` are withdrawn; `map`, `find` and `near` keep their result-count caps.
+- **Tool access is a type.** A provider request carries one `Access`: `none`, `vault` (allowed
+  only for the `read` stage) or `web` (allowed only for the `search` stage). A request with both
+  can't be written, so the isolation rule of the ADR-0006 amendment ("no call has both vault tools
+  and web tools") holds by construction; every provider also checks the stage table. Plan, place,
+  draft, fold and review have no tools. Raw `Read`, `Glob` and `Grep` are offered to no call.
+- **Notes are sized by topic.** A note is one topic, complete. `know check`, the draft gate and
+  the fold have no token limit, and `know migrate plan` no longer proposes a split for length;
+  several notes come from the plan step finding several topics. The 256 KB read limit
+  (ADR-0006) stays as a guard against runaway files.
+- **A source's notes are a set.** The plan gives each topic what it covers and what it leaves to
+  the others. Every topic is drafted, each draft is gated and reviewed, then the set is checked
+  together. An overlap between two of them is revised in the note it sits in (the one whose draft
+  is closer to the other's planned topic), with the other's scope as its boundary. Nothing is
+  accepted until the whole set passes, and the revision limit applies to the set.
+- **Holds keep their work.** A set that still fails holds as `check-failed` when the code gate
+  failed and `review-failed` when the review did. `know migrate apply` writes the same inbox ask a
+  held capture gets, with the findings, keeps the last drafts beside it, and records the findings
+  in the ledger. A held entry is skipped until its ask is deleted.
+
+### Consequences
+
+- **Now easier:** long, complete notes land; a two-topic source can't deadlock on its own first
+  note; the operator sees why an entry was held and what was drafted.
+- **Now harder:** one more model call per capture that has notes to read (the reader); no note
+  length is enforced, so a runaway note is caught by review, not by a number.
+- **Revisit** if reviews often report content the reader should have found (`missing-content`
+  about notes the vault holds), or if the reader's cost per capture passes the draft's.
 
 ## Revisit Conditions
 

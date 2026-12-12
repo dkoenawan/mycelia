@@ -39,9 +39,14 @@ function trimUrl(u: string): string {
   return u.replace(/[.,;:!?]+$/, "");
 }
 
+/** Apply `fn` to the parts of Markdown text outside fenced blocks and inline code spans. */
+function outsideCode(text: string, fn: (s: string) => string): string {
+  return text.split(/(^```[^\n]*\n[\s\S]*?^```[ \t]*$|`[^`\n]+`)/m).map((part, n) => (n % 2 === 1 ? part : fn(part))).join("");
+}
+
 /**
  * Sanitise model text (DES-013): strip control/format characters, escape
- * wikilinks and embeds, escape "<", and de-link every URL that isn't one of
+ * wikilinks and embeds, escape "<" (outside code), and de-link every URL that isn't one of
  * the item's own extracted URLs (bare ones become inert code spans).
  */
 export function sanitize(text: string, allowedUrls: readonly string[], opts: { singleLine?: boolean } = {}): string {
@@ -49,8 +54,9 @@ export function sanitize(text: string, allowedUrls: readonly string[], opts: { s
   // Private-use characters are removed too; one of them is the placeholder below.
   let t = text.replace(/\r\n?/g, "\n").replace(/[\p{Cf}\p{Co}]|(?![\n\t])\p{Cc}/gu, "");
   if (opts.singleLine) t = t.replace(/\s+/g, " ").trim();
-  t = t.replace(/\[\[/g, "\\[\\[").replace(/!\[/g, "!\\[");
-  t = t.replace(/</g, "&lt;");
+  // Outside code only: inside a code span or fence `<` and `[[` are already inert, and an escape
+  // there renders literally (a reviewer failed a note for `run &lt;name>`, #66 real-sample run).
+  t = outsideCode(t, (s) => s.replace(/\[\[/g, "\\[\\[").replace(/!\[/g, "!\\[").replace(/</g, "&lt;"));
   // Reference-style definitions ("[x]: url") are broken so their URL is treated as bare text.
   t = t.replace(/^(\s{0,3})\[([^\]\n]+)\]:/gm, "$1\\[$2]:");
   const kept: string[] = [];
@@ -108,7 +114,9 @@ export function scopeLine(i: Pick<NoteInput, "covers" | "leavesOut">): string {
 
 /** Section text: sanitised, and headings neutralised so model text can't add or fake a section. */
 function sectionText(text: string, urls: readonly string[]): string {
-  return sanitize(text, urls).trim().replace(/^( {0,3})#/gm, "$1\\#");
+  // A model that double-escapes newlines in JSON leaves literal "\n" and one run-on line (#66 real-sample run).
+  const lines = text.includes("\n") ? text : text.replace(/\\n/g, "\n");
+  return sanitize(lines, urls).trim().replace(/^( {0,3})#/gm, "$1\\#");
 }
 
 export function renderNote(n: NoteInput): string {

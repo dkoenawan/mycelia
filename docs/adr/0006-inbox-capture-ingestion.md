@@ -125,8 +125,8 @@ tools.
 - The daily capture volume regularly exceeding the 10-item cap (#16).
 - Operators wanting resource notes versioned, which would reopen ADR-0002.
 - A stored injection observed in practice (instructions planted in an earlier capture
-  or archived original): narrow `readScope()` to exclude `00-inbox/capture/` and
-  `40-archive/capture/`.
+  or archived original): narrow the reader's vault access (`vaultAccess()`) to exclude
+  `00-inbox/capture/` and `40-archive/capture/`.
 
 ## Amendment: research and folding (#53)
 
@@ -138,9 +138,12 @@ Additions, none of which loosens a layer above.
   capture text, no sources. The call that reads the vault (place, fold, draft) never has the web.
   This keeps private notes off the network even if a capture is hostile: an injected instruction
   can't read a note and send it anywhere, because the call that reads and the call that sends are
-  different calls with different tools. `assertIsolated` in `src/ingest/agent/provider.ts` refuses
-  any request that asks for both, in every provider, and `test/ingest/research.test.ts` and
-  `test/ingest/notes.test.ts` prove it over a whole run.
+  different calls with different tools. A request's tool access is one `Access` value in
+  `src/ingest/agent/provider.ts` (none, vault or web), so a request for both can't be written, and
+  every provider refuses vault access outside the `read` stage and web access outside `search`
+  (#66, which also moved vault reading out of place, fold and draft into a reader call;
+  ADR-0011's amendment). `test/ingest/research.test.ts` and `test/ingest/notes.test.ts` prove it
+  over a whole run.
 - **Queries are screened before anything is sent.** Code drops a query that contains an email
   address, an IP address, a URL with credentials, a filesystem path, or any term of the local
   block list (`control/research.local.yaml`, default empty; the agent can't read `control/`). The
@@ -154,8 +157,9 @@ Additions, none of which loosens a layer above.
 - **A fold edits an existing note, additively.** The model returns the note's body; code builds
   the frontmatter (only `updated`, `scope` and `related` may change), checks that every existing
   line survives unchanged and in order, sanitises every added line, keeps the earlier version in
-  `40-archive/notes/`, and refuses a note whose `type` is `feedback`. A contradiction, or a fold
-  over the 2,500-token budget, becomes an ask and the note is untouched. The write-set check now
+  `40-archive/notes/`, and refuses a note whose `type` is `feedback`. A contradiction becomes an
+  ask and the note is untouched. (A fold over 2,500 tokens was an ask too, until #66 withdrew the
+  token limit; ADR-0011's amendment.) The write-set check now
   allows exactly the owner and its archived copy, and the post-apply check re-verifies both.
 
 The worst case in "Worst case accepted" grows by one item: a successful injection into a

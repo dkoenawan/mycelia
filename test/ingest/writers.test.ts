@@ -49,6 +49,24 @@ test("sanitiser: no live wikilinks, embeds, HTML, or links to URLs not in the it
   assert.equal(sanitize("a\nb   c", [], { singleLine: true }), "a b c");
 });
 
+test("sanitiser: inside code `<` and `[[` stay as written, because there they are already inert (#66)", () => {
+  const s = sanitize("Run `tool <name>` then:\n```\nHost <name>\n  echo [[x]]\n```\nOutside <b> and [[y]].", []);
+  assert.ok(s.includes("`tool <name>`"));
+  assert.ok(s.includes("Host <name>\n  echo [[x]]"));
+  assert.ok(s.includes("Outside &lt;b> and \\[\\[y]]."));
+  assert.equal(parseWikilinks(s).length, 0);
+});
+
+test("note template: a section whose newlines came back as literal \\n gets real line breaks (#66)", () => {
+  const out = renderNote({
+    slug: "x", date: "2026-10-01", kind: "concept", description: "d", covers: "c", leavesOut: [], aliases: [],
+    sections: { what_it_is: "First paragraph.\\n\\nSecond paragraph.", why_it_matters: "Has a real\nbreak and a literal \\n kept." },
+    background: [], links: [], related: [], targets: [], archivedLinkTarget: "a", urls: [],
+  });
+  assert.ok(out.includes("First paragraph.\n\nSecond paragraph."));
+  assert.ok(out.includes("a literal \\n kept."));
+});
+
 test("note template: frontmatter, sections, links by branch, sources and marked background (#52)", () => {
   const out = renderNote({
     slug: "designing-agentic-workflows", date: "2026-10-01", kind: "concept", description: "A guide: agents", covers: "designing workflows for agents",

@@ -56,8 +56,8 @@ test("the answerer sees the note and the questions only; the marker never sees t
   const m = await markAnswers(fake, qs, a.answers);
   assert.deepEqual(m.marks, [{ verdict: "correct", reason: "ok" }]);
   const [ans, mark] = fake.requests;
-  assert.ok(ans?.userPrompt.includes("THE NOTE TEXT") && ans.readScope === null && ans.maxWebSearches === 0);
-  assert.ok(mark && !mark.userPrompt.includes("THE NOTE TEXT") && mark.readScope === null);
+  assert.ok(ans?.userPrompt.includes("THE NOTE TEXT") && ans.access.kind === "none");
+  assert.ok(mark && !mark.userPrompt.includes("THE NOTE TEXT") && mark.access.kind === "none");
 });
 
 test("a topic capture asks for questions about the concept, a source capture from the text", async () => {
@@ -74,7 +74,7 @@ test("the old-format arm uses the old prompt, with no vault tools, and renders s
   const r = await oldFormatNote(new Meter(fake, "old"), "capture body", [{ slug: "career", description: "Work" }]);
   assert.match(r.note, /## Summary\n\nS text\n\n## Key takeaways\n\n- k1\n- k2/);
   const req = fake.requests[0];
-  assert.ok(req && req.readScope === null && /at most 3000 characters/.test(req.systemPrompt) && !/\nTOOLS\n/.test(req.systemPrompt));
+  assert.ok(req && req.access.kind === "none" && /at most 3000 characters/.test(req.systemPrompt) && !/\nTOOLS\n/.test(req.systemPrompt));
 });
 
 test("the new-format arm runs a capture in a throwaway vault and reports what it wrote", async () => {

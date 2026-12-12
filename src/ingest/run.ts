@@ -115,7 +115,7 @@ function refreshAsks(ctx: ItemContext, removed: readonly string[], added?: OpenA
 /** Raise (or rewrite) the one ask for an item, in its own small transaction (DES-005). */
 export async function holdItem(ctx: ItemContext, item: CaptureItem, details: AskDetails, extra: Partial<ItemRecord> = {}): Promise<ItemOutcome> {
   const { op, rel } = planAsk({ item: item.name, sha: item.sha, runDate: ctx.runDate, details, asks: ctx.asks, ledger: ctx.ledger, vault: ctx.vault });
-  const record: ItemRecord = { ...base(ctx, item), outcome: "held", reason: details.reason, ask: rel, ...extra };
+  const record: ItemRecord = { ...base(ctx, item), outcome: "held", reason: details.reason, ask: rel, ...(details.findings ? { findings: details.findings } : {}), ...extra };
   const created = op.op === "create";
   if (created) ctx.vault.add(rel);
   const res = await transact(
@@ -261,7 +261,7 @@ export async function processItem(ctx: ItemContext, item: CaptureItem): Promise<
   try {
     composed = await composeNotes({
       root: ctx.root, runDate: ctx.runDate, provider: ctx.provider, vault: ctx.vault, research: ctx.research ?? noResearch,
-      readScope: ctx.targets.readScope(), itemName: item.name, itemStem: stem, itemText: text, sources, targets: ctx.targets.targets(),
+      vaultAccess: ctx.targets.vaultAccess(), itemName: item.name, itemStem: stem, itemText: text, sources, targets: ctx.targets.targets(),
       fixedTargets: fixed.map((t) => t.slug), archivedRel, archivedLinkTarget, urls, log: ctx.log,
     });
   } catch (e) {
