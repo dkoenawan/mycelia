@@ -132,6 +132,14 @@ name, a `fold` decision fails the entry, and `removed` notes are left out of the
 reader's view so a note isn't judged against its own earlier version. After a rollback at session start the vault index is
 rebuilt, because it was built before the rollback undid files.
 
+## Model choice
+
+Every call goes through `ClaudeCodeProvider`, which passes `options.model` to the SDK. The model
+is `resolveModel`: the constructor's `model` option, then `ANTHROPIC_MODEL`, then `sonnet`
+(`DEFAULT_MODEL`); a blank value counts as unset. The SDK's own default can need usage credits the
+plan lacks, so the ingester never falls back to it. A `credits_required` refusal says to set
+`ANTHROPIC_MODEL` to a model the plan covers.
+
 ## What isn't verified
 
 The web-search route is the Claude Code provider's `WebSearch` tool, offered alone to the search
@@ -142,4 +150,4 @@ refused), it fails as an item error, research returns nothing, and the capture f
 URLs it already carries plus marked background. The guard that no call has both tool sets is a
 code check, not a provider setting, so it holds either way.
 
-Origin: #52, #53, #54
+Origin: #52, #53, #54, #61
