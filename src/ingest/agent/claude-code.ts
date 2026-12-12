@@ -113,7 +113,7 @@ export function searchBudget(max: number): (toolUseId: string) => boolean {
 
 /** What a rejected rate-limit event means. Missing usage credits isn't a wait-it-out limit, so it says what to do. */
 export function rateLimitDetail(info: { rateLimitType?: string; errorCode?: string }): string {
-  if (info.errorCode === "credits_required") return "rate limit: this model needs usage credits (credits_required); set ANTHROPIC_MODEL to a model your plan covers";
+  if (info.errorCode === "credits_required") return "rate limit: this model needs usage credits (credits_required); set ANTHROPIC_MODEL to one your plan covers (the ingester defaults to sonnet)";
   return `rate limit (${info.rateLimitType ?? "unknown"})`;
 }
 
@@ -153,7 +153,17 @@ interface ExecOptions {
   maxWebSearches: number;
 }
 
+/** The model alias used when neither an option nor ANTHROPIC_MODEL names one. The SDK's own default can need usage credits the plan lacks (#61). */
+export const DEFAULT_MODEL = "sonnet";
+
+/** Explicit option, then ANTHROPIC_MODEL, then DEFAULT_MODEL. Blank values count as unset. */
+export function resolveModel(explicit: string | undefined, env: NodeJS.ProcessEnv): string {
+  return explicit?.trim() || env["ANTHROPIC_MODEL"]?.trim() || DEFAULT_MODEL;
+}
+
 export interface ClaudeCodeProviderOptions {
+  /** Model alias or id; overrides ANTHROPIC_MODEL. */
+  model?: string;
   decider?: ToolDecider;
   env?: NodeJS.ProcessEnv;
   onToolCall?: (call: ToolCall) => void;
@@ -164,11 +174,13 @@ export class ClaudeCodeProvider implements AgentProvider {
   private readonly decider: ToolDecider;
   private readonly env: NodeJS.ProcessEnv;
   private readonly onToolCall: (call: ToolCall) => void;
+  private readonly model: string;
 
   constructor(opts: ClaudeCodeProviderOptions = {}) {
     this.decider = opts.decider ?? decide;
     this.env = opts.env ?? process.env;
     this.onToolCall = opts.onToolCall ?? (() => undefined);
+    this.model = resolveModel(opts.model, this.env);
   }
 
   private resolveBin(): string {
@@ -281,6 +293,7 @@ export class ClaudeCodeProvider implements AgentProvider {
 
     const options: Options = {
       pathToClaudeCodeExecutable: o.bin,
+      model: this.model,
       cwd,
       ...(o.scope ? { additionalDirectories: [o.scope.root] } : {}),
       tools: o.tools,
