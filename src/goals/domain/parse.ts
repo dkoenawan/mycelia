@@ -4,7 +4,9 @@
 //   ## Main goal: <centre>         a main goal
 //   ### Pillar: <name>             a pillar of the main goal above it
 //   Areas: [[a]], [[b]]            the areas the pillar touches
-//   - <action>                     an action (top-level list item)
+//   Notes: [[a]]                   the notes that serve the pillar (#37)
+//   - <action> Cadence: <how often> Notes: [[a]]
+//                                  an action (top-level list item); the suffixes are optional
 //   ## Secondary goals             - <goal> Areas: [[a]]
 //   ## Changes                     - YYYY-MM-DD: <text>
 //
@@ -20,9 +22,19 @@ export interface LocatedText {
   line: number;
 }
 
+/** An action cell: its text without the `Cadence:` and `Notes:` suffix, and what the suffix says (#37). */
+export interface LocatedAction extends LocatedText {
+  /** The recurrence from `Cadence:`, such as "weekly", or null for a one-off action. */
+  cadence: string | null;
+  /** Note slugs from the `Notes:` wikilinks: the projects, area notes and resources that serve it. */
+  notes: string[];
+}
+
 export interface LocatedPillar extends LocatedText {
   areas: string[];
-  actions: LocatedText[];
+  /** Note slugs from the pillar's `Notes:` line (#37). */
+  notes: string[];
+  actions: LocatedAction[];
 }
 
 export interface LocatedMainGoal extends LocatedText {
@@ -55,6 +67,7 @@ const HEADING = /^(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
 const LIST_ITEM = /^[-*+](?:[ \t]+(.*))?$/;
 const FENCE = /^[ \t]{0,3}(`{3,}|~{3,})/;
 const AREAS_LINE = /^Areas:[ \t]*(.*)$/i;
+const NOTES_LINE = /^Notes:[ \t]*(.*)$/i;
 const WIKILINK = /\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]/g;
 
 /** Area slugs from the `[[wikilinks]]` in a piece of text, in order, without duplicates. */
@@ -72,6 +85,28 @@ export function splitSecondary(item: string): { text: string; areas: string[] } 
   const m = /^(.*?)(?:^|[ \t]+)Areas:[ \t]*(.*)$/i.exec(item);
   if (!m) return { text: item.trim(), areas: [] };
   return { text: (m[1] ?? "").trim(), areas: wikilinks(m[2] ?? "") };
+}
+
+/**
+ * Split an action item into its statement, its `Cadence:` and its `Notes:` suffix
+ * (#37): `Run four times a week Cadence: weekly Notes: [[running-plan]]`. Both
+ * suffixes are optional; the order is fixed.
+ */
+export function splitAction(item: string): { text: string; cadence: string | null; notes: string[] } {
+  let rest = item;
+  let notes: string[] = [];
+  const n = /^(.*?)(?:^|[ \t]+)Notes:[ \t]*(.*)$/i.exec(rest);
+  if (n) {
+    rest = n[1] ?? "";
+    notes = wikilinks(n[2] ?? "");
+  }
+  let cadence: string | null = null;
+  const c = /^(.*?)(?:^|[ \t]+)Cadence:[ \t]*(.*)$/i.exec(rest);
+  if (c) {
+    rest = c[1] ?? "";
+    cadence = (c[2] ?? "").trim() || null;
+  }
+  return { text: rest.trim(), cadence, notes };
 }
 
 function parseChange(raw: string, line: number): LocatedChange {
@@ -131,7 +166,7 @@ export function parseDetailed(text: string): ParsedNote {
       } else if (section === "main" && goal !== null) {
         const p = level === 3 ? /^pillar:(.*)$/i.exec(title) : null;
         if (p) {
-          pillar = { text: (p[1] ?? "").trim(), line: n, areas: [], actions: [] };
+          pillar = { text: (p[1] ?? "").trim(), line: n, areas: [], notes: [], actions: [] };
           goal.pillars.push(pillar);
         }
       } else {
@@ -144,11 +179,13 @@ export function parseDetailed(text: string): ParsedNote {
     const li = LIST_ITEM.exec(line);
     if (section === "main" && pillar !== null) {
       if (li) {
-        pillar.actions.push({ text: (li[1] ?? "").trim(), line: n });
+        pillar.actions.push({ ...splitAction((li[1] ?? "").trim()), line: n });
         continue;
       }
       const a = AREAS_LINE.exec(line);
       if (a) for (const slug of wikilinks(a[1] ?? "")) if (!pillar.areas.includes(slug)) pillar.areas.push(slug);
+      const nl = NOTES_LINE.exec(line);
+      if (nl) for (const slug of wikilinks(nl[1] ?? "")) if (!pillar.notes.includes(slug)) pillar.notes.push(slug);
     } else if (section === "secondary" && li) {
       const s = splitSecondary(li[1] ?? "");
       note.secondaryGoals.push({ text: s.text, line: n, areas: s.areas });

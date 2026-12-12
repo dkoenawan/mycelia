@@ -26,6 +26,11 @@ export interface AreaIndex {
   list(): Promise<string[]>;
 }
 
+/** The projects, area notes and resources of the vault, with the cells they serve (#37). Read only. */
+export interface NoteCatalog {
+  list(): Promise<import("../domain/trace.ts").CatalogNote[]>;
+}
+
 /** Which of `paths` git would not ignore (empty when all are ignored). */
 export interface IgnoreProbe {
   unignored(paths: readonly string[]): Promise<string[]>;

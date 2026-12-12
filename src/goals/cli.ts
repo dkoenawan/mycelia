@@ -5,12 +5,15 @@
 //   mycelia goals session <year> [--continue]
 //   mycelia goals save-draft <year> [<json>]     (the draft JSON, or on stdin)
 //   mycelia goals sign-off <year>
+//   mycelia goals trace <year> [--cell <id> | --note <slug> | --areas <a,b>]
+//   mycelia goals links <year>
 //
 // Exit codes: 0 done; 1 refused (errors, or nothing to do), nothing changed;
 // 2 usage error, unreadable file, or can't start. Never runs git add or commit.
 import path from "node:path";
 import { z } from "zod";
 import { REPO_ROOT } from "../lib/paths.ts";
+import { FsNoteCatalog } from "./adapters/catalog.ts";
 import { FsAreaIndex } from "./adapters/areas.ts";
 import { SystemClock } from "./adapters/clock.ts";
 import { GitIgnoreProbe } from "./adapters/ignore.ts";
@@ -18,7 +21,8 @@ import { FsNoteReader } from "./adapters/reader.ts";
 import { defaultSessionDeps, runSession, type SessionDeps } from "./adapters/session.ts";
 import { FsVisionVault } from "./adapters/vault.ts";
 import type { Clock } from "./application/ports.ts";
-import { saveDraft, signOff, validateNote, type DraftBody, type Refusal } from "./application/use-cases.ts";
+import { checkCellLinks, saveDraft, signOff, trace, validateNote, type TraceQuery, type DraftBody, type Refusal } from "./application/use-cases.ts";
+import type { Cell } from "./domain/trace.ts";
 import type { Diagnostic, YearGoals } from "./domain/model.ts";
 
 export const EXIT = { ok: 0, refused: 1, usage: 2 } as const;
@@ -29,6 +33,9 @@ export const USAGE = [
   "  session <year> [--continue]    draft the year's goals with the agent",
   "  save-draft <year> [<json>]     write the year's inbox draft from JSON (argument or stdin)",
   "  sign-off <year>                make the year's inbox draft its current goals",
+  "  trace <year> [--cell <id> | --note <slug> | --areas <a,b>]",
+  "                                 list a cell's notes, a note's cells, the cells for areas, or all cells",
+  "  links <year>                   check the cell links of the year's current goals against the vault",
 ].join("\n");
 
 export interface Io {
@@ -174,6 +181,52 @@ async function cmdSignOff(args: string[], deps: CliDeps): Promise<number> {
   return EXIT.ok;
 }
 
+const TRACE_USAGE = "usage: mycelia goals trace <year> [--cell <id> | --note <slug> | --areas <a,b>]   (a four-digit year)";
+
+async function cmdTrace(args: string[], deps: CliDeps): Promise<number> {
+  const year = parseYear(args[0]);
+  const [flag, value, ...extra] = args.slice(1);
+  let q: TraceQuery | null = null;
+  if (flag === undefined) q = { by: "all" };
+  else if (value !== undefined && extra.length === 0 && value !== "") {
+    if (flag === "--cell") q = { by: "cell", id: value };
+    else if (flag === "--note") q = { by: "note", slug: value.replace(/^\[\[/, "").replace(/\]\]$/, "") };
+    else if (flag === "--areas") q = { by: "areas", areas: value.split(",").map((a) => a.trim().replace(/^\[\[/, "").replace(/\]\]$/, "")).filter(Boolean) };
+  }
+  if (year === null || q === null) {
+    deps.io.err(TRACE_USAGE);
+    return EXIT.usage;
+  }
+  const r = await trace(year, q, { vault: new FsVisionVault(deps.root), catalog: new FsNoteCatalog(deps.root) });
+  if (!r.ok) return printRefusal(deps.io, `trace ${year}`, r);
+  const show = (c: Cell): void => { deps.io.out(`${c.id}${c.cadence ? ` (${c.cadence})` : ""}: ${c.action ?? c.pillar} [${c.goal}]`); };
+  if (r.query === "cell") {
+    const c = r.trace.cell;
+    deps.io.out(`${year}/${c.id}: ${c.action ?? c.pillar} [${c.goal} > ${c.pillar}]${c.cadence ? `, ${c.cadence}` : ""}`);
+    for (const n of r.trace.notes) deps.io.out(`  ${n.kind}: ${n.slug}`);
+    for (const m of r.trace.missing) deps.io.out(`  missing: ${m}`);
+    if (r.trace.notes.length + r.trace.missing.length === 0) deps.io.out("  no notes yet");
+  } else {
+    if (r.query === "note") deps.io.out(`${r.note} serves ${plural(r.cells.length, "cell")}${r.cells.length > 0 ? ":" : ""}`);
+    for (const c of r.cells) show(c);
+  }
+  return EXIT.ok;
+}
+
+async function cmdLinks(args: string[], deps: CliDeps): Promise<number> {
+  const year = parseYear(args[0]);
+  if (year === null || args.length > 1) {
+    deps.io.err("usage: mycelia goals links <year>   (a four-digit year)");
+    return EXIT.usage;
+  }
+  const label = `01-vision/${year}-goals.md`;
+  const r = await checkCellLinks(year, { vault: new FsVisionVault(deps.root), catalog: new FsNoteCatalog(deps.root) });
+  if (!r.ok) return printRefusal(deps.io, label, r);
+  printDiagnostics(deps.io, label, r.diagnostics);
+  deps.io.out(`${label}: checked ${plural(r.cells, "cell")}; ${counts(r.diagnostics)}`);
+  return r.diagnostics.some((d) => d.severity === "error") ? EXIT.refused : EXIT.ok;
+}
+
 function cmdSession(args: string[], deps: CliDeps): Promise<number> {
   const base = defaultSessionDeps(deps.root, {
     areas: new FsAreaIndex(deps.root),
@@ -196,6 +249,10 @@ export async function run(args: string[], deps: CliDeps = defaultDeps()): Promis
       return cmdSaveDraft(rest, deps);
     case "sign-off":
       return cmdSignOff(rest, deps);
+    case "trace":
+      return cmdTrace(rest, deps);
+    case "links":
+      return cmdLinks(rest, deps);
     case "session":
       return cmdSession(rest, deps);
     default:
