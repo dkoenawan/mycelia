@@ -10,7 +10,7 @@ issue: #24
 
 | Input | Result |
 |---|---|
-| `/home/alice` | match |
+| `/home/<user>` (any absolute home directory) | match |
 | `unix/home/relative/windows` | no match (preceded by a path character) |
 
 - Scanning prose showed `/home/` matches inside ordinary slash-separated words.

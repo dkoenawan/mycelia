@@ -54,8 +54,8 @@ with no model call, because questions are reused while a note's hash is unchange
 
 If not:
 - `the model is unavailable`: nothing was written. If it mentions `credits_required`, your
-  default model needs usage credits: put `ANTHROPIC_MODEL=<a model your plan covers>` in front
-  of the command here and in steps 6 and 7. If it says you aren't logged in, sign in (`claude`).
+  model needs usage credits (the ingester defaults to `sonnet`): put
+  `ANTHROPIC_MODEL=<a model your plan covers>` in front of the command here and in steps 6 and 7. If it says you aren't logged in, sign in (`claude`).
   Otherwise it is a usage limit: wait for it to reset. Then run the command again.
 - A note you expected is missing: only notes under `30-resources/` that aren't hubs are planned.
 
