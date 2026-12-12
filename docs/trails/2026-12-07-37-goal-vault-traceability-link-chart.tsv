@@ -1,0 +1,8 @@
+ts	phase	decision	why	evidence	result
+2026-12-07T00:00:00Z	start	goal: issue #37, link chart cells to vault notes both ways, plus a check; stop at verified	unattended trellis run on the branch	issue #37, docs/briefs/2026-12-06-37-*.md	open
+2026-12-07T00:00:00Z	assumption	recurring actions are recurring cells in the goals note (Cadence:), not routines in area notes	brief records the 2026-11-28 operator triage superseding the issue text; #28 closed	docs/briefs	done
+2026-12-07T00:00:00Z	design	cell id = slug(pillar) or slug(pillar)/slug(action); forward links as Notes: in the goals note; back-links as frontmatter serves: [<year>/<id>]	stable ids needed, format had none; plain slugs per the brief; model YearGoals left unchanged so no ripple through 50+ test uses	src/goals/domain/trace.ts	done
+2026-12-07T00:00:00Z	design	dangling link or serves entry = error; one-sided link = warning; check is a new goals links command	issue wants flagged missing notes; asymmetry shouldn't block the operator	test/goals/trace.test.ts	done
+2026-12-07T00:00:00Z	assumption	ask 3 (propose a cell when a project is linked to areas, #29) is only provided as goals trace --areas; no ingest wiring	#29 project-area linking does not exist in the code; wiring into a nonexistent flow would be invented	grep src for project area linking: none	open
+2026-12-07T00:00:00Z	limitation	session --continue re-renders drafts from JSON and drops Cadence/Notes	keeping the JSON draft schema and 50+ tests untouched; documented in format.md	docs/reference/year-goals/format.md	open
+2026-12-07T00:30:00Z	verify	npm run check on the branch	typecheck, lint, all tests	485 pass, 0 fail	done

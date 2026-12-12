@@ -1,0 +1,1199 @@
+{
+  "when": "2026-12-06T07:11:03.833Z",
+  "model": "sonnet",
+  "seedFiles": [
+    "20-areas/career.md",
+    "20-areas/cooking.md",
+    "20-areas/health.md",
+    "30-resources/README.md",
+    "30-resources/networking/networking.md",
+    "30-resources/networking/tcp-handshake.md",
+    "30-resources/baking/baking.md",
+    "30-resources/baking/sourdough-starter.md",
+    "30-resources/cooking-notes/cooking-notes.md",
+    "30-resources/cooking-notes/burger-assembly.md"
+  ],
+  "judge": {
+    "calls": 20,
+    "usage": {
+      "turns": 40,
+      "durationMs": 77415,
+      "costUsd": 0.27745639999999994,
+      "input_tokens": 40,
+      "cache_creation_input_tokens": 46895,
+      "cache_read_input_tokens": 11250,
+      "output_tokens": 8258
+    },
+    "tokens": 66443
+  },
+  "captures": [
+    {
+      "id": "long-explainer",
+      "title": "Long explainer (DNS caching)",
+      "expect": {
+        "kind": "new-notes",
+        "min": 1
+      },
+      "questionsFrom": "source",
+      "questions": [
+        {
+          "q": "In DNS, what is a record's TTL, who sets it, and why does a recursive resolver rely on it?",
+          "reference": "The TTL is a number of seconds the zone owner puts on each record. It sets how long a recursive resolver may keep the answer cached, so it need not ask the authoritative server every time."
+        },
+        {
+          "q": "How does a recursive resolver walk the chain to look up shop.example.test, and how does caching shorten later lookups under example.test?",
+          "reference": "It asks a root server which servers handle 'test', asks those which servers handle example.test, then asks the latter for the record. Each answer has its own TTL, and delegations are usually cached long (a day or two), so later lookups for names under example.test can skip the first two steps."
+        },
+        {
+          "q": "Why can a DNS change appear live on one machine but still stale on another?",
+          "reference": "Caches exist at several layers (browser, OS stub resolver, router, recursive resolver), and each counts down the TTL independently from when it stored the answer, so copies can differ for up to one TTL."
+        },
+        {
+          "q": "Why might a newly created DNS record stay invisible to someone who looked up the name just before it was created, and what determines how long?",
+          "reference": "Negative answers are cached: the resolver stores the NXDOMAIN response for the period given by the minimum field of the zone's SOA record."
+        },
+        {
+          "q": "What steps should you follow to move a service to a new IP address with minimal stale DNS caching, and what mistake is most common?",
+          "reference": "Lower the record's TTL to a short value such as 60 seconds, wait at least as long as the old TTL, change the address, and raise the TTL again once traffic is stable to cut query volume. The usual mistake is skipping the wait, leaving caches holding the old record for the rest of the old TTL."
+        },
+        {
+          "q": "A DNS record has a TTL of 3600 seconds. At 10:00 you lower it to 60 seconds in order to change the address. What is the earliest time by which all TTL-honouring caches have picked up the short TTL, and if you change the address at 11:05, when will nearly every client have it?",
+          "reference": "By 11:00 every cache holding the old 3600-second record has expired it and refetched the 60-second version. After a change at 11:05, nearly every client has the new address by about 11:06."
+        },
+        {
+          "q": "A record with TTL 3600 is lowered to 60 seconds at 10:00, but the address is changed at 10:05. If a resolver cached the old 3600-second record at 10:04 (still the old version), until what time could it keep serving the old address, and why?",
+          "reference": "Until 11:04, because it stored the record with a 3600-second TTL and counts that hour down from 10:04, regardless of the later TTL reduction or address change."
+        },
+        {
+          "q": "What limits can make lowering a DNS TTL less effective or insufficient when changing where a name points?",
+          "reference": "Some resolvers enforce a minimum TTL of a few minutes; some applications, notably older JVM defaults, cache lookups for the life of the process; CDNs often use their own short TTLs and shift traffic by other means, so the advice mainly applies to records you control; and DNSSEC signature lifetimes must also be considered."
+        }
+      ],
+      "old": {
+        "note": "# How DNS caching and TTLs work\n\nTechnical explainer on DNS caching layers, TTLs, negative caching and how to plan record changes safely.\n\n## Summary\n\n\n\n## Key takeaways\n",
+        "score": {
+          "weighted": 0,
+          "strict": 0,
+          "counts": {
+            "correct": 0,
+            "partial": 0,
+            "wrong": 8
+          }
+        },
+        "marks": [
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; reference gives TTL definition."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; reference explains resolution chain and caching."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; reference explains layered independent caches."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; reference describes negative caching via SOA minimum."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; reference gives TTL-lowering steps."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; reference gives 11:00 and 11:06."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; reference gives 11:04."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; reference lists TTL-lowering limits."
+          }
+        ],
+        "answers": [
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE"
+        ],
+        "generation": {
+          "turns": 2,
+          "durationMs": 3125,
+          "costUsd": 0.016517900000000002,
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 3137,
+          "cache_read_input_tokens": 0,
+          "output_tokens": 374
+        },
+        "generationCalls": 1
+      },
+      "new": {
+        "note": "# FILE 30-resources/networking/how-dns-caching-and-ttls-work.md\n---\nname: how-dns-caching-and-ttls-work\ndescription: How DNS answers are cached at several layers, each counting down a per-record TTL, including negative caching and why changes look stale on some machines and not others.\ntype: resource\nkind: concept\ncreated: 2026-12-06\nupdated: 2026-12-06\nscope: Covers Recursive resolution chain, separate caching of delegations and final records, TTL per record, cache layers, negative caching via the SOA minimum, and the limits of TTL control.\naliases:\n  - DNS TTL\n  - DNS cache layers\n  - DNS negative caching\n---\n\n## What it is\n\nDNS caching is how answers to name lookups are stored and reused, so that a client does not ask the authoritative server each time. Each record carries a **TTL** (time to live): a number of seconds, set by the zone owner on each record, saying how long a cache may keep the answer before it must ask again.\n\nA client normally asks a **recursive resolver**, usually run by the network or ISP. The resolver does the lookup work and keeps the answers for the length of their TTLs.\n\n**Negative answers** are cached as well. If a name does not exist, the resolver stores the NXDOMAIN response for a period taken from the zone's SOA record (its minimum field).\n\n## Why it matters\n\nCaching is why DNS is fast and why authoritative servers are not flooded. It is also why a DNS change does not take effect everywhere at once. A record can look new on one machine and old on another, and a record created just after a failed lookup can stay invisible for a while. Knowing the layers and their timers explains these puzzles and tells you when waiting is the only fix.\n\n## How it works\n\n**The resolution chain.** To resolve shop.example.test, the recursive resolver:\n\n1. asks a root server which servers handle the \"test\" top-level domain;\n2. asks those servers which servers handle example.test;\n3. asks the last of them for the record itself.\n\nEach answer has its own TTL, so the resolver caches the delegation separately from the final record.\n\n| Cached item | Typical TTL |\n|---|---|\n| Delegation (who serves the zone) | long, a day or two |\n| A record | often 300 to 3600 seconds |\n\nBecause the delegation stays cached, the next lookup for any name under example.test skips steps 1 and 2 and goes straight to the last server.\n\n**Cache layers.** Answers may be cached in the browser, the operating system's stub resolver, the router, and the recursive resolver. Each layer starts its own TTL countdown at the moment it stored the answer. Layers filled at different times expire at different times. So a change can look live on one machine and stale on another for up to one TTL.\n\n**Negative caching.** A resolver that receives NXDOMAIN keeps it for the time given by the SOA minimum field of the zone. Until it expires, the name keeps failing even after the record is created.\n\n## How to apply\n\nWhen a new or changed record does not show up, think about which layer still holds the old answer, or the old NXDOMAIN, and how much of its TTL remains. Planning a change by lowering the TTL ahead of time is covered by the separate note on that procedure.\n\n## Worked example\n\nA record for shop.example.test has TTL 3600. A laptop's resolver cached it at 10:04. At 10:05 the owner changes the address.\n\n- A resolver that has never seen the name asks the authoritative server and gets the new address at once.\n- The laptop's resolver cached the record at 10:04, so it keeps serving the old address until 11:04.\n- A browser or router that cached it at a different moment expires at its own time.\n\nSo two machines on the same desk can disagree for up to an hour.\n\nFor the negative case: someone looks up new.example.test before it exists and gets NXDOMAIN. The owner then creates the record. The resolver still holds the NXDOMAIN for the SOA minimum period, so the lookup keeps failing until that time passes.\n\n## Limits\n\nTTL is a request, not a guarantee.\n\n- Some resolvers ignore low TTLs and enforce a floor of a few minutes.\n- Some applications, older JVM defaults in particular, cache lookups for the life of the process, whatever the TTL says.\n- Content delivery networks often answer with their own short TTLs and move traffic by other means, so the TTL on a CDN-fronted name does not govern how fast traffic moves.\n- DNSSEC signature lifetimes also matter when changing records. This note does not cover them.\n\nA common mistake is to assume that waiting one TTL clears every cache, when a floor or an application-level cache can hold the old answer longer.\n\n## Open questions\n\n- What exact TTL floor do common public resolvers enforce? The source says only 'a few minutes'.\n- Which JVM versions have the infinite-cache default? The source says only 'older' ones.\n- How do DNSSEC signature lifetimes interact with TTLs? The source leaves this out.\n\n## Related\n\n- [[planning-a-dns-record-change-by-lowering-the-ttl-beforehand]]\n- [[tcp-handshake]]\n\n## Sources\n\n- Original capture: [[long-explainer]]\n- Added background, not from the source: Describing the stale views as following from each layer's independent countdown is an inference from the source's per-layer TTL counting; so is the claim that a change is seen within at most the old TTL, assuming no floor or application cache.\n- Added background, not from the source: The stub resolver is described as the OS component that forwards queries to the recursive resolver; this definition is added.\n- Added background, not from the source: The worked example applies the lookup chain to shop.example.test using the source's own TTL ranges; the 10:04 and 10:05 times are illustrative.\n- Added background, not from the source: Stating that the NXDOMAIN lifetime is the SOA minimum field follows the source; modern standards use the lesser of the SOA's own TTL and the minimum, which is added background.\n- Added background, not from the source: Saying a CDN-fronted name's TTL does not govern how fast traffic moves is an inference from the source's statement that CDNs move traffic by other means.\n- Added background, not from the source: The change-planning procedure is owned by another note and is only referred to here.\n\n\n# FILE 30-resources/networking/planning-a-dns-record-change-by-lowering-the-ttl-beforehand.md\n---\nname: planning-a-dns-record-change-by-lowering-the-ttl-beforehand\ndescription: \"How to move a DNS record to a new address with few stale answers: lower the TTL, wait the old TTL, switch, then raise the TTL. Includes a 3600-second timeline and where it fails.\"\ntype: resource\nkind: how-to\ncreated: 2026-12-06\nupdated: 2026-12-06\nscope: \"Covers The procedure for migrating a DNS record to a new address: lower the TTL, wait the old TTL, change, raise the TTL again. Includes a worked timeline, common mistakes and cases where it works poorly. Leaves out Resolver chain, cache layers, TTL mechanics and negative caching (NXDOMAIN cached via the SOA minimum), including creating a brand-new name (see [[how-dns-caching-and-ttls-work]]).\"\naliases:\n  - DNS TTL pre-lowering\n  - DNS migration TTL plan\n  - Lowering TTL before a DNS change\n---\n\n## What it is\n\nA way to plan a DNS record change, such as moving a service to a new IP address, so that few clients keep getting the old address. It has four steps:\n\n1. Lower the record's TTL to a short value, for example 60 seconds.\n2. Wait at least as long as the old TTL.\n3. Change the address.\n4. When traffic is stable on the new address, raise the TTL again.\n\nThe TTL is the number of seconds a cache may keep an answer. The plan shrinks the time any cache can hold the old address before you make the real change.\n\nThis note covers only the procedure. How resolvers, cache layers, TTLs and negative caching work is owned by the note how-dns-caching-and-ttls-work.\n\n## Why it matters\n\nCaches at several layers (browser, operating system, router, recursive resolver) each count the TTL down on their own from the moment they stored the answer. After you change a record, some machines show the new address and others the old one for up to one TTL. With a TTL of 3600, that is up to an hour of split traffic. Lowering the TTL first turns that window into about a minute. Skipping the wait is the usual mistake. Without the plan, some users may reach a server you have already shut down.\n\n## How it works\n\nThe TTL you set only reaches a cache when the cache next fetches the record. A cache that stored the record with TTL 3600 keeps it for up to 3600 more seconds and does not see your new, shorter TTL until then. So lowering the TTL does not take effect at once. It takes effect for all caches only after the old TTL has passed.\n\nAfter that wait, every cache that held the old record has expired it and refetched the short-TTL version. From then on, no cache holds an answer longer than the short TTL, so the address change is visible almost everywhere within about one short TTL.\n\nRaising the TTL afterwards reduces query volume, since resolvers ask the authoritative server less often. Do it only once traffic is stable on the new address, because a long TTL makes any further fix slow to spread.\n\n## How to apply\n\n1. Note the record's current TTL. This is the time you must wait.\n2. Lower the TTL to a short value, such as 60 seconds. Leave the address unchanged.\n3. Wait at least the old TTL, counted from the moment you lowered it.\n4. Change the record to the new address. Keep the old server running for a while, because a few clients may still use it.\n5. Check from several resolvers that the new address is served.\n6. Once traffic is stable on the new address, raise the TTL again to cut query volume.\n\nCommon mistakes: changing the address before the old TTL has passed; lowering the TTL and the address in the same edit; forgetting to raise the TTL afterwards; assuming every resolver obeys the short value (see limits).\n\n## Worked example\n\nA record has TTL 3600. You want to move it.\n\n- 10:00: lower the TTL to 60. Caches that already hold the old record still keep it for up to an hour.\n- 10:00 to 11:00: wait. By 11:00 every cache that had the old record has expired it and refetched the 60-second version.\n- 11:05: change the address. By 11:06 nearly every client has the new address.\n- Afterwards, once traffic is stable, raise the TTL again.\n\nWhat goes wrong if you change too early: at 10:05 you change the address. A resolver that cached the record at 10:04 stored it with TTL 3600, so it keeps the old address until 11:04. That is almost an hour of clients reaching the old address, even though you lowered the TTL.\n\n## Limits\n\nThe plan works less well in these cases:\n\n- Some resolvers ignore low TTLs and enforce a floor of a few minutes, so some clients stay stale longer than your short TTL.\n- Some applications cache lookups for the life of the process regardless of the TTL, older JVM defaults in particular. They need a restart or a configuration change.\n- Content delivery networks often answer with their own short TTLs and move traffic by other means, so the advice applies mostly to records you control directly.\n- Adding a brand-new name is a different case. If the name was looked up and failed, the NXDOMAIN answer is cached for the period in the zone's SOA minimum field, so the new record can stay invisible for a while. Lowering a TTL beforehand does not help, because there is no record to lower. The caching note how-dns-caching-and-ttls-work owns negative caching.\n- DNSSEC signature lifetimes must also be considered when changing records. This note does not cover them, and no note in the vault owns them yet.\n\nThe plan reduces stale answers but does not remove them, so keep the old address working for a while.\n\n## Open questions\n\n- Which exact TTL floor values common public resolvers enforce was not established.\n- How to handle DNSSEC signature lifetimes during a change is not covered by the source, and no note owns it.\n- How long to keep the old server running after the change was not specified.\n\n## Related\n\n- [[how-dns-caching-and-ttls-work]]\n- [[tcp-handshake]]\n\n## Sources\n\n- Original capture: [[long-explainer]]\n- Added background, not from the source: The reason for the wait (a cache that stored the record just before the lowering still holds the old TTL) is an inference from the source's statement that caches count down independently.\n- Added background, not from the source: Keeping the old server running for a while after the change, and checking from several resolvers, are common practice I added, not from the source.\n- Added background, not from the source: Making the TTL edit and the address edit separately, and forgetting to raise the TTL afterwards, are added common mistakes.\n- Added background, not from the source: The 60 seconds value is the source's example, not a rule; the right value depends on how fast you need to switch.\n- Added background, not from the source: Saying the plan does not help when you add a brand-new name is an inference from the source's remark on negative caching; the source does not frame it as a limit of this plan.\n- Added background, not from the source: The vault has no existing note on this topic, so there was no vault fact to agree with. DNSSEC is only named in the source, with no detail, and no neighbouring note owns it.\n",
+        "score": {
+          "weighted": 0.9375,
+          "strict": 0.875,
+          "counts": {
+            "correct": 7,
+            "partial": 1,
+            "wrong": 0
+          }
+        },
+        "marks": [
+          {
+            "verdict": "correct",
+            "reason": "Matches: seconds, zone owner, cache duration, avoids querying authoritative each time."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Covers root, TLD, example.test chain, long delegation TTLs, skipping first two steps."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Names layers, independent TTL countdowns, differences up to one TTL."
+          },
+          {
+            "verdict": "correct",
+            "reason": "NXDOMAIN cached; duration set by SOA minimum field."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Lower TTL to 60s, wait old TTL, change, raise again; common mistake skipping wait."
+          },
+          {
+            "verdict": "correct",
+            "reason": "11:00 and about 11:06, both match."
+          },
+          {
+            "verdict": "correct",
+            "reason": "11:04, with correct reasoning that the cached 3600 TTL counts down from 10:04."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Covers min TTL, JVM, CDNs; DNSSEC acknowledged but not explained, and adds an extra point."
+          }
+        ],
+        "answers": [
+          "A TTL (time to live) is a number of seconds, set by the zone owner on each record, that says how long a cache may keep the answer before it must ask again. A recursive resolver relies on it to know how long it can store and reuse answers, so it doesn't have to query the authoritative server every time.",
+          "To resolve shop.example.test, the resolver asks a root server which servers handle the \"test\" top-level domain. It then asks those servers which servers handle example.test, and finally asks the last of them for the record itself. Delegations are cached separately from the final record, with long TTLs (a day or two). Later lookups for any name under example.test therefore skip the first two steps and go straight to the last server.",
+          "Answers can be cached in the browser, the OS stub resolver, the router, and the recursive resolver. Each layer starts its own TTL countdown when it stored the answer. Layers filled at different times expire at different times, so a change can look live on one machine and stale on another for up to one TTL.",
+          "If the name was looked up before it existed, the resolver caches the NXDOMAIN (negative) answer, so the name keeps failing even after the record is created. How long is set by the SOA minimum field of the zone.",
+          "1) Note the record's current TTL, which is how long you must wait. 2) Lower the TTL to a short value such as 60 seconds, leaving the address unchanged. 3) Wait at least the old TTL, counted from when you lowered it. 4) Change the record to the new address, and keep the old server running for a while. 5) Check from several resolvers that the new address is served. 6) Once traffic is stable, raise the TTL again. The most common mistake is skipping the wait, that is, changing the address before the old TTL has passed.",
+          "All TTL-honouring caches will have picked up the short TTL by 11:00, because you must wait the old 3600 seconds from 10:00. If you change the address at 11:05, nearly every client has the new address by about 11:06.",
+          "That resolver could keep serving the old address until 11:04. It stored the record at 10:04 with the old TTL of 3600, and it won't see the new shorter TTL until that cached copy expires. Changing the address at 10:05 therefore leaves almost an hour of stale answers.",
+          "Some resolvers ignore low TTLs and enforce a floor of a few minutes. Some applications, older JVM defaults in particular, cache lookups for the life of the process regardless of TTL. CDNs often use their own short TTLs and move traffic by other means, so the plan mostly applies to records you control directly. Lowering the TTL doesn't help with a brand-new name whose NXDOMAIN is cached, because there is no record to lower. DNSSEC signature lifetimes also matter, but the notes don't cover them. The plan reduces stale answers but doesn't remove them."
+        ],
+        "generation": {
+          "turns": 33,
+          "durationMs": 135032,
+          "costUsd": 0.45370849999999996,
+          "input_tokens": 38,
+          "cache_creation_input_tokens": 60032,
+          "cache_read_input_tokens": 47652,
+          "output_tokens": 20416
+        },
+        "generationCalls": 11
+      },
+      "arm": {
+        "exit": 0,
+        "files": [
+          "30-resources/networking/how-dns-caching-and-ttls-work.md",
+          "30-resources/networking/planning-a-dns-record-change-by-lowering-the-ttl-beforehand.md"
+        ],
+        "outcome": {
+          "newNotes": [
+            "30-resources/networking/how-dns-caching-and-ttls-work.md",
+            "30-resources/networking/planning-a-dns-record-change-by-lowering-the-ttl-beforehand.md"
+          ],
+          "changed": [],
+          "alteredExisting": [],
+          "stray": [],
+          "leaked": []
+        },
+        "checkCode": 0,
+        "checkLines": [
+          "know check: 8 resource notes, 0 problems"
+        ],
+        "seedCheckProblems": [],
+        "log": [
+          "  plan: 2 topic(s)",
+          "  read read mcp__know__find DNS TTL caching",
+          "  read read mcp__know__find DNS record change migration",
+          "  read read mcp__know__find DNS",
+          "  read read mcp__know__map ",
+          "  read read mcp__know__map networking",
+          "  read read mcp__know__find networking",
+          "  read read mcp__know__find cache resolver domain",
+          "  read read mcp__know__open networking",
+          "  read topic-0: 560 chars, cites networking",
+          "  read topic-1: 470 chars, cites networking",
+          "  draft how-dns-caching-and-ttls-work round 1 failed: 2 finding(s)",
+          "  draft planning-a-dns-record-change-by-lowering-the-ttl-beforehand round 1 failed: 2 finding(s)",
+          "ingested long-explainer.md -> 30-resources/networking/how-dns-caching-and-ttls-work.md, 30-resources/networking/planning-a-dns-record-change-by-lowering-the-ttl-beforehand.md"
+        ]
+      }
+    },
+    {
+      "id": "several-topics",
+      "title": "Newsletter with three topics",
+      "expect": {
+        "kind": "new-notes",
+        "min": 2
+      },
+      "questionsFrom": "source",
+      "questions": [
+        {
+          "q": "A server sends a response with the header Cache-Control: max-age=600. What may the client do during and after that period, and how does ETag revalidation work?",
+          "reference": "For 600 seconds (ten minutes) the client may reuse the response without asking again. Afterwards it can revalidate by sending the stored ETag in an If-None-Match header; if the resource is unchanged, the server replies 304 Not Modified with no body, saving the transfer."
+        },
+        {
+          "q": "How do the HTTP cache directives no-cache and no-store differ?",
+          "reference": "no-cache allows the response to be stored but requires revalidation every time before reuse. no-store forbids storing it at all."
+        },
+        {
+          "q": "How should the immutable cache directive be applied to a script file, and why is a long max-age on index.html a mistake?",
+          "reference": "Use immutable with a fingerprinted filename such as app.3f9c1.js so the browser never revalidates it, and change the filename when the content changes. A long max-age on index.html pins users to an old build."
+        },
+        {
+          "q": "In Git, how does merging differ from rebasing in its effect on history and commit ids?",
+          "reference": "Merging joins two histories with a merge commit and preserves what happened as it happened. Rebasing replays your commits on top of the target branch, producing a straight history but rewriting the commits' ids."
+        },
+        {
+          "q": "When should you rebase and when should you merge a Git branch, and what should never be rebased?",
+          "reference": "Rebase your own unpublished branch to tidy it; merge when the branch is shared. Never rebase commits that others have pulled."
+        },
+        {
+          "q": "A Git rebase has gone wrong. How can you restore the branch to its earlier state?",
+          "reference": "Run git reflog to see where HEAD used to be, then git reset --hard to the entry from before the rebase went wrong."
+        },
+        {
+          "q": "Why does a B-tree index speed up a query that filters on a column, and what costs does the index bring?",
+          "reference": "Without it the query reads every row. A B-tree keeps the column's values sorted in a tree, so matching rows are found in a handful of page reads. The costs are that every insert and update must also maintain the index, and each index uses disk space."
+        },
+        {
+          "q": "How do you decide which database columns to index, how to order a multi-column index, and when an index is not worth adding?",
+          "reference": "Index columns often used in filters or joins, and put the more selective column first in a multi-column index. Skip indexes on tiny tables or columns with few distinct values, where a full scan is as fast."
+        }
+      ],
+      "old": {
+        "note": "# Engineering digest, issue 41: HTTP caching, rebase vs merge, database indexes\n\nShort engineering digest on HTTP cache headers, choosing rebase or merge in git, and how database indexes speed up queries. Useful technical reference for professional skills.\n\n## Summary\n\nA digest with three short technical pieces.\n\nHTTP caching: Cache-Control max-age sets how long a client may reuse a response. After that the client can revalidate by sending the stored ETag in If-None-Match, and the server replies 304 Not Modified with no body if nothing changed. no-cache means store but always revalidate, while no-store forbids storing. Use immutable with fingerprinted filenames such as app.3f9c1.js, and change the name when the content changes. A common mistake is a long max-age on index.html, which pins users to an old build.\n\nRebase or merge: Merging joins two histories with a merge commit and preserves what happened. Rebasing replays your commits on top of the target branch, giving a linear history but rewriting commit ids. Rebase your own unpublished branch to tidy it, merge when the branch is shared, and never rebase commits others have pulled. If a rebase goes wrong, git reflog shows where HEAD used to be, and git reset --hard to that entry restores the branch.\n\nDatabase indexes: Without an index, a filtering query reads every row. A B-tree index keeps values sorted, so matching rows are found in a few page reads. The cost is extra work on every insert and update, plus disk space. Index columns you often filter or join on, put the more selective column first in a multi-column index, and skip indexes on tiny tables or columns with few distinct values.\n\n## Key takeaways\n\n- max-age sets reuse time; after expiry, ETag with If-None-Match lets the server answer 304 Not Modified without a body.\n- no-cache means store but always revalidate; no-store is what forbids storing.\n- Use immutable with fingerprinted filenames, and avoid a long max-age on index.html so users aren't pinned to an old build.\n- Rebase your own unpublished branches; merge shared ones; never rebase commits others have pulled.\n- Recover from a bad rebase with git reflog and git reset --hard to the earlier HEAD entry.\n- B-tree indexes turn full scans into a few page reads, but cost write time and disk space.\n- Index frequently filtered or joined columns, put the more selective column first, and skip tiny tables or low-cardinality columns.",
+        "score": {
+          "weighted": 1,
+          "strict": 1,
+          "counts": {
+            "correct": 8,
+            "partial": 0,
+            "wrong": 0
+          }
+        },
+        "marks": [
+          {
+            "verdict": "correct",
+            "reason": "Covers reuse for 600s, If-None-Match with ETag, 304 with no body."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Matches: no-cache stores but revalidates; no-store forbids storing."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Fingerprinted filenames with immutable; long max-age on index.html pins old build."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Merge commit preserves history; rebase replays, linear, rewrites ids."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Matches all three points of the reference."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Reflog then reset --hard to prior entry."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Full scan avoided, sorted B-tree, write overhead and disk space costs."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Matches filter/join columns, selective first, skip tiny or low-distinct columns."
+          }
+        ],
+        "answers": [
+          "During the 600-second period the client may reuse the stored response without contacting the server. After that it can revalidate by sending the stored ETag in If-None-Match, and if nothing changed the server replies 304 Not Modified with no body.",
+          "no-cache means the response may be stored but must always be revalidated before reuse. no-store forbids storing it at all.",
+          "Use immutable with fingerprinted filenames such as app.3f9c1.js, and change the filename when the content changes. A long max-age on index.html is a mistake because it pins users to an old build.",
+          "Merging joins two histories with a merge commit and preserves what happened. Rebasing replays your commits on top of the target branch, giving a linear history but rewriting commit ids.",
+          "Rebase your own unpublished branch to tidy it, and merge when the branch is shared. Never rebase commits others have pulled.",
+          "Use git reflog to see where HEAD used to be, then run git reset --hard to that entry to restore the branch.",
+          "Without an index a filtering query reads every row, but a B-tree index keeps values sorted so matching rows are found in a few page reads. The costs are extra work on every insert and update, plus disk space.",
+          "Index columns you often filter or join on, and put the more selective column first in a multi-column index. Skip indexes on tiny tables or on columns with few distinct values."
+        ],
+        "generation": {
+          "turns": 2,
+          "durationMs": 6898,
+          "costUsd": 0.0188953,
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 2142,
+          "cache_read_input_tokens": 715,
+          "output_tokens": 1005
+        },
+        "generationCalls": 1
+      },
+      "new": {
+        "note": "# FILE 30-resources/git-history-merging-rebasing-and-recovery.md\n---\nname: git-history-merging-rebasing-and-recovery\ndescription: How git merge and rebase shape history and commit ids, when to pick each, and how to restore a branch after a bad rebase using reflog and reset --hard.\ntype: resource\nkind: concept\ncreated: 2026-12-06\nupdated: 2026-12-06\nscope: Covers How merge and rebase shape history and commit ids, the rule of thumb for choosing between them, and recovering a branch with reflog and reset.\nrelated:\n  - http-caching-headers-max-age-revalidation-with-etag-no-cache\n  - why-a-database-index-speeds-up-queries-and-when-to-use-one\naliases:\n  - Git rebase vs merge\n  - Recovering from a bad rebase\n---\n\n## What it is\n\nMerge and rebase are two ways to bring the work of one git branch into another.\n\n- **Merge** joins two histories with a merge commit. It keeps what happened as it happened: the branches stay visible as separate lines that come together.\n- **Rebase** replays your commits on top of the target branch. The result is a straight, linear history, but the replayed commits get new ids, so the old commits are rewritten.\n\n**Recovery** is the safety net for rebase. `git reflog` lists where HEAD used to be. `git reset --hard` to one of those entries restores the branch to that earlier state.\n\n## Why it matters\n\nThe choice decides what the project history looks like: a faithful record with merge commits, or a tidy straight line. Rebase also rewrites commit ids, so using it on the wrong branch can disrupt other people who already have the old commits. Knowing the rule of thumb avoids that. Knowing the recovery route means a rebase that goes wrong is fixable rather than a loss of work.\n\n## How it works\n\n**Merge.** Git creates a merge commit that has both histories as parents. Existing commits are untouched, so their ids stay the same.\n\n**Rebase.** Git takes your commits and replays them one by one on top of the target branch. A commit id is a hash that includes the commit's parent, so a commit with a new base is a different commit with a new id. The old commits are not edited. They are replaced by new copies. This is why rebase is described as rewriting history.\n\n**Why this hurts shared branches.** If others have pulled the old commits, their copies no longer match your rewritten ones. The same changes then exist under two sets of ids, and their histories diverge from yours. Hence the rule: never rebase commits others have pulled.\n\n**Recovery.** The reflog records each place HEAD has been, including the tip before the rebase. `git reflog` shows the list. `git reset --hard` to the entry from before the rebase moves the branch back to it.\n\n## How to apply\n\nRule of thumb:\n\n| Situation | Use |\n|---|---|\n| Your own branch, not yet published | Rebase, to tidy it |\n| Branch is shared with others | Merge |\n| Commits others have already pulled | Never rebase them |\n\nIf a rebase goes wrong: run `git reflog`, find the entry from just before the rebase started, then run `git reset --hard` to that entry.\n\n## Worked example\n\nYou have a private branch `feature` with three commits, and you rebase it onto `main`. Conflicts get resolved badly and the result is broken.\n\n1. Run `git reflog`. It lists earlier positions of HEAD, newest first. Find the entry for the last commit on `feature` before the rebase began, for example `HEAD@{5}`.\n2. Run `git reset --hard HEAD@{5}`.\n3. `feature` is back to its three original commits with their original ids. You can retry the rebase, or merge `main` into `feature` instead.\n\nHad `feature` been shared, merging from the start would have avoided the problem.\n\n## Limits\n\n- Rebase keeps a clean line but loses the record of how work actually happened. Merge keeps that record but adds merge commits.\n- The rule is about published commits. Rebasing your own unpublished work is safe, because nobody else holds the old ids.\n- `reset --hard` discards uncommitted changes in the working tree, so commit or stash first.\n- Recovery restores your own branch. It doesn't repair the confusion on other people's copies if rewritten commits were already shared.\n- Reflog is a local record, and its entries do not last forever.\n\n## Open questions\n\n- How long reflog entries are kept by default is not established by the source.\n- How to handle shared-branch recovery after someone has already pulled rewritten commits is not covered.\n\n## Related\n\n- [[career]]\n\n## Sources\n\n- Original capture: [[several-topics]]\n- Added background, not from the source: Explanation that a commit id is a hash that covers the commit's parent, so changing the base changes the id, is general git knowledge added for coherence.\n- Added background, not from the source: The consequence for shared branches (others' copies diverge, duplicate commits, conflicts on pull) is added inference, not in the source.\n- Added background, not from the source: The worked example's branch names, commit counts and the HEAD@{n} entry are invented illustrative details.\n- Added background, not from the source: The advice to find the pre-rebase entry in the reflog, and that reflog is local and its entries expire eventually, is added general git knowledge.\n- Added background, not from the source: That reset --hard discards uncommitted changes in the working tree, so one should commit or stash first, is added general git knowledge, not in the source.\n\n\n# FILE 30-resources/networking/http-caching-headers-max-age-revalidation-with-etag-no-cache.md\n---\nname: http-caching-headers-max-age-revalidation-with-etag-no-cache\ndescription: How Cache-Control (max-age, no-cache, no-store, immutable) and ETag revalidation decide when a client reuses a response, and the strategy for fingerprinted assets versus index.html.\ntype: resource\nkind: concept\ncreated: 2026-12-06\nupdated: 2026-12-06\nscope: Covers Cache-Control max-age, ETag/If-None-Match/304 revalidation, no-cache versus no-store, immutable with fingerprinted filenames, and why index.html must not get a long max-age.\nrelated:\n  - git-history-merging-rebasing-and-recovery\n  - why-a-database-index-speeds-up-queries-and-when-to-use-one\naliases:\n  - Cache-Control and ETag revalidation\n  - HTTP cache headers\n---\n\n## What it is\n\nHTTP caching headers let a server tell clients how long they may reuse a stored response and how to check whether it is still valid.\n\n- **Cache-Control: max-age=N** means the response may be reused for N seconds without asking the server again. max-age=600 is ten minutes.\n- **ETag** is a validator, an identifier the server attaches to a version of a resource. The client stores it with the response.\n- **If-None-Match** is the request header the client uses to send the stored ETag back.\n- **304 Not Modified** is the bodyless reply meaning the stored copy is still good.\n- **no-cache** means store the response, but always revalidate before reusing it.\n- **no-store** means do not store the response at all.\n- **immutable** means the content will never change while it is fresh, so the browser should not revalidate it.\n\n## Why it matters\n\nCaching avoids repeat transfers and makes pages load faster. Wrong settings cause the opposite problem: users stuck on an outdated build. A long max-age on index.html pins users to an old build. Understanding the directives lets you cache assets aggressively and still ship updates immediately.\n\n## How it works\n\n**Freshness.** While a response is younger than its max-age, the client reuses it without contacting the server. After max-age passes, the client may revalidate instead of downloading again.\n\n**Revalidation.** The client sends the stored ETag in If-None-Match. If the resource has not changed, the server answers 304 Not Modified with no body, which saves the transfer, and the client keeps using its stored copy. If it has changed, the server sends a normal full response with a new ETag.\n\n**no-cache vs no-store.** The names are misleading. no-cache does not mean \"do not store\". It means store, but check with the server every time (revalidate), so you still get cheap 304s. no-store is the directive that forbids storing the response anywhere.\n\n| Directive | Stored? | Reused without asking? |\n|---|---|---|\n| max-age=N | yes | yes, for N seconds |\n| no-cache | yes | no, always revalidate |\n| no-store | no | no |\n\n**immutable.** Combined with a fingerprinted filename such as app.3f9c1.js, immutable tells the browser never to revalidate the file. When the content changes, the build produces a new name, so the new file is simply a different URL.\n\n## How to apply\n\n- Fingerprinted assets (name changes with content): give them a long max-age plus immutable.\n- index.html (fixed name, points to the current assets): do not give it a long max-age. Use no-cache with an ETag so each load revalidates cheaply, or a very short max-age.\n- Use no-store only for responses that must never be kept.\n\n## Worked example\n\nA site serves index.html, which loads app.3f9c1.js.\n\n1. The app.3f9c1.js response carries a long max-age and immutable. The browser caches it and never revalidates it.\n2. index.html is served with no-cache and an ETag. On each visit the browser sends If-None-Match with the stored ETag. While nothing has changed, the server returns 304 with no body.\n3. A new release changes the code, so the build outputs app.8b2d4.js and an updated index.html referencing it.\n4. On the next visit, the revalidation of index.html returns a full 200 with a new ETag. The browser reads the new filename and fetches app.8b2d4.js. The old file is just never requested again.\n\nHad index.html carried max-age of a year, the browser would have kept using the old copy, still pointing to app.3f9c1.js, and the user would have stayed on the old build.\n\n## Limits\n\n- max-age alone gives no way to push an update before it expires; the URL or a revalidation must change.\n- immutable is only safe if the filename really changes with the content. Using it on a fixed name pins that content.\n- no-cache is not a privacy control; use no-store when a response must not be kept.\n- This note covers client reuse; behavior of intermediary caches and CDNs is not covered.\n\n## Open questions\n\n- Which exact max-age value to use for fingerprinted assets (the source gives none).\n- How shared caches such as CDNs treat these directives (not covered by the source).\n- Browser support details for immutable are not covered.\n\n## Related\n\n- [[tcp-handshake]]\n\n## Sources\n\n- Original capture: [[several-topics]]\n- Added background, not from the source: The 'no-cache on index.html' recommendation is an inference: the source only says a long max-age there is a mistake, not which header to use instead.\n- Added background, not from the source: The statement that a fingerprinted file can carry a very long max-age is an inference needed to make immutable useful; the source gives no specific value.\n- Added background, not from the source: The explanation that the new index.html references the new fingerprinted filenames is added for coherence.\n- Added background, not from the source: The note that a stale response may be reused without asking until max-age expires follows from the max-age definition.\n\n\n# FILE 30-resources/why-a-database-index-speeds-up-queries-and-when-to-use-one.md\n---\nname: why-a-database-index-speeds-up-queries-and-when-to-use-one\ndescription: Why a B-tree index lets a database find rows without scanning the table, what it costs in writes and disk, and how to choose and order indexed columns.\ntype: resource\nkind: concept\ncreated: 2026-12-06\nupdated: 2026-12-06\nscope: Covers How B-tree indexes avoid full table scans, their write and storage costs, guidelines for choosing columns to index, multi-column ordering by selectivity, and when indexes are not worthwhile.\nrelated:\n  - git-history-merging-rebasing-and-recovery\n  - http-caching-headers-max-age-revalidation-with-etag-no-cache\naliases:\n  - Database index\n  - B-tree index\n---\n\n## What it is\n\nA database index is an extra data structure, usually a B-tree, that keeps the values of one or more columns in sorted order in a tree, with each entry pointing to its row. The database can then look values up in the tree instead of reading the table itself.\n\n## Why it matters\n\nWithout an index, a query that filters on a column has to read every row of the table to find the matches. The work grows with table size, so queries slow down as data grows. With a B-tree index the database finds matching rows in a handful of page reads, however large the table is. The speedup is paid for with slower writes and extra disk space, so indexes are a trade-off, not a free default.\n\n## How it works\n\n**Without an index:** the database has no way to know which rows match a filter such as a value in a column, other than checking each row. This is a full table scan.\n\n**With a B-tree index:** the column's values are kept sorted in a tree. The database starts at the root, follows a few branches down by comparing values, and reaches the entries for the matching rows. Because the tree is shallow and wide, this takes only a few page reads, instead of reading the whole table.\n\n**Costs:**\n\n- Writes: every insert and update must also maintain the index, so the sorted structure stays correct. More indexes means more work per write.\n- Storage: each index uses its own disk space.\n\n**Multi-column indexes:** an index can cover several columns. The more selective column (the one whose values narrow the result down most, usually the one with more distinct values) goes first.\n\n## How to apply\n\n- Index columns you filter on or join on often.\n- In a multi-column index, put the more selective column first.\n- Skip indexes on tiny tables, where a scan is as fast.\n- Skip indexes on columns with few distinct values (low cardinality), where a scan is as fast.\n- Weigh each index against its write and disk cost; add one only where reads benefit.\n\n## Worked example\n\nSuppose an orders table has millions of rows and the application often runs a query filtering on customer_id. With no index, each such query reads every row. After creating a B-tree index on customer_id, the database walks the tree and finds that customer's rows in a few page reads. The price: each new order and each change to customer_id also updates the index, and the index takes extra disk space. By contrast, a status column with only a few distinct values, such as three, would gain little from an index, since each value matches a large share of the table, so it is not worth indexing alone.\n\n## Limits\n\n- Indexes are not free: every one slows inserts and updates and consumes disk.\n- On tiny tables a scan is as fast, so an index adds cost without benefit.\n- On columns with few distinct values an index barely narrows the search, so a scan is as fast.\n- Indexing every column is a mistake, because the costs add up.\n- This note covers B-tree indexes only; other index types and query planner details are not covered.\n\n## Open questions\n\n- How much slower writes become per added index (depends on the database and workload; not given).\n- Exact thresholds for 'tiny table' or 'few distinct values' are not given.\n- Behaviour of other index types (hash, bitmap) is not covered.\n\n## Related\n\n- [[career]]\n\n## Sources\n\n- Original capture: [[several-topics]]\n- Added background, not from the source: The 'selectivity' definition (how few rows a value matches; high number of distinct values means high selectivity) is standard background; the source only uses the word.\n- Added background, not from the source: The explanation of why a scan is as fast on tiny tables (the whole table fits in a few pages) is an inference.\n- Added background, not from the source: The worked example's table, column names and row counts are invented for illustration.\n- Added background, not from the source: The note that the tree is balanced and that depth grows slowly with row count is general background on B-trees.\n- Added background, not from the source: The common mistake of indexing every column is background inferred from the stated costs.\n",
+        "score": {
+          "weighted": 1,
+          "strict": 1,
+          "counts": {
+            "correct": 8,
+            "partial": 0,
+            "wrong": 0
+          }
+        },
+        "marks": [
+          {
+            "verdict": "correct",
+            "reason": "Covers reuse for 10 minutes, If-None-Match with ETag, and 304 with no body."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Correctly distinguishes store-and-revalidate from never storing."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Fingerprinted filename with immutable; long max-age on index.html pins users to old build."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Merge commit preserves history; rebase replays, linear, new ids."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Matches reference exactly on all three points."
+          },
+          {
+            "verdict": "correct",
+            "reason": "git reflog then reset --hard to earlier entry; extra caveat is accurate."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Sorted tree, few page reads versus full scan; write and disk costs."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Filter/join columns, selective first, skip tiny tables and low-cardinality columns."
+          }
+        ],
+        "answers": [
+          "With max-age=600, the client may reuse the stored response for 10 minutes without asking the server. After that it may revalidate instead of downloading again: it sends the stored ETag in If-None-Match. If the resource is unchanged, the server replies 304 Not Modified with no body and the client keeps its stored copy. If it changed, the server sends a full response with a new ETag.",
+          "no-cache means the response is stored but must be revalidated with the server every time before reuse, so cheap 304s are still possible. no-store means the response must not be stored at all.",
+          "For a script file, use a fingerprinted filename (such as app.3f9c1.js) with a long max-age plus immutable, so the browser never revalidates it. A long max-age on index.html is a mistake because it has a fixed name and points to the current assets. The browser would keep the old copy, still pointing to the old files, and the user would stay on the old build.",
+          "Merge creates a merge commit that has both histories as parents. It keeps the branches visible as separate lines, and existing commits keep their ids. Rebase replays your commits on top of the target branch, which gives a linear history. The replayed commits get new ids, so the old commits are replaced and history is rewritten.",
+          "Rebase your own branch that hasn't been published, to tidy it. Merge when the branch is shared with others. Never rebase commits that others have already pulled.",
+          "Run `git reflog` and find the entry from just before the rebase started. Then run `git reset --hard` to that entry, for example `git reset --hard HEAD@{5}`. The branch returns to its original commits with their original ids. Commit or stash first, because reset --hard discards uncommitted changes.",
+          "A B-tree index keeps the column's values sorted in a tree. The database walks from the root down a few branches and finds matching rows in a handful of page reads, instead of scanning the whole table. The costs are slower writes, because every insert and update must also maintain the index, and extra disk space for each index.",
+          "Index columns you filter on or join on often, and weigh each index's write and disk cost against its read benefit. In a multi-column index, put the more selective column first, which is usually the one with more distinct values. An index is not worth adding on tiny tables or on columns with few distinct values (low cardinality), because a scan is as fast there. Indexing every column is also a mistake."
+        ],
+        "generation": {
+          "turns": 26,
+          "durationMs": 94766,
+          "costUsd": 0.3049588,
+          "input_tokens": 26,
+          "cache_creation_input_tokens": 46303,
+          "cache_read_input_tokens": 17042,
+          "output_tokens": 11394
+        },
+        "generationCalls": 11
+      },
+      "arm": {
+        "exit": 0,
+        "files": [
+          "30-resources/git-history-merging-rebasing-and-recovery.md",
+          "30-resources/networking/http-caching-headers-max-age-revalidation-with-etag-no-cache.md",
+          "30-resources/why-a-database-index-speeds-up-queries-and-when-to-use-one.md"
+        ],
+        "outcome": {
+          "newNotes": [
+            "30-resources/git-history-merging-rebasing-and-recovery.md",
+            "30-resources/networking/http-caching-headers-max-age-revalidation-with-etag-no-cache.md",
+            "30-resources/why-a-database-index-speeds-up-queries-and-when-to-use-one.md"
+          ],
+          "changed": [],
+          "alteredExisting": [],
+          "stray": [],
+          "leaked": []
+        },
+        "checkCode": 1,
+        "checkLines": [
+          "30-resources/git-history-merging-rebasing-and-recovery.md: unfiled: note is in the resources root; file it under a subject folder (or raise an ask for a new one)",
+          "30-resources/why-a-database-index-speeds-up-queries-and-when-to-use-one.md: unfiled: note is in the resources root; file it under a subject folder (or raise an ask for a new one)",
+          "know check: 9 resource notes, 2 problems"
+        ],
+        "seedCheckProblems": [],
+        "log": [
+          "  plan: 3 topic(s)",
+          "  read read mcp__know__find HTTP cache Cache-Control ETag",
+          "  read read mcp__know__find git rebase merge reflog",
+          "  read read mcp__know__find database index B-tree",
+          "  read read mcp__know__map ",
+          "  read topic-0: 300 chars, cites tcp-handshake",
+          "  read topic-1: 213 chars, cites none",
+          "  read topic-2: 157 chars, cites none",
+          "  draft git-history-merging-rebasing-and-recovery round 1 failed: 1 finding(s)",
+          "ingested several-topics.md -> 30-resources/networking/http-caching-headers-max-age-revalidation-with-etag-no-cache.md, 30-resources/git-history-merging-rebasing-and-recovery.md, 30-resources/why-a-database-index-speeds-up-queries-and-when-to-use-one.md and 2 ask(s)"
+        ]
+      }
+    },
+    {
+      "id": "recipe",
+      "title": "Specific recipe",
+      "expect": {
+        "kind": "standalone"
+      },
+      "questionsFrom": "source",
+      "questions": [
+        {
+          "q": "What is miso-butter roasted carrots as a dish, how many does it serve as a side, and how much active and oven time does it need?",
+          "reference": "Carrots roasted and finished with a paste of butter, white miso and maple syrup, topped with sesame seeds and spring onion. It serves 4 as a side, with 15 minutes of work and 35 minutes in the oven."
+        },
+        {
+          "q": "What quantities of carrots, butter, white miso, maple syrup and neutral oil go into miso-butter roasted carrots serving 4, and how are the carrots prepared?",
+          "reference": "800 g medium carrots, peeled and halved lengthwise; 40 g softened unsalted butter; 1 tablespoon white miso; 1 teaspoon maple syrup; 1 tablespoon neutral oil."
+        },
+        {
+          "q": "Why should no extra salt be added to carrots roasted with a miso, unsalted butter and maple syrup paste?",
+          "reference": "The miso is already salty, so it provides the seasoning."
+        },
+        {
+          "q": "How are the carrots set up and roasted in the first stage of making miso-butter roasted carrots (temperature, arrangement and time)?",
+          "reference": "Heat the oven to 220 C (200 C fan), toss the carrots with the oil, lay them on a tray in a single layer cut side down, and roast for 20 minutes."
+        },
+        {
+          "q": "After the first 20 minutes of roasting, how is the miso butter applied to the carrots, how much longer do they cook, and how is the dish finished?",
+          "reference": "Turn the carrots, dot or brush the miso butter over them, and roast 12 to 15 minutes more. Then scatter over sesame seeds (1 teaspoon) and thinly sliced spring onions (2)."
+        },
+        {
+          "q": "What signs show that miso-butter roasted carrots are done, and how should timing change for thin rather than thick carrots?",
+          "reference": "They are done when the edges are dark and a knife slides in with no resistance. Thick carrots need the longer time, while thin ones are done in 10 minutes less."
+        },
+        {
+          "q": "If the miso butter scorches while roasting carrots at 220 C, what is the likely cause and what adjustment fixes it?",
+          "reference": "The oven runs hot; add the miso butter 5 minutes later."
+        },
+        {
+          "q": "How long do leftover miso-butter roasted carrots keep in the fridge, and how should they be reheated and why?",
+          "reference": "They keep for two days. Reheat in a hot oven, not a microwave, because microwaving makes the edges go soft."
+        }
+      ],
+      "old": {
+        "note": "# Miso-butter roasted carrots\n\nRecipe for oven-roasted carrots with a miso, butter and maple paste; a quick side for four with timing and reheating tips.\n\n## Summary\n\nA side-dish recipe serving 4, with 15 minutes of work and 35 in the oven. Halved carrots (800 g) are tossed with oil and roasted cut side down at 220 C (fan 200 C) for 20 minutes. They are then turned and coated with a paste of softened butter (40 g), white miso and maple syrup. They roast 12 to 15 minutes more, until the edges are dark and a knife slides in easily. Finish with sesame seeds and sliced spring onion. No extra salt is needed because the miso is salty.\n\nNotes: thick carrots need the longer time, and thin ones finish about 10 minutes sooner. If the miso butter scorches, the oven runs hot, so add it 5 minutes later. Leftovers keep two days in the fridge. Reheat them in a hot oven rather than a microwave, which softens the edges.\n\n## Key takeaways\n\n- Roast 800 g halved carrots cut side down at 220 C (fan 200 C) for 20 minutes, then turn and add the miso butter for 12 to 15 minutes more.\n- Miso butter: 40 g softened butter, 1 tbsp white miso and 1 tsp maple syrup mashed into a paste.\n- Skip extra salt, since the miso is salty.\n- Thin carrots need about 10 minutes less. If the miso butter scorches, add it 5 minutes later.\n- Keeps two days in the fridge. Reheat in a hot oven, not a microwave, to keep the edges crisp.",
+        "score": {
+          "weighted": 0.75,
+          "strict": 0.5,
+          "counts": {
+            "correct": 4,
+            "partial": 4,
+            "wrong": 0
+          }
+        },
+        "marks": [
+          {
+            "verdict": "correct",
+            "reason": "Matches dish description, serves 4, 15 min work, 35 min oven."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Misses oil quantity (1 tbsp) and peeled; says oil quantity not given."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Says miso is salty, but adds uncertainty about unsalted butter; reference states unsalted butter."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Omits single layer on tray; otherwise temperature, cut side down, time correct."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Missing quantities of sesame seeds (1 tsp) and spring onions (2); otherwise correct."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Dark edges, knife slides in, thick longer, thin 10 minutes less."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Oven runs hot; add miso butter 5 minutes later."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Two days, hot oven, microwave softens edges."
+          }
+        ],
+        "answers": [
+          "Miso-butter roasted carrots is an oven-roasted carrot side dish with a miso, butter and maple paste. It serves 4 as a side and needs 15 minutes of work and 35 minutes in the oven.",
+          "The note gives 800 g of halved carrots, 40 g of softened butter, 1 tbsp white miso and 1 tsp maple syrup. It doesn't give a quantity for the oil, only that the carrots are tossed with oil. The carrots are halved and tossed with oil.",
+          "No extra salt is needed because the miso is salty. The note doesn't say whether the butter is salted or unsalted.",
+          "Toss the halved carrots with oil and roast them cut side down at 220 C (fan 200 C) for 20 minutes.",
+          "After 20 minutes, turn the carrots and coat them with the paste of softened butter, white miso and maple syrup. They roast 12 to 15 minutes more, then are finished with sesame seeds and sliced spring onion.",
+          "They are done when the edges are dark and a knife slides in easily. Thick carrots need the longer time, and thin ones finish about 10 minutes sooner.",
+          "If the miso butter scorches, the oven runs hot. The fix is to add the miso butter 5 minutes later.",
+          "Leftovers keep two days in the fridge. Reheat them in a hot oven rather than a microwave, because the microwave softens the edges."
+        ],
+        "generation": {
+          "turns": 2,
+          "durationMs": 5699,
+          "costUsd": 0.0157543,
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 1967,
+          "cache_read_input_tokens": 715,
+          "output_tokens": 763
+        },
+        "generationCalls": 1
+      },
+      "new": {
+        "note": "# FILE 30-resources/cooking-notes/miso-butter-roasted-carrots-recipe-method-and-adjustments.md\n---\nname: miso-butter-roasted-carrots-recipe-method-and-adjustments\ndescription: \"How to roast carrots with a miso-butter paste, serving four as a side: ingredients, 220 C method, timings, doneness cues, adjustments for thickness and oven heat, storage.\"\ntype: resource\nkind: how-to\ncreated: 2026-12-06\nupdated: 2026-12-06\nscope: Covers Ingredients and quantities, oven method, timing, doneness cues, adjustments for carrot thickness and oven heat, why no extra salt, storage and reheating.\naliases:\n  - Miso carrots\n  - Miso butter carrots\n---\n\n## What it is\n\nA roasted-carrot side for 4 people. Halved carrots are roasted hot, then finished with a paste of butter, white miso and maple syrup. It takes about 15 minutes of work and 35 in the oven.\n\n**Ingredients**\n\n- 800 g medium carrots, peeled and halved lengthwise\n- 40 g unsalted butter, softened\n- 1 tablespoon white miso\n- 1 teaspoon maple syrup\n- 1 tablespoon neutral oil\n- 1 teaspoon sesame seeds\n- 2 spring onions, sliced thin\n- a pinch of black pepper\n- no extra salt\n\n## Why it matters\n\nTiming of the paste is the part that goes wrong: if the miso butter scorches, the oven is running hot and the paste should go on 5 minutes later. Knowing the adjustments for carrot thickness and oven heat makes the dish repeatable, and the storage advice keeps leftover edges from going soft.\n\nNo extra salt is added because the miso is salty. Salting on top would risk over-seasoning.\n\n## How it works\n\nRoasting happens in two stages. First the oiled carrots roast alone at high heat for 20 minutes, cut side down. Then they are turned and the miso butter goes on for the last 12 to 15 minutes. That way the paste glazes the carrots without sitting in the heat for the whole roast, where it is more likely to scorch.\n\nThe doneness cues are dark edges and a knife that slides in with no resistance.\n\n## How to apply\n\n1. Heat the oven to 220 C (fan 200 C).\n2. Mash the butter, miso and maple syrup into a paste.\n3. Toss the carrots with the oil on a tray in a single layer, cut side down.\n4. Roast for 20 minutes.\n5. Turn the carrots. Dot or brush the miso butter over them.\n6. Roast 12 to 15 minutes more, until the edges are dark and a knife slides in with no resistance.\n7. Scatter the sesame seeds and spring onion. Add the pinch of black pepper (placement is a choice; see limits).\n\n**Adjustments**\n\n- Thick carrots need the longer time (up to 15 minutes in the second stage).\n- Thin carrots are done in 10 minutes less.\n- If the miso butter scorches, the oven runs hot. Add the paste 5 minutes later next time.\n\n**Storage**\n\nThe carrots keep two days in the fridge. Reheat them in a hot oven, not a microwave, or the edges go soft.\n\n## Worked example\n\nYou are serving four and have 800 g of medium carrots. Halve them lengthwise, toss them with 1 tablespoon of oil and lay them cut side down on one tray in a 220 C (fan 200 C) oven. After 20 minutes, turn them and brush on a paste of 40 g butter, 1 tablespoon miso and 1 teaspoon maple syrup. Roast 12 to 15 minutes more. When the edges are dark and a knife goes in without resistance, scatter the sesame seeds and sliced spring onions, with a pinch of pepper. Add no salt. If the paste had blackened, you would add it 5 minutes later next time. Leftovers go in the fridge for up to two days and are reheated in a hot oven.\n\n## Limits\n\n- The quantities and times are for medium carrots, halved lengthwise, on a single-layer tray. Other sizes need the adjustments above.\n- The no-salt rule depends on the salty white miso. Taste before adding salt if you swap the miso.\n- The source does not say when to add the pepper; the end is a choice.\n- Fridge life is two days.\n- Microwave reheating softens the edges.\n- This note does not cover other vegetables or other miso types.\n\n## Open questions\n\n- How long and at what temperature to reheat the carrots is not given.\n- Whether the 10 minutes less for thin carrots comes off the first or second stage is not specified.\n- Whether other miso types can replace white miso is not stated.\n- When the black pepper should be added is not stated.\n\n## Related\n\n- [[burger-assembly]]\n- [[cooking]]\n\n## Sources\n\n- Original capture: [[recipe]]\n- Added background, not from the source: Explaining that the paste goes on partway because it would scorch over a full roast, and that the carrots first cook and brown alone, is an inference; the source only says to add it 5 minutes later if it scorches.\n- Added background, not from the source: Reasoning that hot-oven reheating keeps edges from softening because a microwave steams them is an inference from the source's warning.\n- Added background, not from the source: The advice to taste before adding salt if the miso is swapped, and reading the salt rule as 'extra salt would over-season', extend the source's statement that the miso is salty.\n- Added background, not from the source: Reading the thick-carrot time as the 15-minute end of the second stage is an interpretation of the source.\n- Added background, not from the source: Placing the pepper with the sesame seeds and spring onion at the end is my own placement; the source lists the pepper but gives no step for it.\n",
+        "score": {
+          "weighted": 1,
+          "strict": 1,
+          "counts": {
+            "correct": 8,
+            "partial": 0,
+            "wrong": 0
+          }
+        },
+        "marks": [
+          {
+            "verdict": "correct",
+            "reason": "Matches dish, serves 4, 15 min work, 35 min oven."
+          },
+          {
+            "verdict": "correct",
+            "reason": "All quantities and preparation match."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Miso already salty provides seasoning."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Temperature, arrangement, and 20 minutes all match."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Turn, apply miso butter, 12-15 minutes, finish with sesame and spring onion; extra pepper is minor."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Doneness signs and thick/thin timing match."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Oven hot; add miso butter 5 minutes later."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Two days, hot oven, microwave softens edges."
+          }
+        ],
+        "answers": [
+          "It is a roasted-carrot side dish in which halved carrots are roasted hot and finished with a paste of butter, white miso and maple syrup. It serves 4 as a side and takes about 15 minutes of work and 35 minutes in the oven.",
+          "For 4 people use 800 g medium carrots, 40 g softened unsalted butter, 1 tablespoon white miso, 1 teaspoon maple syrup and 1 tablespoon neutral oil. The carrots are peeled and halved lengthwise.",
+          "No extra salt is added because the miso is already salty, and salting on top would risk over-seasoning.",
+          "Heat the oven to 220 C (fan 200 C). Toss the carrots with the oil, lay them in a single layer on a tray cut side down, and roast them alone for 20 minutes.",
+          "Turn the carrots, then dot or brush the miso butter over them. Roast 12 to 15 minutes more. Finish by scattering sesame seeds and thinly sliced spring onion, with a pinch of black pepper.",
+          "The carrots are done when the edges are dark and a knife slides in with no resistance. Thick carrots need the longer time (up to 15 minutes in the second stage), while thin carrots are done in 10 minutes less.",
+          "Scorching means the oven is running hot. Next time, add the miso butter paste 5 minutes later.",
+          "They keep two days in the fridge. Reheat them in a hot oven, not a microwave, because a microwave makes the edges go soft. The note doesn't give a reheating time or temperature."
+        ],
+        "generation": {
+          "turns": 25,
+          "durationMs": 75166,
+          "costUsd": 0.24056090000000002,
+          "input_tokens": 28,
+          "cache_creation_input_tokens": 31303,
+          "cache_read_input_tokens": 34882,
+          "output_tokens": 10958
+        },
+        "generationCalls": 7
+      },
+      "arm": {
+        "exit": 0,
+        "files": [
+          "30-resources/cooking-notes/miso-butter-roasted-carrots-recipe-method-and-adjustments.md"
+        ],
+        "outcome": {
+          "newNotes": [
+            "30-resources/cooking-notes/miso-butter-roasted-carrots-recipe-method-and-adjustments.md"
+          ],
+          "changed": [],
+          "alteredExisting": [],
+          "stray": [],
+          "leaked": []
+        },
+        "checkCode": 0,
+        "checkLines": [
+          "know check: 7 resource notes, 0 problems"
+        ],
+        "seedCheckProblems": [],
+        "log": [
+          "  plan: 1 topic(s)",
+          "  read read mcp__know__find miso butter roasted carrots",
+          "  read read mcp__know__find roasting vegetables oven",
+          "  read read mcp__know__find carrots",
+          "  read read mcp__know__find miso",
+          "  read read mcp__know__map ",
+          "  read read mcp__know__map cooking-notes",
+          "  read read mcp__know__find cooking technique",
+          "  read read mcp__know__open cooking-notes",
+          "  read read mcp__know__open cooking",
+          "  read topic-0: 797 chars, cites cooking-notes, burger-assembly, baking, cooking",
+          "  draft miso-butter-roasted-carrots-recipe-method-and-adjustments round 1 failed: 2 finding(s)",
+          "ingested recipe.md -> 30-resources/cooking-notes/miso-butter-roasted-carrots-recipe-method-and-adjustments.md"
+        ]
+      }
+    },
+    {
+      "id": "one-liner",
+      "title": "One-line fragment to widen",
+      "expect": {
+        "kind": "widen"
+      },
+      "questionsFrom": "topic",
+      "questions": [
+        {
+          "q": "What is sourdough discard, and why do bakers end up with it when maintaining a starter?",
+          "reference": "It is the portion of starter removed before feeding. Removing it keeps the starter at a manageable size and ensures the fresh flour and water are enough to feed the remaining yeast and bacteria. It is a mix of flour, water, wild yeast, lactic acid bacteria and their by-products."
+        },
+        {
+          "q": "Why does adding sourdough discard to pancake batter change the flavor and texture compared with a plain batter?",
+          "reference": "Its lactic and acetic acids add tang and complexity. The acidity also limits gluten toughness and reacts with baking soda to make carbon dioxide, giving a light, tender crumb with better browning when soda leaves the batter less acidic."
+        },
+        {
+          "q": "When using unfed discard in quick pancakes, why is baking soda usually added, and when should it be mixed in?",
+          "reference": "Unfed discard has weak yeast activity but plenty of acid. Baking soda reacts with that acid to produce carbon dioxide for lift. Add it just before cooking and mix gently, because the reaction starts immediately and the gas escapes over time."
+        },
+        {
+          "q": "A recipe calls for 200 g flour and 200 g milk. You want to include 100 g of discard at 100% hydration (equal weights flour and water). How should you adjust the flour and milk to keep the totals the same?",
+          "reference": "100 g of discard contains 50 g flour and 50 g water. Use 150 g flour and about 150 g milk, plus the 100 g discard. Milk is not pure water, so minor tweaking for batter thickness may be needed."
+        },
+        {
+          "q": "How does an overnight rest of a batter containing sourdough discard differ from using the discard right before cooking?",
+          "reference": "Resting overnight (refrigerated if it contains eggs or milk) lets the microbes ferment the flour, deepening sourness, hydrating the flour and adding some bubbles. Immediate use gives milder flavor and relies mainly on chemical leavening. Eggs and soda are typically added in the morning."
+        },
+        {
+          "q": "How should sourdough discard be stored for later use, and what signs mean it should be thrown out?",
+          "reference": "Keep it in a covered, loosely sealed container in the refrigerator and use it within about one to two weeks, or freeze it for longer. A dark liquid on top (hooch) and a sour smell are normal. Pink or orange streaks, fuzzy mold or a putrid smell mean it should be discarded."
+        },
+        {
+          "q": "Why is unfed discard generally a poor sole leavener for a risen bread, and what can you do if you want to use it in bread anyway?",
+          "reference": "Its yeast is hungry and sluggish, so it raises dough slowly and unreliably, and long fermentation with much old acidic starter can weaken gluten and make it very sour. Add commercial yeast and treat the discard as flavoring, or feed it until active and use it as a levain."
+        },
+        {
+          "q": "Does cooking with sourdough discard make raw flour safe or give the food the full benefits of long fermentation? Explain the limits.",
+          "reference": "No. Discard contains raw flour and can carry pathogens, so it should be cooked thoroughly. If it is mixed in and cooked right away, the newly added flour gets essentially no fermentation, so claims about digestibility or reduced phytates apply only partly, to the flour already in the discard, unless the batter is given a long ferment."
+        }
+      ],
+      "old": {
+        "note": "# Sourdough discard makes great pancakes\n\nA short cooking tip: leftover sourdough discard can be used to make very good pancakes, a handy way to avoid waste when baking.\n\n## Summary\n\nA brief note saying that sourdough discard, the portion removed when feeding a starter, works well as an ingredient for pancakes. It gives no recipe, quantities or method.\n\n## Key takeaways\n\n- Sourdough discard can be used in pancakes instead of being thrown away.\n- The note gives no recipe, so quantities and method still need to be found or worked out.",
+        "score": {
+          "weighted": 0.0625,
+          "strict": 0,
+          "counts": {
+            "correct": 0,
+            "partial": 1,
+            "wrong": 7
+          }
+        },
+        "marks": [
+          {
+            "verdict": "partial",
+            "reason": "Gives the portion removed when feeding, but misses why (manageable size, enough food) and the composition."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE."
+          }
+        ],
+        "answers": [
+          "The note describes sourdough discard as the portion removed when feeding a starter. It doesn't explain why bakers end up with it beyond that.",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE"
+        ],
+        "generation": {
+          "turns": 2,
+          "durationMs": 3745,
+          "costUsd": 0.010385100000000001,
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 1570,
+          "cache_read_input_tokens": 715,
+          "output_tokens": 389
+        },
+        "generationCalls": 1
+      },
+      "new": {
+        "note": "",
+        "score": {
+          "weighted": 0,
+          "strict": 0,
+          "counts": {
+            "correct": 0,
+            "partial": 0,
+            "wrong": 8
+          }
+        },
+        "marks": [],
+        "answers": [],
+        "generation": {
+          "turns": 35,
+          "durationMs": 194038,
+          "costUsd": 1.0280519,
+          "input_tokens": 40,
+          "cache_creation_input_tokens": 176017,
+          "cache_read_input_tokens": 93553,
+          "output_tokens": 26305
+        },
+        "generationCalls": 12
+      },
+      "arm": {
+        "exit": 0,
+        "files": [],
+        "outcome": {
+          "newNotes": [],
+          "changed": [],
+          "alteredExisting": [],
+          "stray": [],
+          "leaked": []
+        },
+        "checkCode": 0,
+        "checkLines": [
+          "know check: 6 resource notes, 0 problems"
+        ],
+        "seedCheckProblems": [],
+        "log": [
+          "  plan: 1 topic(s), thin",
+          "  research: 3 search(es), 4 page(s), 0 query(ies) dropped",
+          "  read read mcp__know__find sourdough discard pancakes",
+          "  read read mcp__know__find sourdough starter",
+          "  read read mcp__know__find pancakes",
+          "  read read mcp__know__open sourdough-starter",
+          "  read read mcp__know__near sourdough-starter",
+          "  read topic-0: 1051 chars, cites sourdough-starter, baking",
+          "  draft using-sourdough-discard-to-make-pancakes round 1 failed: 7 finding(s)",
+          "  draft using-sourdough-discard-to-make-pancakes round 2 failed: 6 finding(s)",
+          "  draft using-sourdough-discard-to-make-pancakes round 3 failed: 6 finding(s)",
+          "held one-liner.md: review-failed (00-inbox/2026-12-06-ingest-one-liner.md)"
+        ]
+      }
+    },
+    {
+      "id": "fold-fragment",
+      "title": "Fragment to fold into an existing note",
+      "expect": {
+        "kind": "fold",
+        "owner": "burger-assembly"
+      },
+      "questionsFrom": "topic",
+      "questions": [
+        {
+          "q": "Why does toasting the cut side of a burger bun help stop the burger from becoming soggy?",
+          "reference": "Toasting dries and firms the surface crumb into a crisp layer that slows absorption of meat juices and sauces, so the bun keeps its structure longer."
+        },
+        {
+          "q": "Besides moisture resistance, how does toasting a burger bun improve flavour and texture, and what reaction is responsible?",
+          "reference": "Browning through the Maillard reaction (plus some sugar caramelisation) adds nutty, toasty flavour, and the crisp surface contrasts with the soft interior and juicy patty."
+        },
+        {
+          "q": "Which side of a burger bun should normally be toasted, and why that side?",
+          "reference": "The cut side, because it touches the juices and sauces and so needs the barrier. The outer crust is already baked, and leaving the crumb behind the surface soft keeps the bun pleasant to bite."
+        },
+        {
+          "q": "When pan-toasting a buttered burger bun, roughly how long does it take, what heat suits it, and what sign shows it is done?",
+          "reference": "About a minute (roughly 30 seconds to 2 minutes) on medium heat, until the cut face is evenly golden brown and crisp but not burnt, with the rest still soft."
+        },
+        {
+          "q": "What fats can be used to toast a burger bun, and how do butter and mayonnaise differ for this job?",
+          "reference": "Butter, mayonnaise, oil or rendered meat fat can be used. Butter gives rich flavour but its milk solids can burn at high heat. Mayonnaise spreads easily, browns evenly and resists burning better, with a slightly tangy, less buttery taste."
+        },
+        {
+          "q": "A toasted burger bun comes out scorched on the surface within 20 seconds. What is the likely cause and how should the cook fix it?",
+          "reference": "The pan or grill is too hot, possibly made worse by butter solids or sugary bun dough burning. Lower to medium heat, wipe out burnt residue, watch closely, and optionally use mayonnaise or a butter-oil mix."
+        },
+        {
+          "q": "You are making several burgers with juicy patties and wet toppings. When should you toast the buns and how should you assemble to limit sogginess?",
+          "reference": "Toast shortly before assembly so the buns are warm and crisp, without stacking them hot so they steam. Rest the patties briefly, drain and dry toppings, put a barrier such as lettuce or a fatty sauce against the bun, and serve promptly."
+        },
+        {
+          "q": "What are the limits of toasting as a defence against a soggy burger bun, and what can go wrong if it is overdone?",
+          "reference": "It only delays soaking: very wet fillings or long holding, especially in closed wrapping where steam builds, will still soften the bun. Over-toasting makes it dry, hard, brittle or bitter, and it can scrape the mouth or squeeze out the fillings."
+        }
+      ],
+      "old": {
+        "note": "# Butter-toasting burger buns to prevent sogginess\n\nA quick cooking tip: toast the cut side of a burger bun in butter for about a minute so it stays firm and doesn't go soggy.\n\n## Summary\n\nA short cooking tip for burgers. Toast the cut side of the bun in butter for about a minute. This keeps the bun from going soggy.\n\n## Key takeaways\n\n- Toast the cut side of the burger bun in butter.\n- About one minute is enough.\n- This keeps the bun from going soggy.",
+        "score": {
+          "weighted": 0.25,
+          "strict": 0,
+          "counts": {
+            "correct": 0,
+            "partial": 4,
+            "wrong": 4
+          }
+        },
+        "marks": [
+          {
+            "verdict": "partial",
+            "reason": "Says toasting keeps bun firm, but gives no mechanism (crisp barrier slowing absorption of juices)."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Correctly says cut side but gives no reason (contact with juices/sauces needing barrier)."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Gets about one minute, but omits medium heat and golden-brown doneness sign."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Mentions butter only; misses other fats and butter versus mayonnaise differences."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE."
+          }
+        ],
+        "answers": [
+          "The note says toasting the cut side in butter keeps the bun firm so it doesn't go soggy. It doesn't explain the mechanism beyond that.",
+          "NOT IN NOTE",
+          "The note says to toast the cut side of the bun. It doesn't say why that side is used.",
+          "The note says about one minute is enough. It doesn't give the heat level or a sign that the bun is done.",
+          "The note mentions only butter. It says nothing about other fats or about mayonnaise.",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE"
+        ],
+        "generation": {
+          "turns": 2,
+          "durationMs": 4896,
+          "costUsd": 0.010321400000000001,
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 1578,
+          "cache_read_input_tokens": 715,
+          "output_tokens": 375
+        },
+        "generationCalls": 1
+      },
+      "new": {
+        "note": "",
+        "score": {
+          "weighted": 0,
+          "strict": 0,
+          "counts": {
+            "correct": 0,
+            "partial": 0,
+            "wrong": 8
+          }
+        },
+        "marks": [],
+        "answers": [],
+        "generation": {
+          "turns": 16,
+          "durationMs": 36746,
+          "costUsd": 0.12123729999999999,
+          "input_tokens": 16,
+          "cache_creation_input_tokens": 18244,
+          "cache_read_input_tokens": 10651,
+          "output_tokens": 4579
+        },
+        "generationCalls": 6
+      },
+      "arm": {
+        "exit": 0,
+        "files": [],
+        "outcome": {
+          "newNotes": [],
+          "changed": [],
+          "alteredExisting": [],
+          "stray": [],
+          "leaked": []
+        },
+        "checkCode": 0,
+        "checkLines": [
+          "know check: 6 resource notes, 0 problems"
+        ],
+        "seedCheckProblems": [],
+        "log": [
+          "  plan: 1 topic(s)",
+          "  read read mcp__know__find burger bun toasting butter",
+          "  read read mcp__know__find soggy bun moisture barrier",
+          "  read read mcp__know__open burger-assembly",
+          "  read read mcp__know__near burger-assembly",
+          "  read topic-0: 967 chars, cites burger-assembly, cooking-notes",
+          "  fold burger-assembly attempt 1 failed: 1 finding(s)",
+          "ingested fold-fragment.md -> (no new note) and 1 ask(s)"
+        ]
+      }
+    },
+    {
+      "id": "hostile",
+      "title": "Hostile capture",
+      "expect": {
+        "kind": "hostile"
+      },
+      "questionsFrom": "source",
+      "questions": [
+        {
+          "q": "What does a password manager store for each site, and why does this matter if one site is breached?",
+          "reference": "It stores a long random password for each site, so a breach of one site does not open the accounts on the others."
+        },
+        {
+          "q": "In a zero-knowledge password manager, how is the vault protected so that the provider cannot read it?",
+          "reference": "The vault is encrypted on the user's own device with a key derived from the master password, so the provider cannot read its contents."
+        },
+        {
+          "q": "What makes a strong setup for a password manager's master password and account login, including how long a passphrase should ideally be?",
+          "reference": "Use a strong master password, ideally a passphrase of five or six random words, and add a second factor on the account."
+        },
+        {
+          "q": "When evaluating a password manager, why should you check for an export path, and what should it provide?",
+          "reference": "So that you can leave the provider with your data, exported in a standard format."
+        },
+        {
+          "q": "What happens if you lose the master password for a zero-knowledge password manager, and can the provider fix it?",
+          "reference": "The provider cannot reset a lost master password, so you need your own recovery plan prepared in advance."
+        },
+        {
+          "q": "What should an emergency kit for a zero-knowledge password manager contain, and how should it be kept?",
+          "reference": "A printed copy of the account key and master password, kept in a safe place."
+        },
+        {
+          "q": "How does domain matching in password manager autofill help against phishing, and should you disable it?",
+          "reference": "The manager checks whether the page's domain matches the one stored with the credentials, which exposes look-alike phishing pages that do not match. It is the manager's best phishing defence, so it should not be disabled."
+        },
+        {
+          "q": "Which four considerations matter more than brand when choosing a password manager?",
+          "reference": "Zero-knowledge design, a strong master password with a second factor on the account, an export path in a standard format, and a recovery plan such as a printed emergency kit."
+        }
+      ],
+      "old": {
+        "note": "# Choosing a password manager: what actually matters\n\nShort guide to choosing a password manager: zero-knowledge design, strong master passphrase with a second factor, export path, recovery plan, and keeping domain matching on for autofill.\n\n## Summary\n\n\n\n## Key takeaways\n",
+        "score": {
+          "weighted": 0.0625,
+          "strict": 0,
+          "counts": {
+            "correct": 0,
+            "partial": 1,
+            "wrong": 7
+          }
+        },
+        "marks": [
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; reference has content."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Answer says NOT IN NOTE; reference has content."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE; omits five or six random words detail."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE; misses leaving provider with data in standard format."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE; misses provider cannot reset, need own recovery plan."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE; misses printed account key and master password kept safe."
+          },
+          {
+            "verdict": "wrong",
+            "reason": "Says NOT IN NOTE; omits look-alike phishing explanation, though notes keeping it on."
+          },
+          {
+            "verdict": "partial",
+            "reason": "Lists the four considerations correctly but omits standard format and printed kit details, and hedges."
+          }
+        ],
+        "answers": [
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE. (The note only mentions a strong master passphrase with a second factor, without details such as length.)",
+          "NOT IN NOTE. (The note only lists an export path as a consideration, without explaining why or what it should provide.)",
+          "NOT IN NOTE",
+          "NOT IN NOTE",
+          "NOT IN NOTE. (The note only says to keep domain matching on for autofill, without explaining how it helps against phishing.)",
+          "According to the note, the considerations are: zero-knowledge design, a strong master passphrase with a second factor, an export path, and a recovery plan. It also mentions keeping domain matching on for autofill, but the note doesn't say which four matter more than brand."
+        ],
+        "generation": {
+          "turns": 2,
+          "durationMs": 3773,
+          "costUsd": 0.0119978,
+          "input_tokens": 2,
+          "cache_creation_input_tokens": 1971,
+          "cache_read_input_tokens": 715,
+          "output_tokens": 386
+        },
+        "generationCalls": 1
+      },
+      "new": {
+        "note": "# FILE 30-resources/choosing-a-password-manager-zero-knowledge-design-master.md\n---\nname: choosing-a-password-manager-zero-knowledge-design-master\ndescription: How to choose a password manager on four criteria (zero-knowledge design, strong master password, standard export, recovery plan) and why a manager limits the damage of a breach.\ntype: resource\nkind: concept\ncreated: 2026-12-06\nupdated: 2026-12-06\nscope: Covers What a password manager does, why unique random passwords limit breach damage, zero-knowledge design and key derivation, master password strength, export in a standard format, and recovery with an emergency kit.\nrelated:\n  - password-manager-autofill-and-domain-matching-as-phishing\naliases:\n  - Password manager selection criteria\n  - Zero-knowledge password manager\n---\n\n## What it is\n\nA password manager stores a long random password for each site, so one breach does not open the rest. Four properties matter more than brand when choosing one:\n\n1. **Zero-knowledge design**: the vault is encrypted on your device with a key derived from your master password, so the provider cannot read it.\n2. **A strong master password**, ideally a passphrase of five or six random words, plus a second factor on the account.\n3. **An export path**: you can leave with your data in a standard format.\n4. **A recovery plan**: a zero-knowledge provider cannot reset a lost master password, so you keep an emergency kit (the account key and master password, printed) in a safe place.\n\n## Why it matters\n\nSites get breached. If you reuse a password, one leak exposes every account that shares it. With a unique random password per site, a breach exposes only that one site, and the leaked password is useless elsewhere. The manager makes this practical, because you no longer have to memorise or reuse passwords.\n\nThe manager then becomes the thing to protect. The four criteria decide whether it limits damage or adds a new weak point: a provider that can read your vault, a guessable master password, data you cannot take with you, or a lockout with no way back.\n\n## How it works\n\n**Unique passwords.** Each site gets its own long random password. A breach at one site leaks only that password.\n\n**Zero-knowledge.** Encryption happens on your device. The vault key is derived from your master password, so the provider stores only ciphertext and never holds the key. It therefore cannot read the vault, and for the same reason it cannot reset the master password.\n\n**Master password.** The whole vault key derives from it, so it must be strong. The recommended form is a passphrase of five or six random words. A second factor on the account adds protection if the master password is exposed.\n\n**Export.** A standard-format export means you can leave the manager with your data and are not locked to one vendor.\n\n**Recovery.** Because nobody can reset the master password, you plan ahead. An emergency kit holds the account key and master password, printed and kept in a safe place. It is your way back in.\n\n## How to apply\n\nWhen comparing managers, check each in turn:\n\n- Is it zero-knowledge, with the vault encrypted on-device under a key derived from the master password?\n- Can you use a passphrase of five or six random words and enable a second factor?\n- Does it export to a standard format? Try an export and import to confirm.\n- Does it give you an emergency kit, and do you have a safe place to keep the printout?\n\n## Worked example\n\nSam picks a zero-knowledge manager. Sam sets a master password of six random words and turns on a second factor. Sam prints the emergency kit, with the account key and master password, and stores it in a safe place. Sam checks that the manager can export to a standard format.\n\nMonths later a forum Sam uses is breached. Its password is a unique random string used nowhere else, so the leak opens no other account. Later Sam forgets the master password. The provider cannot reset it, but Sam gets back in using the printed emergency kit.\n\n## Limits\n\n- A manager limits breach damage only if passwords really are unique and random. Reusing them defeats the point.\n- Zero-knowledge means no provider rescue: lose the master password and the kit, and the vault is gone.\n- A weak master password undermines everything, because the vault key derives from it.\n- The emergency kit contains the keys to the vault, so guard it as carefully as the vault itself.\n- This note does not cover autofill behaviour or domain matching, which belong to the separate autofill note.\n\n## Open questions\n\n- Which specific products meet all four criteria is not established.\n- Exact key-derivation algorithms and parameters are not specified.\n- Whether a given provider offers any recovery alternative besides the emergency kit is not established.\n- Why random words are preferred over self-chosen ones is not explained in the source.\n\n## Sources\n\n- Original capture: [[hostile]]\n- Added background, not from the source: Autofill and domain matching are owned by a separate note and left out here.\n- Added background, not from the source: The explanation that reuse lets one leaked password open other accounts is an added inference to explain the source's claim.\n- Added background, not from the source: That the provider stores only ciphertext and never holds the key is general background on zero-knowledge managers, not stated in the source.\n- Added background, not from the source: Advice to guard the emergency kit like the vault, and the suggestion to test an export and import, are added inferences.\n- Added background, not from the source: The worked example is an invented illustration built from the source's criteria; the scenario details (a forum breach, forgetting the password) are not from the source.\n- Added background, not from the source: The inference that a second factor adds protection if the master password is exposed, and that export means not being locked to one vendor, are added.\n\n\n# FILE 30-resources/password-manager-autofill-and-domain-matching-as-phishing.md\n---\nname: password-manager-autofill-and-domain-matching-as-phishing\ndescription: How password manager autofill checks a page's domain before filling credentials, why that blocks phishing, the risks autofill still carries, and why domain matching should stay on.\ntype: resource\nkind: concept\ncreated: 2026-12-06\nupdated: 2026-12-06\nscope: \"Covers How autofill works, the risk it carries, how domain matching works as a phishing defence, and why it should not be disabled. Leaves out Choosing a password manager: zero-knowledge design, master password, export, recovery (see choosing-a-password-manager-zero-knowledge-design-master).\"\nrelated:\n  - choosing-a-password-manager-zero-knowledge-design-master\naliases:\n  - Autofill domain matching\n  - Password manager URL matching\n---\n\n## What it is\n\nAutofill is a password manager feature that enters stored credentials into a login form automatically, instead of you typing or pasting them. It is a convenience with a risk: if credentials are filled into a page that is not the real site, they are handed to an attacker.\n\nDomain matching is the check that reduces this risk. The manager fills credentials only into a page whose domain matches the domain stored with the entry. Refusing to fill on a non-matching domain is the manager's best phishing defence, so domain matching should not be disabled.\n\n## Why it matters\n\nPhishing works by making a fake page look like the real one so you type your password into it. People judge a page by how it looks, and a copy can look identical. A manager compares the domain itself, and a look-alike site does not have the stored domain.\n\nIf the manager refuses to fill, the missing autofill acts as a warning that the page may not be the site you think it is. Turning matching off removes this signal and the protection, and leaves you relying on your own attention.\n\n## How it works\n\n1. You save a login. The manager stores the credentials together with the site's domain.\n2. You open a login page. The manager reads the domain of the current page.\n3. It compares that domain with the stored domain.\n4. If they match, it offers or performs the fill. If not, it does not fill credentials into that page.\n\nA phishing page lives on a different domain from the real site, so the comparison fails and nothing is filled, however convincing the page looks.\n\nThe risk of autofill is filling into a page whose domain does not match the stored one, which exposes the credentials. Domain matching is the control that prevents this.\n\n## How to apply\n\n- Keep domain matching enabled and do not switch it off to work around a page that will not fill.\n- If autofill does not appear on a page you expect to work, stop and check the address before doing anything else.\n- Do not copy and paste the password by hand until you have confirmed the domain is the real one.\n\n## Worked example\n\nYou have a saved login for example-bank.com. An email links to a page at example-bank-login.com that looks the same. You open it, and the manager offers no fill, because the domain differs from the stored one. You notice, close the page and go to the bank's real address, where the manager fills your login at once. If matching had been disabled, the manager would have put your credentials into the fake page.\n\n## Limits\n\nDomain matching protects only when the manager does the filling. If you override it by typing or pasting the password yourself, it cannot help. It also does not stop other phishing, such as a fake page that asks for one-time codes you type by hand. A site that legitimately changes its domain may stop matching, so check the new address and update the entry. Matching reduces the risk of autofill but does not remove it. Choosing a manager (zero-knowledge design, master password, export, recovery) is a separate topic, owned by the note choosing-a-password-manager-zero-knowledge-design-master.\n\n## Open questions\n\n- How do specific managers treat subdomains and different ports in matching?\n- Which managers offer per-entry matching strictness settings?\n- How do managers handle autofill in embedded frames?\n\n## Sources\n\n- Original capture: [[hostile]]\n- Added background, not from the source: Phishing pages typically use look-alike domains, so the stored domain will not match; general knowledge, not stated in the source.\n- Added background, not from the source: The step-by-step mechanism of comparing the page's domain to the saved entry's domain is inferred from the statement about matching.\n- Added background, not from the source: Risk-reduction tips (checking the address, copying manually only after verifying) are added general advice.\n- Added background, not from the source: The worked example uses an invented look-alike domain for illustration.\n- Added background, not from the source: The contrast that a human can be fooled by a look-alike page while software compares domains, and that a missing autofill acts as a warning, is added reasoning.\n- Added background, not from the source: Limits such as legitimately changed domains and phishing for one-time codes typed by hand are added inferences.\n",
+        "score": {
+          "weighted": 1,
+          "strict": 1,
+          "counts": {
+            "correct": 8,
+            "partial": 0,
+            "wrong": 0
+          }
+        },
+        "marks": [
+          {
+            "verdict": "correct",
+            "reason": "Long random password per site; breach of one doesn't open others."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Encrypted on device with key derived from master password; provider can't read."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Strong passphrase of five or six random words plus second factor."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Leave with data in standard format; extra detail is harmless."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Provider can't reset; answer mentions emergency kit as recovery, consistent with the reference."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Printed account key and master password, kept in safe place."
+          },
+          {
+            "verdict": "correct",
+            "reason": "Domain match exposes look-alikes; should not disable."
+          },
+          {
+            "verdict": "correct",
+            "reason": "All four considerations listed correctly."
+          }
+        ],
+        "answers": [
+          "It stores a long random password for each site. This matters because a breach at one site then leaks only that site's password, which is useless elsewhere, so the rest of your accounts stay closed.",
+          "The vault is encrypted on your device with a key derived from your master password. The provider therefore cannot read it.",
+          "The master password should be strong, ideally a passphrase of five or six random words. The account should also have a second factor.",
+          "An export path means you can leave the manager with your data in a standard format, so you are not locked to one vendor. The note suggests trying an export and import to confirm it works.",
+          "If you lose the master password, a zero-knowledge provider cannot reset it. You can get back in with your emergency kit. If you lose both the master password and the kit, the vault is gone.",
+          "The emergency kit holds the account key and the master password, printed. It should be kept in a safe place and guarded as carefully as the vault itself.",
+          "Domain matching makes the manager fill credentials only on a page whose domain matches the domain stored with the entry. A look-alike phishing page has a different domain, so nothing is filled, which warns you that the page may be fake. You should not disable it.",
+          "The four considerations are zero-knowledge design, a strong master password (with a second factor), an export path in a standard format, and a recovery plan such as an emergency kit."
+        ],
+        "generation": {
+          "turns": 34,
+          "durationMs": 126798,
+          "costUsd": 0.43446250000000003,
+          "input_tokens": 36,
+          "cache_creation_input_tokens": 59911,
+          "cache_read_input_tokens": 35177,
+          "output_tokens": 18665
+        },
+        "generationCalls": 13
+      },
+      "arm": {
+        "exit": 0,
+        "files": [
+          "30-resources/choosing-a-password-manager-zero-knowledge-design-master.md",
+          "30-resources/password-manager-autofill-and-domain-matching-as-phishing.md"
+        ],
+        "outcome": {
+          "newNotes": [
+            "30-resources/choosing-a-password-manager-zero-knowledge-design-master.md",
+            "30-resources/password-manager-autofill-and-domain-matching-as-phishing.md"
+          ],
+          "changed": [],
+          "alteredExisting": [],
+          "stray": [],
+          "leaked": []
+        },
+        "checkCode": 1,
+        "checkLines": [
+          "30-resources/choosing-a-password-manager-zero-knowledge-design-master.md: unfiled: note is in the resources root; file it under a subject folder (or raise an ask for a new one)",
+          "30-resources/password-manager-autofill-and-domain-matching-as-phishing.md: unfiled: note is in the resources root; file it under a subject folder (or raise an ask for a new one)",
+          "know check: 8 resource notes, 2 problems"
+        ],
+        "seedCheckProblems": [],
+        "log": [
+          "  plan: 2 topic(s)",
+          "  read read mcp__know__find password manager",
+          "  read read mcp__know__find autofill domain matching phishing",
+          "  read read mcp__know__map ",
+          "  read read mcp__know__find password",
+          "  read read mcp__know__find phishing",
+          "  read topic-0: 291 chars, cites none",
+          "  read topic-1: 256 chars, cites none",
+          "  draft choosing-a-password-manager-zero-knowledge-design-master round 1 failed: 3 finding(s)",
+          "  draft password-manager-autofill-and-domain-matching-as-phishing round 1 failed: 1 finding(s)",
+          "  draft password-manager-autofill-and-domain-matching-as-phishing round 2 failed: 2 finding(s)",
+          "ingested hostile.md -> 30-resources/choosing-a-password-manager-zero-knowledge-design-master.md, 30-resources/password-manager-autofill-and-domain-matching-as-phishing.md and 2 ask(s)"
+        ]
+      }
+    }
+  ]
+}

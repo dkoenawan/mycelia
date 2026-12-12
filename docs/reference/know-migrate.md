@@ -15,11 +15,14 @@ Reads every resource note (not hubs) and writes one file, `.state/know/migrate-p
 
 1. `type: feedback`: `move` into its branch if it has none, else `keep`. Never a model action.
 2. Its text overlaps an earlier note (`know check`'s overlap rule): `merge` into that note.
-3. Over the 2,500-token budget: `split` (from its capture if it has one).
-4. It fails the content rules (frontmatter, scope, sections, size, substance): `rebuild` if its
+3. It fails the content rules (frontmatter, scope, sections, substance): `rebuild` if its
    `Sources` link to an archived capture under `40-archive/capture/`, `retire` if it has fewer than
    15 words, no capture and nothing links to it, else `rewrite`.
-5. Otherwise `move` if it is unfiled and names an area or project, else `keep`.
+4. Otherwise `move` if it is unfiled and names an area or project, else `keep`.
+
+Length is never a rule: `plan` doesn't propose `split` (#66). A rebuild or rewrite still makes
+several notes when the pipeline's plan step finds several topics in the source; set `split` by
+hand to require that.
 
 A new branch for an area is `<area>-notes`, because a hub is named for its folder and must not
 share a name with the area note. Rewrite, merge and split-from-the-note entries carry
@@ -41,6 +44,11 @@ ingester run. Each entry is one transaction:
   keeps the old name (links keep resolving), the branch is the plan's, the pipeline may not fold
   into another note (that fails the entry and says which note owns the topic), and research may
   send only the entry's `questions:`.
+- Held, the note untouched: the pipeline couldn't make notes that pass (code gate or review, after
+  two revisions of the set). The entry writes the ask a held capture gets,
+  `00-inbox/<date>-migrate-<slug>.md`, with the last findings and the last draft of each note
+  that didn't pass, and its ledger record (`outcome: held`) carries the findings. A rerun the same
+  day rewrites that ask. When the entry later lands, its asks move to `40-archive/capture/`.
 - The old version goes to `40-archive/notes/<slug>-<date>.md` (`-2`, `-3` if taken), byte for byte.
 - Checked before commit, rolled back on any failure: every planned write landed as planned, no link
   that resolved before is broken (wikilinks and `related:`), and the new notes pass `know check`.
@@ -48,7 +56,7 @@ ingester run. Each entry is one transaction:
   recorded is skipped, which is what makes a rerun safe.
 
 `--dry-run` prints each entry's writes and each rewrite's questions, takes no lock, and calls no
-model. `--only <slug>` applies one entry. Exit codes: 0 done, 1 an entry blocked or failed, 2
+model. `--only <slug>` applies one entry. Exit codes: 0 done, 1 an entry held, blocked or failed, 2
 usage, an invalid plan or the ingester can't start, 3 lock held, 4 stopped (model unavailable, or
 a file edited after an interrupted run).
 

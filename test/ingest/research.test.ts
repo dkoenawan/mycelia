@@ -1,10 +1,9 @@
 // The research step (#53): query screening, config, limits, and isolation. All text is fictional.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import path from "node:path";
 import { FakeProvider, structured } from "../../src/ingest/agent/fake.ts";
-import { AgentItemError, assertIsolated, type AgentRequest } from "../../src/ingest/agent/provider.ts";
-import { ClaudeCodeProvider, READ_TOOLS, WEB_TOOLS } from "../../src/ingest/agent/claude-code.ts";
+import { AgentItemError, checkAccess, STAGE_ACCESS, type AgentRequest, type Stage } from "../../src/ingest/agent/provider.ts";
+import { ClaudeCodeProvider } from "../../src/ingest/agent/claude-code.ts";
 import { DEFAULT_LIMITS, Researcher, loadResearchConfig, screenQuery, type ResearchConfig } from "../../src/ingest/research.ts";
 import { canaryOf } from "../helpers/staged.ts";
 import { tempVault } from "../helpers/vault.ts";
@@ -147,20 +146,27 @@ test("isolation: the search call has the web and no vault; no call is given both
   const req = provider.requests[0];
   assert.ok(req);
   assert.equal(req.stage, "search");
-  assert.equal(req.readScope, null);
-  assert.equal(req.maxWebSearches, 1);
+  assert.deepEqual(req.access, { kind: "web", maxSearches: 1 });
   const base = { stage: "search" as const, systemPrompt: "", userPrompt: "", outputSchema: {}, maxTurns: 1, timeoutMs: 1 };
-  const scope = { root: "/", excluded: [] };
-  assert.throws(() => { assertIsolated({ ...base, readScope: scope, maxWebSearches: 1 }); }, /vault tools and web tools together/);
-  assert.throws(() => { assertIsolated({ ...base, stage: "place", readScope: null, maxWebSearches: 1 }); }, /web tools are for the search stage/);
-  assert.doesNotThrow(() => { assertIsolated({ ...base, readScope: null, maxWebSearches: 1 }); });
-  assert.doesNotThrow(() => { assertIsolated({ ...base, stage: "place", readScope: scope, maxWebSearches: 0 }); });
+  const vault = { kind: "vault" as const, root: "/", excluded: [] };
+  const web = { kind: "web" as const, maxSearches: 1 };
+  // One Access value per call, so vault and web together can't be written; the stage table does the rest.
+  const stages = Object.keys(STAGE_ACCESS) as Stage[];
+  for (const stage of stages) {
+    for (const access of [vault, web]) {
+      if (STAGE_ACCESS[stage] === access.kind) assert.doesNotThrow(() => { checkAccess({ ...base, stage, access }); });
+      else assert.throws(() => { checkAccess({ ...base, stage, access }); }, /may not have/);
+    }
+    assert.doesNotThrow(() => { checkAccess({ ...base, stage, access: { kind: "none" } }); });
+  }
+  assert.deepEqual(stages.filter((s) => STAGE_ACCESS[s] === "web"), ["search"], "only the search stage may have the web");
+  assert.deepEqual(stages.filter((s) => STAGE_ACCESS[s] === "vault"), ["read"], "only the read stage may have the vault");
   // Both providers refuse before running anything.
-  const both: AgentRequest = { ...base, readScope: scope, maxWebSearches: 1 };
-  await assert.rejects(() => new FakeProvider(() => structured({})).run(both), /together/);
-  await assert.rejects(() => new ClaudeCodeProvider({ env: { CLAUDE_BIN: "/nonexistent" } }).run(both), /together/);
-  assert.equal(READ_TOOLS.some((t) => (WEB_TOOLS as readonly string[]).includes(t)), false, "the two tool sets never overlap");
-  assert.ok(path.isAbsolute(scope.root));
+  const wrong: AgentRequest = { ...base, stage: "place", access: web };
+  await assert.rejects(() => new FakeProvider(() => structured({})).run(wrong), /may not have web tools/);
+  await assert.rejects(() => new ClaudeCodeProvider({ env: { CLAUDE_BIN: "/nonexistent" } }).run(wrong), /may not have web tools/);
+  const draft: AgentRequest = { ...base, stage: "draft", access: vault };
+  await assert.rejects(() => new ClaudeCodeProvider({ env: { CLAUDE_BIN: "/nonexistent" } }).run(draft), /may not have vault tools/);
 });
 
 test("once the character budget is spent, later topics cost no search and no fetch (#55)", async () => {

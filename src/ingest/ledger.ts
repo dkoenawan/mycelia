@@ -41,6 +41,8 @@ export interface ItemRecord {
   /** Set by `know migrate apply` (#54): the plan action this record applied. */
   migrated?: string;
   ask?: string;
+  /** A hold's findings: what the last review or check found, one line each (#66). */
+  findings?: string[];
   asksArchived?: string[];
   reads?: number;
   denied?: number;

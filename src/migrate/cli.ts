@@ -4,7 +4,7 @@
 //   apply [--dry-run] [--only <slug>]
 //                              apply the edited plan, one entry at a time
 //
-// Exit codes: 0 done; 1 an entry was blocked or failed (the rest ran); 2 usage, an invalid plan,
+// Exit codes: 0 done; 1 an entry was held, blocked or failed (the rest ran); 2 usage, an invalid plan,
 // or the ingester can't start; 3 the ingester holds its lock; 4 stopped (model unavailable, or a
 // file was edited after an interrupted run). Never runs git add or commit.
 import { existsSync, readFileSync } from "node:fs";
@@ -172,12 +172,12 @@ async function cmdApply(args: string[], deps: MigrateDeps): Promise<number> {
     await session.dispose();
   }
   const n = (s: string): number => results.filter((r) => r.status === s).length;
-  deps.out(`know migrate apply: ${String(n("applied"))} applied, ${String(n("already"))} already done, ${String(n("kept"))} kept, ${String(n("blocked"))} blocked, ${String(n("failed"))} failed`);
+  deps.out(`know migrate apply: ${String(n("applied"))} applied, ${String(n("already"))} already done, ${String(n("kept"))} kept, ${String(n("held"))} held, ${String(n("blocked"))} blocked, ${String(n("failed"))} failed`);
   const vault = VaultIndex.build(deps.root);
   const findings = checkIndex(readIndex(deps.root), { resolves: (t) => vault.resolves(t) });
   deps.out(`know check afterwards: ${String(findings.length)} problem(s)${findings.length > 0 ? "; run `mycelia know check` to list them" : ""}`);
   if (stopped) return EXIT.stopped;
-  return n("blocked") + n("failed") > 0 ? EXIT.entries : EXIT.ok;
+  return n("held") + n("blocked") + n("failed") > 0 ? EXIT.entries : EXIT.ok;
 }
 
 export function run(args: string[], deps: MigrateDeps): Promise<number> {

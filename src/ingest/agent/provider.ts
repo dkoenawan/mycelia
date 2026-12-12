@@ -3,37 +3,41 @@
 
 export type JsonSchema = Record<string, unknown>;
 
-/** What the agent may read. Absolute, realpath'd paths (DES-007). */
-export interface ReadScope {
-  root: string;
-  excluded: string[];
-}
+/** The pipeline step a call belongs to (#52, #53). Fakes dispatch on it; providers check its access against STAGE_ACCESS. */
+export type Stage = "plan" | "search" | "read" | "place" | "fold" | "draft" | "review";
 
-/** The pipeline step a call belongs to (#52, #53). Fakes dispatch on it; the real provider ignores it. */
-export type Stage = "plan" | "search" | "place" | "fold" | "draft" | "review";
+/**
+ * What a call may use besides its structured output: nothing, the vault, or the web. One value, so a
+ * call with both can't be written (ADR-0006 amendment, ADR-0011 amendment #66). Vault paths are
+ * absolute and realpath'd (DES-007).
+ */
+export type Access =
+  | { kind: "none" }
+  | { kind: "vault"; root: string; excluded: string[] }
+  | { kind: "web"; maxSearches: number };
+export type VaultAccess = Extract<Access, { kind: "vault" }>;
+export const NO_ACCESS: Access = { kind: "none" };
+
+/** The one kind of tool access each stage may be given; any stage may have none. */
+export const STAGE_ACCESS: Record<Stage, Access["kind"]> = {
+  plan: "none", search: "web", read: "vault", place: "none", fold: "none", draft: "none", review: "none",
+};
 
 export interface AgentRequest {
   stage: Stage;
   systemPrompt: string;
   userPrompt: string;
   outputSchema: JsonSchema;
-  /** What the agent may read, or null for a call with no vault tools (plan, search and review). */
-  readScope: ReadScope | null;
-  /** How many web searches the call may make; 0 means no web tools. Only the search stage is above 0. */
-  maxWebSearches: number;
+  access: Access;
   maxTurns: number;
   timeoutMs: number;
 }
 
-/**
- * ADR-0006 amendment (#53): no call has both vault tools and web tools. The vault stays off the
- * network even if a capture is hostile. Every provider calls this before it runs anything.
- */
-export function assertIsolated(req: Pick<AgentRequest, "stage" | "readScope" | "maxWebSearches">): void {
-  if (req.readScope !== null && req.maxWebSearches > 0) {
-    throw new Error(`refused: the ${req.stage} call asks for vault tools and web tools together`);
+/** Every provider calls this before it runs anything: a stage gets only the access its row allows. */
+export function checkAccess(req: Pick<AgentRequest, "stage" | "access">): void {
+  if (req.access.kind !== "none" && STAGE_ACCESS[req.stage] !== req.access.kind) {
+    throw new Error(`refused: the ${req.stage} call may not have ${req.access.kind} tools`);
   }
-  if (req.maxWebSearches > 0 && req.stage !== "search") throw new Error(`refused: web tools are for the search stage, not ${req.stage}`);
 }
 
 export interface ToolCall {
@@ -71,12 +75,3 @@ export class ProviderUnavailable extends Error {
 export class AgentItemError extends Error {
   override name = "AgentItemError";
 }
-
-/** Tool-policy decision for one call (DES-010). `path` is what the log and ledger show. */
-export interface ToolDecision {
-  allowed: boolean;
-  path: string;
-  reason: string;
-}
-
-export type ToolDecider = (tool: string, input: unknown, scope: ReadScope) => ToolDecision;
