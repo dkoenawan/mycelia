@@ -105,8 +105,11 @@ counts are what you expect.
 ## Traceability to the vault
 
 A chart cell is a pillar or an action. Each has a stable id made from slugs of its text:
-`<pillar>` or `<pillar>/<action>`, such as `endurance/run-four-times-a-week`. Renaming the
-text changes the id, and `goals links` then flags the notes still naming the old one.
+`<pillar>` or `<pillar>/<action>`, such as `endurance/run-four-times-a-week`. A slug keeps
+letters and digits of any script, lowercased (`持久力/毎週走る` is a valid id); Latin accents are
+dropped. Renaming the text changes the id, and `goals links` then flags the notes still naming
+the old one. The id doesn't include the main goal, so give pillars distinct names across main
+goals: two cells with one id are an error.
 
 - **Cell to notes:** `Notes: [[slug]]` on the pillar line or at the end of an action lists
   the projects (`10-projects/`), area notes (`20-areas/`) and resources (`30-resources/`)
@@ -125,9 +128,11 @@ text changes the id, and `goals links` then flags the notes still naming the old
 | `goals trace <year> --areas a,b` | Lists the cells of pillars touching those areas: the cells to propose for a project linked to them. A proposal only | as above |
 | `goals links <year>` | Checks every cell link against the vault | 0 no errors · 1 errors · 2 usage |
 
-`goals links` reports an **error** for a `Notes:` link to a note that doesn't exist and for a
-`serves:` entry naming a cell the year doesn't have. It reports a **warning** for a link only
-one side states, and for two cells with the same id. Code: `src/goals/domain/trace.ts`
+`goals links` reports an **error** for a `Notes:` link to a note that doesn't exist, for a
+`serves:` entry naming a cell the year doesn't have, for two or more cells with the same id
+(such as a pillar of the same name under two main goals), and for a pillar or action with no
+letter or digit, which gets no id. It reports a **warning** for a link only one side states.
+`goals trace --cell` refuses an id that more than one cell shares. Code: `src/goals/domain/trace.ts`
 (pure), `src/goals/adapters/catalog.ts`; `trace()` and `checkCellLinks()` in the use cases.
 
 ## Errors and warnings

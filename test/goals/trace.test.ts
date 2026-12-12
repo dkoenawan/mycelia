@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parse, splitAction } from "../../src/goals/domain/parse.ts";
-import { cells, checkLinks, proposeCells } from "../../src/goals/domain/trace.ts";
+import { cells, checkLinks, proposeCells, slugify, unnamedCells } from "../../src/goals/domain/trace.ts";
 import { EXIT, run, type CliDeps } from "../../src/goals/cli.ts";
 import { note, tempVault } from "../helpers/vault.ts";
 import { FixedClock } from "./fakes.ts";
@@ -106,4 +106,45 @@ test("links flags a link to a missing note and a serves naming no cell as errors
 test("links is clean when both sides agree", () => {
   const d = checkLinks(2027, cells(GOALS).slice(0, 1), [{ slug: "running-guide", kind: "resource", serves: ["2027/endurance"] }]);
   assert.deepEqual(d, []);
+});
+
+const goalsWith = (body: string[]): string => [...GOALS.split("\n").slice(0, 11), ...body].join("\n");
+
+test("slugify keeps letters and digits of any script and drops Latin accents", () => {
+  assert.equal(slugify("Run four times a week!"), "run-four-times-a-week");
+  assert.equal(slugify("Café déjà vu"), "cafe-deja-vu");
+  assert.equal(slugify("持久力"), "持久力");
+  assert.equal(slugify("毎週 ガイド を 読む"), "毎週-ガイド-を-読む");
+  assert.equal(slugify("ব্যায়াম"), "ব্যায়াম".normalize("NFC"));
+  assert.equal(slugify("🏃 ✨"), "");
+});
+
+test("cells: a pillar and actions in a non-Latin script are traceable", () => {
+  const text = goalsWith(["## Main goal: マラソン", "", "### Pillar: 持久力", "", "- 毎週走る Cadence: weekly", ""]);
+  assert.deepEqual(cells(text).map((c) => c.id), ["持久力", "持久力/毎週走る"]);
+  assert.deepEqual(unnamedCells(text), []);
+});
+
+test("links: a cell with no letter or digit is an error, not silently dropped", async () => {
+  const v = tempVault({ "01-vision/2027-goals.md": goalsWith(["## Main goal: Run", "", "### Pillar: 🏃", "", "- Log runs", ""]) });
+  try {
+    const c = cli(v.root);
+    assert.equal(await run(["links", "2027"], c), EXIT.refused);
+    assert.match(c.out.join("\n"), /error: line \d+: pillar "🏃" has no letter or digit/);
+  } finally { v.done(); }
+});
+
+test("a cell id two cells share is an error in links and refused by trace --cell", async () => {
+  const text = goalsWith(["## Main goal: Run a marathon", "", "### Pillar: Health", "", "## Main goal: Lead a team", "", "### Pillar: Health", ""]);
+  const v = tempVault({ "01-vision/2027-goals.md": text });
+  try {
+    const c = cli(v.root);
+    assert.equal(await run(["links", "2027"], c), EXIT.refused);
+    const out = c.out.join("\n");
+    assert.match(out, /error: .*cell id health is shared by 2 cells \(lines \d+, \d+\)/);
+    assert.equal(out.match(/shared by/g)?.length, 1);
+    const t = cli(v.root);
+    assert.equal(await run(["trace", "2027", "--cell", "health"], t), EXIT.refused);
+    assert.match(t.err.join("\n"), /2 cells share the id health/);
+  } finally { v.done(); }
 });

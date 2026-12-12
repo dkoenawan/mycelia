@@ -5,7 +5,7 @@ import { isIsoDate, type Change, type Diagnostic, type MainGoal, type SecondaryG
 import { parse, parseDetailed } from "../domain/parse.ts";
 import { renderDraft } from "../domain/render.ts";
 import { hasErrors, validate } from "../domain/validate.ts";
-import { cells, checkLinks, proposeCells, traceCell, traceNote, type Cell, type CellTrace } from "../domain/trace.ts";
+import { cells, checkLinks, duplicates, proposeCells, traceCell, traceNote, unnamedCells, type Cell, type CellTrace } from "../domain/trace.ts";
 import type { AreaIndex, Clock, IgnoreProbe, NoteCatalog, NoteReader, VisionVault } from "./ports.ts";
 
 /** A use case that changed nothing. `cant-start` is an environment fault; `refused` is about the note or the input. */
@@ -175,6 +175,8 @@ export async function trace(year: number, q: TraceQuery, deps: { vault: VisionVa
   if (q.by === "areas") return { ok: true, query: "areas", cells: proposeCells(cur.text, q.areas) };
   const catalog = await deps.catalog.list();
   if (q.by === "cell") {
+    const dup = duplicates(all, q.id);
+    if (dup.length > 0) return refuse(`${dup.length} cells share the id ${q.id} (lines ${dup.map((c) => c.line).join(", ")}), so it's ambiguous: rename all but one, then check with \`npx mycelia goals links ${year}\`.`);
     const t = traceCell(year, all, catalog, q.id);
     return t ? { ok: true, query: "cell", trace: t } : refuse(`${year} has no cell ${q.id}. List them with \`npx mycelia goals trace ${year}\`.`);
   }
@@ -190,5 +192,5 @@ export async function checkCellLinks(year: number, deps: { vault: VisionVault; c
   const cur = await currentText(year, deps.vault);
   if (!("text" in cur)) return cur;
   const all = cells(cur.text);
-  return { ok: true, cells: all.length, diagnostics: checkLinks(year, all, await deps.catalog.list()) };
+  return { ok: true, cells: all.length, diagnostics: [...unnamedCells(cur.text), ...checkLinks(year, all, await deps.catalog.list())] };
 }
