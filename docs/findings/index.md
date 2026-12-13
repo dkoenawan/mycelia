@@ -2,11 +2,13 @@
 
 > Built by `skills/close/scripts/findings-index.sh`. Don't edit by hand.
 
-**4** decision · **8** risk · **1** learning · **0** trellis
+**5** decision · **9** risk · **1** learning · **0** trellis
 
 | Date | Type | Finding | PR |
 |---|---|---|---|
 | 2026-12-08 | risk | [The bare alias "sonnet" as options.model is unverified against a live SDK call](2026-12-08-61-sonnet-alias-live-unverified.md) | "#71" |
+| 2026-12-07 | risk | [Focus draft is a carry-over, not a judgment, until the retro exists](2026-12-07-38-draft-is-deterministic.md) | "#70" |
+| 2026-12-07 | decision | [Confirmed quarterly focus lives in 01-vision beside the year goals](2026-12-07-38-focus-record-location.md) | "#70" |
 | 2026-12-06 | risk | [goals session --continue drops Cadence and Notes; ask 3 not wired into ingest](2026-12-06-37-continue-drops-cadence-notes.md) | "#69" |
 | 2026-12-06 | risk | [docs/sessions/ is public but not covered by the privacy scan](2026-12-06-24-sessions-excluded-from-privacy-scan.md) | none |
 | 2026-12-06 | learning | [A home-path regex needs a lookbehind to avoid prose false positives](2026-12-06-24-home-path-needs-lookbehind.md) | none |

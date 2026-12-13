@@ -1,0 +1,6 @@
+ts	phase	decision	why	evidence	result
+2026-12-08T00:00:00Z	start	goal: issue #38, quarterly focus statuses; stop at verified, PR for the maintainer	unattended trellis run	issue #38	open
+2026-12-08T00:00:00Z	assumption	proposal is deterministic (no model call): carry the previous confirmed quarter, else everything maintain	#41 retro does not exist; the issue allows goals alone; maintain-by-default avoids spreading effort as focus	src/focus/model.ts proposeFocus	tests green
+2026-12-08T00:00:00Z	design	new `focus` group; confirmed note at 01-vision/<year>-q<n>-focus.md, draft in 00-inbox/, read via currentFocus()	issue: confirm in 00-inbox, stored where runners can read; mirrors year-goals files	src/focus/cli.ts	tests green
+2026-12-08T00:00:00Z	assumption	paused has no reporting surface; documented as not a failure, test asserts no error or warning	acceptance: paused valid, never a failure	test/focus.test.ts	tests green
+2026-12-08T00:00:00Z	verify	npm run check		482 tests pass, typecheck, lint	verified

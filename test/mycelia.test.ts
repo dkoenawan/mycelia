@@ -51,9 +51,9 @@ test("DES-007: an unexpected failure is caught, printed and exits 3", async () =
   assert.equal(await dispatch(["constructor"], fakeGroups(0, []), () => undefined), EXIT_USAGE);
 });
 
-test("DES-007: goals and know are the groups, and its module exposes run(args)", async () => {
-  assert.deepEqual(Object.keys(GROUPS), ["goals", "know"]);
-  for (const name of ["goals", "know"]) {
+test("DES-007: goals, focus and know are the groups, and its module exposes run(args)", async () => {
+  assert.deepEqual(Object.keys(GROUPS), ["goals", "focus", "know"]);
+  for (const name of ["goals", "focus", "know"]) {
     const g = await GROUPS[name]?.load();
     assert.equal(typeof g?.run, "function");
   }
