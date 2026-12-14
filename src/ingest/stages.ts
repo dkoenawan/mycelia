@@ -494,29 +494,26 @@ export function validatePlan(x: unknown, n: Nonces): Validation<Plan> {
   return done(r, () => ({ topics, principles, thin: r.o["thin"] === true, openQuestions, injectionSuspected: inj }));
 }
 
+/** A principle is extra: a flaw in one drops it, never the capture. A nonce in its text still fails the call. */
+const leaked = (problems: readonly string[]): string[] => problems.filter((x) => x.endsWith("contains a nonce"));
+
 /** Kept: those a how-to or tutorial rests on and no planned topic already is. */
 function readPrinciples(r: Reader, n: Nonces, topics: readonly Topic[]): Principle[] {
-  const raw = r.o["principles"] ?? [];
-  if (!Array.isArray(raw)) { r.bad("principles", "must be a list"); return []; }
-  if (raw.length > MAX_PRINCIPLES) r.bad("principles", `more than ${String(MAX_PRINCIPLES)}`);
+  const raw = r.o["principles"];
   const out: Principle[] = [];
-  raw.slice(0, MAX_PRINCIPLES).forEach((p: unknown, i) => {
-    const label = `principles[${String(i)}]`;
-    if (!p || typeof p !== "object" || Array.isArray(p)) return r.bad(label, "must be an object");
+  for (const p of (Array.isArray(raw) ? raw : []).slice(0, MAX_PRINCIPLES) as unknown[]) {
+    if (!p || typeof p !== "object" || Array.isArray(p)) continue;
     const o = p as Record<string, unknown>;
     const sub = new Reader(o, n);
-    const title = sub.text(o, "title", "title", 120, { required: true, singleLine: true });
-    const covers = sub.text(o, "covers", "covers", 300, { required: true, singleLine: true });
-    const questions = sub.list("questions", 6, 200, true);
-    if (typeof o["stated"] !== "boolean") sub.bad("stated", "must be a boolean");
-    const used = o["used_by"];
-    if (!Array.isArray(used) || used.some((u) => !Number.isInteger(u) || (u as number) < 0 || (u as number) >= topics.length)) sub.bad("used_by", "must list indexes of planned topics");
-    r.problems.push(...sub.problems.map((x) => `${label}.${x}`));
-    if (sub.problems.length > 0) return;
-    const usedBy = [...new Set(used as number[])].filter((u) => topics[u]?.kind === "how-to" || topics[u]?.kind === "tutorial");
+    const title = sub.text(o, "title", "principles.title", 120, { required: true, singleLine: true });
+    const covers = sub.text(o, "covers", "principles.covers", 300, { required: true, singleLine: true });
+    const questions = sub.list("questions", 6, 200);
+    r.problems.push(...leaked(sub.problems));
+    const used = Array.isArray(o["used_by"]) ? (o["used_by"] as unknown[]) : [];
+    const usedBy = [...new Set(used)].filter((u): u is number => typeof u === "number" && (topics[u]?.kind === "how-to" || topics[u]?.kind === "tutorial"));
     const taken = [...topics.map((t) => t.title), ...out.map((x) => x.title)].some((t) => slugKey(t) === slugKey(title));
-    if (usedBy.length > 0 && !taken) out.push({ title, covers, questions, stated: o["stated"] === true, usedBy });
-  });
+    if (sub.problems.length === 0 && usedBy.length > 0 && !taken) out.push({ title, covers, questions, stated: o["stated"] === true, usedBy });
+  }
   return out;
 }
 
@@ -604,35 +601,24 @@ export function validatePlace(x: unknown, c: PlaceContext): Validation<Placed> {
   }));
 }
 
+/** One entry for every planned principle. What is missing or unknown is left blank, and code decides. */
 function readPlacedPrinciples(r: Reader, c: PlaceContext): PrinciplePlacement[] {
-  const count = c.principles ?? 0;
-  if (count === 0) return [];
   const raw = r.o["principles"];
-  if (!Array.isArray(raw)) { r.bad("principles", "must be a list"); return []; }
+  const given = (Array.isArray(raw) ? raw : []).filter((p): p is Record<string, unknown> => !!p && typeof p === "object" && !Array.isArray(p));
   const owners = [...(c.explanationSlugs ?? []), ...(c.openPrinciples ?? [])];
-  const out: PrinciplePlacement[] = [];
-  raw.forEach((p: unknown, i) => {
-    const label = `principles[${String(i)}]`;
-    if (!p || typeof p !== "object" || Array.isArray(p)) return r.bad(label, "must be an object");
-    const o = p as Record<string, unknown>;
+  return Array.from({ length: c.principles ?? 0 }, (_, principle) => {
+    const o = given.find((p) => p["principle"] === principle) ?? {};
     const sub = new Reader(o, c);
-    const at = o["principle"];
-    if (typeof at !== "number" || !Number.isInteger(at) || at < 0 || at >= count) sub.bad("principle", "must be the index of a planned principle");
-    const reason = sub.text(o, "reason", "reason", 300, { required: true, singleLine: true });
-    const owner = sub.text(o, "owner", "owner", 200, { required: false, singleLine: true });
-    const addition = sub.text(o, "addition", "addition", ADDITION_MAX, { required: false, singleLine: false });
-    const branch = sub.text(o, "branch", "branch", 200, { required: false, singleLine: true });
-    const proposedBranch = sub.text(o, "proposed_branch", "proposed_branch", 120, { required: false, singleLine: true });
-    const known = owners.find((s) => s.toLowerCase() === owner.toLowerCase());
-    if (owner !== "" && !known) sub.bad("owner", "must be an existing explanation note or an open principle");
-    const branchName = c.branches.find((b) => b.toLowerCase() === branch.toLowerCase());
-    if (branch !== "" && !branchName) sub.bad("branch", `${JSON.stringify(branch)} is not an existing branch with a hub`);
-    r.problems.push(...sub.problems.map((x) => `${label}.${x}`));
-    out.push({ principle: typeof at === "number" ? at : -1, reason, owner: known ?? "", addition, branch: branchName ?? "", proposedBranch });
+    const read = (field: string, max: number, singleLine = true): string => sub.text(o, field, `principles.${field}`, max, { required: false, singleLine });
+    const reason = read("reason", 300);
+    const owner = read("owner", 200).toLowerCase();
+    const addition = read("addition", ADDITION_MAX, false);
+    const branch = read("branch", 200);
+    const proposed = read("proposed_branch", 120);
+    r.problems.push(...leaked(sub.problems));
+    const branchName = c.branches.find((b) => b.toLowerCase() === branch.toLowerCase()) ?? "";
+    return { principle, reason, owner: owners.find((s) => s.toLowerCase() === owner) ?? "", addition, branch: branchName, proposedBranch: proposed || (branchName ? "" : branch) };
   });
-  const seen = out.map((p) => p.principle).sort((a, b) => a - b);
-  if (seen.length !== count || seen.some((x, i) => x !== i)) r.bad("principles", "must place every planned principle exactly once");
-  return out.sort((a, b) => a.principle - b.principle);
 }
 
 export function validateDraft(x: unknown, c: DraftContext): Validation<Draft> {

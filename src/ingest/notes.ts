@@ -12,7 +12,7 @@ import { readIndex, noteFromText } from "../know/adapters/disk.ts";
 import { checkIndex, similarity, typesDiffer, words } from "../know/application/check.ts";
 import { askVault, READ_LIMITS, renderAnswers, type CitedAnswer, type Question } from "../know/application/ask.ts";
 import { SearchIndex } from "../know/application/search.ts";
-import { asKind, HUB_END, HUB_START, KIND_SECTIONS, OVERLAP_THRESHOLD, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
+import { asKind, HUB_END, HUB_START, KIND_SECTIONS, OVERLAP_THRESHOLD, principlesOf, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
 import type { AskDetails, SideAsk } from "./asks.ts";
 import type { ItemRecord } from "./ledger.ts";
 import { buildPrompt, dataLine, type BuiltPrompt } from "./prompt.ts";
@@ -96,6 +96,8 @@ export interface PlannedFold {
   text: string;
   archiveRel: string;
   archiveText: string;
+  /** Open principle links code moved into `related:` (#73). */
+  moved?: string[];
 }
 
 export type Composed =
@@ -280,6 +282,8 @@ interface SharedJob {
   want: Principle;
   p: PrinciplePlacement;
   fresh: readonly Fresh[];
+  /** The capture's principles already handled. */
+  earlier: readonly Shared[];
   toFold: readonly FoldTarget[];
   resources: KnowNote[];
   explanations: readonly KnowNote[];
@@ -292,7 +296,7 @@ interface SharedJob {
 }
 
 /** Reuse first; else write from the capture, then from research; else leave the link open (#73). */
-async function sharedExplanation(i: ComposeInput, t: Tally, j: SharedJob): Promise<Shared> {
+async function sharedExplanation(i: ComposeInput, t: Tally, j: SharedJob): Promise<Shared | null> {
   const { want, p } = j;
   const titled = resourceSlugBase(want.title, i.itemStem);
   const view = { title: want.title, kind: "explanation" as const, covers: want.covers, questions: want.questions };
@@ -302,7 +306,17 @@ async function sharedExplanation(i: ComposeInput, t: Tally, j: SharedJob): Promi
   };
   const placement = (branch: string): Placement => ({ topic: -1, decision: "standalone", reason: p.reason, owner: "", addition: "", widenedTitle: "", widenedCovers: "", branch, proposedBranch: p.proposedBranch, targets: [], neighbours: [], fills: "" });
 
-  const existing = j.explanations.find((n) => n.slug === (p.owner || titled));
+  // Another principle or topic of this capture already claims the name: that is the same note.
+  const wanted = p.owner || titled;
+  const twin = j.earlier.find((s) => s.slug === wanted);
+  if (twin) {
+    twin.users = [...new Set([...twin.users, ...want.usedBy])];
+    return null;
+  }
+  const planned = j.fresh.find((f) => f.slug === wanted && f.view.kind === "explanation");
+  if (planned) return { slug: planned.slug, covers: planned.view.covers, branch: planned.placement.branch, written: true, users: want.usedBy, rel: planned.rel };
+
+  const existing = j.explanations.find((n) => n.slug === wanted);
   if (existing) {
     record(existing.slug, "reused");
     const addition = sanitize(p.addition, j.urls).trim();
@@ -389,8 +403,11 @@ function linkPrinciples(j: LinkJob): PlannedLink[] {
     for (const u of j.open.get(n.slug) ?? []) {
       const form = linkForm(u.folders.join("/"), n.branch);
       edit(n.rel, (text) => linkNote(text, u.slug, form));
-      // A folded note may only gain lines, so its open link stays where it is.
-      if (form === "related" && !j.folds.some((f) => f.rel === u.path)) edit(u.path, (text) => relink(text, n.slug));
+      if (form !== "related") continue;
+      edit(u.path, (text) => relink(text, n.slug));
+      // The additive check of a fold allows for this one move.
+      const fold = j.folds.find((f) => f.rel === u.path);
+      if (fold) (fold.moved ??= []).push(n.slug);
     }
   }
   return [...links.values()];
@@ -431,8 +448,9 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
   const planPrompt = buildPrompt("plan", (w) => [`The captured item is ${JSON.stringify(i.itemName)}.`, "", ...sourceBlocks(i, w, [])]);
   const plan: Plan = await call(i, t, "plan", planPrompt, PLAN_SCHEMA, (raw) => validatePlan(raw, nonceSet(planPrompt)));
   // A migration writes no links into other notes: what the old note says about a principle becomes its own topic.
+  const fromPrinciple = new Map<number, number[]>();
   if (i.migrate) {
-    for (const p of plan.principles.filter((x) => x.stated).slice(0, MAX_TOPICS - plan.topics.length)) plan.topics.push({ title: p.title, kind: "explanation", covers: p.covers, questions: p.questions });
+    for (const p of plan.principles.filter((x) => x.stated).slice(0, MAX_TOPICS - plan.topics.length)) fromPrinciple.set(plan.topics.push({ title: p.title, kind: "explanation", covers: p.covers, questions: p.questions }) - 1, p.usedBy);
     plan.principles = [];
   }
   i.log(`  plan: ${String(plan.topics.length)} topic(s)${plan.thin ? ", thin" : ""}${plan.principles.length > 0 ? `, ${String(plan.principles.length)} principle(s)` : ""}`);
@@ -448,6 +466,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
 
   // 3. Overlap: look each topic up before anything is written (code, not the model).
   const index = readIndex(i.root);
+  const carried = [...new Set(index.notes.filter((n) => i.migrate?.removed.includes(n.path)).flatMap((n) => principlesOf(n.fm)))];
   if (i.migrate) index.notes = index.notes.filter((n) => !i.migrate?.removed.includes(n.path));
   const resources = index.notes.filter((n) => n.kind === "resource" && n.fm?.["type"] !== "hub");
   const search = new SearchIndex(resources);
@@ -512,6 +531,12 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
         t.scopes[t.scopes.length - 1] = { topic: topic.title, decision: "standalone", reason: `${other.slug} is another type (${ownerKind})` };
         p = { ...p, decision: "standalone", owner: "", addition: "", branch: i.migrate?.branch ?? beside, neighbours: [...new Set([other.slug, ...p.neighbours])].slice(0, NEIGHBOUR_LIMIT) };
       }
+      const restedOnBy = fromPrinciple.get(p.topic);
+      if (p.decision === "fold" && restedOnBy) {
+        // An existing explanation already owns it: the rebuilt how-to links that one.
+        for (const u of placed.placements) if (restedOnBy.includes(u.topic)) u.neighbours = [...new Set([p.owner, ...u.neighbours])].slice(0, NEIGHBOUR_LIMIT);
+        continue;
+      }
       if (p.decision === "fold" && i.migrate) {
         throw new Stop({ kind: "fail", error: `another note (${p.owner}) owns "${topic.title}"; change the plan (merge or retire) instead of rebuilding`, strike: false, extra: extraOf(t) });
       }
@@ -556,7 +581,8 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
     for (const p of placed.principles) {
       const want = plan.principles[p.principle];
       if (!want) continue;
-      const shared = await sharedExplanation(i, t, { plan, want, p, fresh, toFold, resources, explanations, open, researched, urls, index, reserved, reader: readerOn(`principle-${String(p.principle)}`) });
+      const shared = await sharedExplanation(i, t, { plan, want, p, fresh, earlier: principles, toFold, resources, explanations, open, researched, urls, index, reserved, reader: readerOn(`principle-${String(p.principle)}`) });
+      if (!shared) continue;
       principles.push(shared);
       if (shared.note) principleNotes.push(shared.note);
       if (shared.fold) toFold.push(shared.fold);
@@ -589,6 +615,11 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
       folds.push(out.fold);
     }
     const all = [...notes, ...principleNotes];
+    const rebuilt = all[fresh.findIndex((f) => f.view.kind === "how-to" || f.view.kind === "tutorial")];
+    if (rebuilt) for (const slug of carried) {
+      const known = explanations.find((n) => n.slug === slug);
+      rebuilt.text = declarePrinciple(rebuilt.text, slug, known ? linkForm(rebuilt.branch, known.folders.join("/")) : "link");
+    }
     const links = i.migrate ? [] : linkPrinciples({ root: i.root, notes: all, folds, principles, fresh, toFold, open });
     return { kind: "ready", notes: all, folds, links, asks, extra: extraOf(t), urls };
   } catch (e) {

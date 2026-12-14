@@ -10,6 +10,7 @@ import { parseFrontmatter, splitFrontmatter } from "./frontmatter.ts";
 import { sha256File, writtenPaths, type JournalOp } from "./journal.ts";
 import { scanAsks } from "./asks.ts";
 import { checkAdditive } from "./fold.ts";
+import { relink } from "./principles.ts";
 import { parseWikilinks, type VaultIndex } from "./vault.ts";
 
 export interface CheckedNote {
@@ -36,7 +37,7 @@ export interface IngestCheck {
   urls: readonly string[];
   notes: readonly CheckedNote[];
   /** Notes an existing note was folded into: the exact new text, and the archived earlier version. */
-  folds?: readonly { rel: string; archiveRel: string; original: string; text: string; archiveText: string }[];
+  folds?: readonly { rel: string; archiveRel: string; original: string; text: string; archiveText: string; moved?: readonly string[] }[];
   /** Existing notes that change only by a link to a principle's explanation (#73). */
   links?: readonly { rel: string; original: string; text: string }[];
   /** Hubs the transaction rewrote. */
@@ -120,7 +121,7 @@ export async function checkIngest(c: IngestCheck): Promise<string[]> {
     if (post !== f.text) problems.push(`${f.rel}: the folded note isn't the planned text`);
     const before = c.pre.get(f.rel)?.toString("utf8") ?? f.original;
     if (before !== f.original) problems.push(`${f.rel}: changed between planning and applying the fold`);
-    for (const p of checkAdditive(before, post)) problems.push(`${f.rel}: not additive: ${p}`);
+    for (const p of checkAdditive((f.moved ?? []).reduce(relink, before), post)) problems.push(`${f.rel}: not additive: ${p}`);
     if (!(section(splitFrontmatter(post).body, "Sources") ?? "").includes(`[[${c.archivedLinkTarget}]]`)) problems.push(`${f.rel}: sources section doesn't link the archived original`);
     for (const l of unresolved(c.vault, splitFrontmatter(post))) problems.push(`${f.rel}: unresolved [[${l}]]`);
     const kept = await readFile(abs(f.archiveRel), "utf8").catch(() => null);

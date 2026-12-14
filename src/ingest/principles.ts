@@ -2,10 +2,9 @@
 // A user note declares the explanation's slug in `principles:`. That key is written only here, so
 // a `[[slug]]` it names may stay open until the explanation is written. Each edit only adds, except
 // `relink`, which moves a link that was open into `related:` once its note lands in another branch.
-import { parse } from "yaml";
 import { principlesOf, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
 import { relatedOf, setFrontmatterKey, withSources } from "./fold.ts";
-import { splitFrontmatter } from "./frontmatter.ts";
+import { parseFrontmatter, splitFrontmatter } from "./frontmatter.ts";
 
 /** "link" is a wikilink under `## Related` (same branch, or not yet written); "related" a slug in `related:`. */
 export type LinkForm = "link" | "related";
@@ -50,10 +49,17 @@ function addToList(yaml: string, key: string, have: readonly string[], slug: str
   return have.includes(slug) ? yaml : setFrontmatterKey(yaml, key, [...have, slug]);
 }
 
-/** Link `text` to the note `slug`. Idempotent; a note with no frontmatter is left as it is. */
-export function linkNote(text: string, slug: string, form: LinkForm): string {
+/** The parts of a note that can be edited: one with no or unreadable frontmatter is left as it is. */
+function editable(text: string): { yaml: string; body: string; fm: Record<string, unknown> } | null {
   const s = splitFrontmatter(text);
-  if (s.yaml === null) return text;
+  const fm = parseFrontmatter(s.yaml).data;
+  return s.yaml === null || fm === null ? null : { yaml: s.yaml, body: s.body, fm };
+}
+
+/** Link `text` to the note `slug`. Idempotent. */
+export function linkNote(text: string, slug: string, form: LinkForm): string {
+  const s = editable(text);
+  if (!s) return text;
   const have = relatedOf(s.yaml);
   if (have.includes(slug) || s.body.includes(`[[${slug}]]`)) return text;
   return form === "related" ? join(addToList(s.yaml, "related", have, slug), s.body) : join(s.yaml, addBodyLink(s.body, slug));
@@ -61,18 +67,17 @@ export function linkNote(text: string, slug: string, form: LinkForm): string {
 
 /** Declare that the note rests on the principle `slug`, and link it. */
 export function declarePrinciple(text: string, slug: string, form: LinkForm): string {
-  const s = splitFrontmatter(text);
-  if (s.yaml === null) return text;
-  const fm = parse(s.yaml) as Record<string, unknown> | null;
+  const s = editable(text);
+  if (!s) return text;
   const linked = splitFrontmatter(linkNote(text, slug, form));
-  return join(addToList(linked.yaml ?? s.yaml, "principles", principlesOf(fm), slug), linked.body);
+  return join(addToList(linked.yaml ?? s.yaml, "principles", principlesOf(s.fm), slug), linked.body);
 }
 
 /** An open `- [[slug]]` whose note now sits in another branch: the line goes, `related:` takes it. */
 export function relink(text: string, slug: string): string {
-  const s = splitFrontmatter(text);
-  const sec = s.yaml === null ? null : relatedSection(s.body);
-  if (s.yaml === null || !sec) return text;
+  const s = editable(text);
+  const sec = s ? relatedSection(s.body) : null;
+  if (!s || !sec) return text;
   const lines = s.body.slice(sec.from, sec.to).split("\n");
   const kept = lines.filter((l) => l.trim() !== `- [[${slug}]]`);
   if (kept.length === lines.length) return text;

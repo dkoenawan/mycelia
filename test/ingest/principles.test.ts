@@ -8,11 +8,12 @@ import { composeNotes } from "../../src/ingest/notes.ts";
 import { declarePrinciple, linkNote, relink } from "../../src/ingest/principles.ts";
 import { FakeResearch } from "../../src/ingest/research.ts";
 import { processItem } from "../../src/ingest/run.ts";
+import { retarget } from "../../src/migrate/links.ts";
 import { VaultIndex } from "../../src/ingest/vault.ts";
 import { readIndex } from "../../src/know/adapters/disk.ts";
 import { checkIndex } from "../../src/know/application/check.ts";
 import { BOOTSTRAP_AREA, makeContext } from "../helpers/pipeline.ts";
-import { staged, type Script } from "../helpers/staged.ts";
+import { canaryOf, staged, type Script } from "../helpers/staged.ts";
 import { tempVault } from "../helpers/vault.ts";
 import { hub, resource } from "../know/fixtures.ts";
 
@@ -227,4 +228,97 @@ test("link edits are idempotent, and relink removes only the one open line", () 
   assert.equal(relink(moved, "browning"), moved);
   const bare = linkNote(resource("y"), "browning", "link");
   assert.equal(relink(bare, "browning").includes("## Related"), false, "an emptied section goes");
+});
+
+test("two claims on one open name make one note, not two writes of one file", async () => {
+  const v = vault({ "30-resources/baking/toasting-rye.md": waiting("toasting-rye") });
+  try {
+    const { record } = await ingest(v.root, script({ principles: [{ title: "Browning" }, { title: "Crust colour" }], principlePlaces: [{ owner: "browning" }, { owner: "browning" }] }));
+    assert.equal(record?.outcome, "ingested");
+    assert.equal(record.principles?.length, 1);
+    assert.deepEqual(problems(v.root), []);
+  } finally { v.done(); }
+});
+
+test("an explanation topic and a principle with the same open name are one note", async () => {
+  const v = vault({ "30-resources/baking/toasting-rye.md": waiting("toasting-rye") });
+  try {
+    await ingest(v.root, script({
+      topics: [{ title: "Toasting a bun", kind: "how-to" }, { title: "Why bread colours", kind: "explanation" }],
+      places: [{ branch: "baking" }, { branch: "baking", fills: "browning" }], principlePlaces: [{ owner: "browning" }],
+    }));
+    assert.equal(has(v.root, "30-resources/baking/browning-2.md"), false);
+    assert.ok(read(v.root, BUN).includes("- [[browning]]"));
+    assert.deepEqual(problems(v.root), []);
+  } finally { v.done(); }
+});
+
+test("flawed principle fields never fail the capture: unknown owner, unknown branch, missing place entry, bad used_by", async () => {
+  const flaws: Script[] = [
+    script({ principlePlaces: [{ owner: "no-such-note", branch: "pastry" }] }),
+    script({ raw: { place: (req) => ({ canary: canaryOf(req), placements: [{ topic: 0, decision: "standalone", reason: "r", branch: "baking", targets: [], neighbours: [] }] }) } }),
+    script({ principles: [{ title: "Browning", used_by: [1] }] }),
+  ];
+  for (const s of flaws) {
+    const v = vault();
+    try {
+      const { record } = await ingest(v.root, s);
+      assert.equal(record?.outcome, "ingested");
+      assert.deepEqual(problems(v.root).filter((p) => !p.startsWith("unfiled")), []);
+    } finally { v.done(); }
+  }
+});
+
+test("a fold into a how-to that waited moves its open link when the note lands in another branch", async () => {
+  const before = waiting("toasting-rye");
+  const v = vault({ "30-resources/cooking/toasting-rye.md": before });
+  try {
+    const { record } = await ingest(v.root, script({
+      places: [{ decision: "fold", owner: "toasting-rye", addition: "Rye takes longer." }],
+      principlePlaces: [{ owner: "browning", branch: "baking" }],
+    }));
+    assert.deepEqual(record?.folds, ["30-resources/cooking/toasting-rye.md"]);
+    const after = read(v.root, "30-resources/cooking/toasting-rye.md");
+    assert.equal(after.includes("[[browning]]"), false);
+    assert.match(after, /related:\n {2}- browning\n/);
+    assert.deepEqual(problems(v.root).filter((p) => p.startsWith("cross-branch")), []);
+  } finally { v.done(); }
+});
+
+async function migrateCompose(root: string, s: Script, removed: string[] = [], reuseSlug = "") {
+  const ctx = await makeContext(root, staged(s));
+  ctx.vault.add("40-archive/notes/old.md");
+  for (const r of removed) ctx.vault.remove(r);
+  const out = await composeNotes({
+    root, runDate: ctx.runDate, provider: ctx.provider, vault: ctx.vault, research: new FakeResearch(null), vaultAccess: ctx.targets.vaultAccess(),
+    itemName: "old.md", itemStem: "old", itemText: POST, sources: [], targets: ctx.targets.targets(), fixedTargets: [], archivedRel: "40-archive/notes/old.md", archivedLinkTarget: "old", urls: [], log: ctx.log,
+    migrate: { branch: "baking", reuseSlug, removed },
+  });
+  assert.equal(out.kind, "ready", out.kind === "fail" ? out.error : "");
+  assert.ok(out.kind === "ready");
+  return out;
+}
+
+test("migrating a how-to whose principle an existing note owns links that note instead of failing", async () => {
+  const v = vault({ [BROWNING]: resource("browning") });
+  try {
+    const out = await migrateCompose(v.root, script({ places: [{}, { decision: "fold", owner: "browning", addition: "x" }] }));
+    assert.deepEqual(out.notes.map((n) => n.slug), ["toasting-a-bun"]);
+    assert.ok(out.notes[0]?.text.includes("- [[browning]]"));
+  } finally { v.done(); }
+});
+
+test("a rebuilt note keeps the principles it declared, and a redirect rewrites them", async () => {
+  const v = vault({ [BUN]: waiting("toasting-a-bun") });
+  try {
+    const out = await migrateCompose(v.root, script({ principles: [] }), [BUN], "toasting-a-bun");
+    assert.match(out.notes[0]?.text ?? "", /principles:\n {2}- browning\n/);
+    assert.ok(out.notes[0]?.text.includes("- [[browning]]"));
+  } finally { v.done(); }
+  assert.match(retarget(waiting("x"), "browning", "maillard"), /principles:\n {2}- maillard\n/);
+});
+
+test("a note whose frontmatter can't be read is left as it is", () => {
+  const bad = "---\ndescription: Grill: hot and fast\n---\n## Sources\n";
+  assert.equal(declarePrinciple(bad, "browning", "link"), bad);
 });
