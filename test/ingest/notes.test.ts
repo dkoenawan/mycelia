@@ -370,6 +370,21 @@ test("a note that keeps failing the code gate is never filed: held as check-fail
   } finally { v.done(); }
 });
 
+test("a fold into a note of another type becomes its own note beside it (#73)", async () => {
+  const v = vault({ "00-inbox/capture/post.md": POST });
+  try {
+    const before = read(v.root, OWNER);
+    const ctx = await makeContext(v.root, staged({ topics: [{ title: "Hydrating a dough", kind: "how-to" }], places: [FOLD_PLACE] }));
+    const out = await processItem(ctx, await only(v.root, "post.md"));
+    assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
+    assert.equal(ctx.fake.requests.some((r) => r.stage === "fold"), false);
+    assert.equal(read(v.root, OWNER), before, "the explanation is untouched");
+    assert.ok(read(v.root, "30-resources/baking/hydrating-a-dough.md").includes("- [[bread-crumb]]"));
+    assert.equal(ctx.ledger.itemRecords("post.md")[0]?.scopes?.[0]?.decision, "standalone");
+    assert.deepEqual(problems(v.root), []);
+  } finally { v.done(); }
+});
+
 test("a fold that adds another type's section is refused by code, and a corrected one lands (#73)", async () => {
   const v = vault({ "00-inbox/capture/post.md": POST });
   try {

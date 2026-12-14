@@ -126,13 +126,15 @@ export async function buildPlan(i: PlanInput): Promise<MigrationPlan> {
   const config = loadResearchConfig(i.root);
   for (const e of entries) {
     if (!needsQuestions(e)) continue;
-    if (!config.enabled) { e.questions = []; continue; } // research is off, so a question would go nowhere
     const cached = prev.get(`${e.slug}:${e.sha256}`);
-    if (cached?.questions !== undefined) {
+    // A list left empty because research was off isn't the operator's choice: ask again once it is on.
+    if (cached?.questions !== undefined && !(cached.research_off && config.enabled)) {
       e.questions = cached.questions;
       if (cached.questions_dropped !== undefined) e.questions_dropped = cached.questions_dropped;
+      if (cached.research_off) e.research_off = true;
       continue;
     }
+    if (!config.enabled) { e.questions = []; e.research_off = true; continue; }
     const note = bySlug.get(e.path);
     if (!note) continue;
     if (!i.provider) throw new Error(`${e.slug} needs research questions, and no model is available to propose them`);

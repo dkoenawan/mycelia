@@ -80,6 +80,8 @@ test("types: an explanation and a how-to on one subject don't overlap; two of on
   const d = "steam and hydration in sourdough oven spring";
   const howTo = resource("two", { desc: d, scope: d, kind: "how-to", sections: ["Goal", "Steps", "Sources"] });
   assert.deepEqual(findings({ [`${R}/a/one.md`]: resource("one", { desc: d, scope: d }), [`${R}/a/two.md`]: howTo }), []);
+  const old = resource("one", { desc: d, scope: d, kind: "concept" });
+  assert.deepEqual(findings({ [`${R}/a/one.md`]: old, [`${R}/a/two.md`]: howTo }), [`frontmatter:${R}/a/one.md`], "an old concept note is an explanation");
 });
 
 test("size: a long single-topic note passes; there is no token budget (#66)", () => {

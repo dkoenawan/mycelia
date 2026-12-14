@@ -12,7 +12,7 @@ import { readIndex, noteFromText } from "../know/adapters/disk.ts";
 import { checkIndex, similarity, typesDiffer, words } from "../know/application/check.ts";
 import { askVault, READ_LIMITS, renderAnswers, type CitedAnswer, type Question } from "../know/application/ask.ts";
 import { SearchIndex } from "../know/application/search.ts";
-import { HUB_END, HUB_START, KIND_SECTIONS, OVERLAP_THRESHOLD, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
+import { asKind, HUB_END, HUB_START, KIND_SECTIONS, OVERLAP_THRESHOLD, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
 import type { AskDetails, SideAsk } from "./asks.ts";
 import type { ItemRecord } from "./ledger.ts";
 import { buildPrompt, dataLine, type BuiltPrompt } from "./prompt.ts";
@@ -120,6 +120,12 @@ function extraOf(t: Tally): Partial<ItemRecord> {
 }
 
 const kindOf = (n: KnowNote): string => fmLine(n, "kind") || "untyped";
+
+/** The fold's `##` headings, from the same table the gate reads. */
+function foldSections(owner: KnowNote): string[] {
+  const kind = asKind(owner.fm?.["kind"]);
+  return kind ? [`A new section must be one of this ${kind}'s: ${KIND_SECTIONS[kind].order.join(", ")}.`] : ["This note has no type yet: add lines inside its existing sections, and no new section."];
+}
 
 const branchOf = (n: KnowNote): string => (n.folders.length > 0 ? n.folders.join("/") : "(unfiled)");
 
@@ -308,10 +314,19 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
   const reserved: string[] = [];
   const release = (): void => { for (const r of reserved) i.vault.remove(r); };
   try {
-    for (const p of placed.placements) {
+    for (let p of placed.placements) {
       const topic = plan.topics[p.topic];
       if (!topic) continue;
       t.scopes.push({ topic: topic.title, decision: p.decision, reason: p.reason });
+      const other = p.decision === "fold" ? resources.find((n) => n.slug === p.owner) : undefined;
+      const ownerKind = asKind(other?.fm?.["kind"]);
+      if (other && ownerKind && ownerKind !== topic.kind) {
+        // A note has one type, so a how-to is never folded into its explanation (#73): it gets its own note beside it.
+        const beside = branches.find((b) => b.name === other.folders.join("/"))?.name ?? "";
+        i.log(`  place: ${other.slug} is ${ownerKind}, not ${topic.kind}: writing a separate note`);
+        t.scopes[t.scopes.length - 1] = { topic: topic.title, decision: "standalone", reason: `${other.slug} is another type (${ownerKind})` };
+        p = { ...p, decision: "standalone", owner: "", addition: "", branch: i.migrate?.branch ?? beside, neighbours: [...new Set([other.slug, ...p.neighbours])].slice(0, NEIGHBOUR_LIMIT) };
+      }
       if (p.decision === "fold" && i.migrate) {
         throw new Stop({ kind: "fail", error: `another note (${p.owner}) owns "${topic.title}"; change the plan (merge or retire) instead of rebuilding`, strike: false, extra: extraOf(t) });
       }
@@ -612,6 +627,7 @@ async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: 
       `Topic: ${dataLine(view.title, 120)} — covers: ${dataLine(view.covers, 300)}`,
       `Note to fold into: ${owner.slug} (branch ${branchOf(owner)}, type ${kindOf(owner)})`,
       `What the fold should add: ${dataLine(addition, 800)}`,
+      ...foldSections(owner),
       "Other notes you may name in related (slug | branch | type | description | scope):",
       ...(neighbours.length > 0 ? neighbours.map((n) => `- ${describeNote(n)}`) : ["- (none listed; any existing resource slug is allowed)"]), "",
       "The note, whole:", w("note", owner.slug, original), "",
@@ -652,7 +668,7 @@ async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: 
 async function reviewFold(i: ComposeInput, t: Tally, j: FoldJob, d: { original: string; text: string; added: readonly string[] }): Promise<Review> {
   const { owner, view } = j.target;
   const rp = buildPrompt("review", (w) => [
-    `Topic: ${dataLine(view.title, 120)} — kind: fold into ${owner.slug}.`,
+    `Topic: ${dataLine(view.title, 120)} — fold into ${owner.slug}, type ${kindOf(owner)}.`,
     "This is a fold: judge the added lines against the existing note and the sources.", "",
     "Scopes of neighbouring notes (slug | branch | type | description | scope):",
     w("neighbours", "vault", j.resources.filter((n) => n.slug !== owner.slug).slice(0, NEIGHBOUR_LIMIT).map(describeNote).join("\n") || "(none)"), "",

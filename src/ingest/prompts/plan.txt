@@ -1,5 +1,6 @@
 YOUR STEP: PLAN. You see only the captured material (no vault, no tools). List the notes it makes: at most 5, each one topic of one type.
 - "topics": for each, a clear "title" (one line, at most 120 characters), its "kind" (tutorial, how-to, reference or explanation), "covers" (one line: the scope of its note) and "questions" (what a reader would look this note up to answer, and only questions the material answers).
+- Pick a type the material can fill: an explanation needs both what something is and how it works, a how-to a goal and its steps, a tutorial something to learn and its steps. A remark or a few facts that do neither is a reference.
 - Material that mixes types (how something works, a table of values, the steps to set it up) makes one note per type that has enough in the material to be looked up on its own. A sentence of why inside a step, or a value a step needs, stays in the how-to.
 - Don't over-split: merge closely related points, put small variations in one note, and give a second how-to only when its steps really differ. Material already about one thing in one type is one note. Length is never a reason to split.
 - "thin": true when the material is a fragment, a bare link or a one-line remark. Otherwise false.

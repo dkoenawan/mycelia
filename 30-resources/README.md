@@ -3,7 +3,7 @@ name: resources-readme
 description: Reference material and captured standards
 type: reference
 created: 2026-08-01
-updated: 2026-12-01
+updated: 2026-12-14
 ---
 
 # 30-resources
@@ -15,8 +15,8 @@ written down so it never has to be explained again. These carry `type: feedback`
 **Why:** and **How to apply:** lines.
 
 Resource notes also arrive from `00-inbox/capture/` through the ingester (`task ingest-inbox`):
-each capture becomes a `type: resource` note with a summary and key takeaways, linked to the
-areas and projects it serves, with the original kept in `40-archive/capture/`.
+each capture becomes one to five `type: resource` notes, linked to the areas and projects they
+serve, with the original kept in `40-archive/capture/`.
 
 ## Structure and standard
 
@@ -28,8 +28,8 @@ root, unfiled, until the operator picks or creates a branch.
 
 Use `[[wikilinks]]` within one L1; link across L1s with `related:` slugs in frontmatter.
 
-Each resource note carries a `scope` line and the sections What it is, Why it matters, How it
-works, How to apply, Worked example, Limits and Sources, in at most 2,500 tokens. Run
-`mycelia know check` to see what doesn't meet that. Format and examples:
+Each resource note is atomic: one topic, one `kind` (tutorial, how-to, reference or
+explanation) with only that type's sections, a `scope` line, and nothing its sources don't say.
+Run `mycelia know check` to see what doesn't meet that. Format and examples:
 [`docs/reference/note-format.md`](../docs/reference/note-format.md); decision:
 [ADR-0011](../docs/adr/0011-note-standard-and-resource-structure.md).

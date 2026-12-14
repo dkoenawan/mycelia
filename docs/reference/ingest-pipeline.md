@@ -45,6 +45,8 @@ a stage table, so no call can have both. Every other call has no tools.
   fragment as part of it, one level up only ("toasting a bun" becomes "toasting and finishing
   bread", never "cooking"). The widened title may not be an existing note's; code refuses it, and
   the reviewer fails a note that is wider than one level or drops the fragment.
+- **A fold stays within one type (#73).** A `fold` into a note of another type is turned by code
+  into its own note beside that one, linked to it.
 - **A fold is additive.** The model returns the owner's body; **code builds the frontmatter**
   (only `updated`, `scope` and `related` change), checks that every existing line survives
   unchanged and in order (blank lines aside), sanitises each added line (no links, HTML or

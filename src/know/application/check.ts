@@ -43,8 +43,10 @@ export function words(n: KnowNote): Set<string> {
 
 /** Two notes of different types on one subject (the how-to and its explanation) are not one topic (#73). */
 export function typesDiffer(a: KnowNote, b: KnowNote): boolean {
-  const x = asKind(a.fm?.["kind"]);
-  const y = asKind(b.fm?.["kind"]);
+  // `concept` is what `explanation` was called before the types.
+  const typeOf = (n: KnowNote): string | null => (n.fm?.["kind"] === "concept" ? "explanation" : asKind(n.fm?.["kind"]));
+  const x = typeOf(a);
+  const y = typeOf(b);
   return x !== null && y !== null && x !== y;
 }
 
