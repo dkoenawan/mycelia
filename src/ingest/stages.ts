@@ -3,7 +3,7 @@
 // hand-written validator that decides (DES-012). Any violation fails the call.
 // Model text is data until a validator has accepted it; the renderer sanitises
 // it again before it reaches a note.
-import { KIND_SECTIONS, NOTE_KINDS, sectionsOf, type Kind } from "../know/domain/model.ts";
+import { KIND_SECTIONS, NOTE_KINDS, type Kind } from "../know/domain/model.ts";
 
 export const MAX_TOPICS = 5;
 export const MAX_REVISIONS = 2;
@@ -188,7 +188,7 @@ const DRAFT_FIELDS = {
 
 /** A draft's schema holds its type's sections and no others, so another type's section can't be written (#73). */
 export function draftSchema(kind: Kind): Record<string, unknown> {
-  const fields = sectionsOf(kind).map(fieldOf);
+  const fields = KIND_SECTIONS[kind].order.map(fieldOf);
   return {
     type: "object",
     properties: { ...DRAFT_FIELDS, ...Object.fromEntries(fields.map((f) => [f, str(SECTION_MAX, 0)])) },
@@ -548,7 +548,7 @@ export function validateDraft(x: unknown, c: DraftContext): Validation<Draft> {
   const aliases = r.list("aliases", 3, 80);
   const sections: Draft["sections"] = {};
   const required = KIND_SECTIONS[c.kind].required;
-  for (const heading of sectionsOf(c.kind)) {
+  for (const heading of KIND_SECTIONS[c.kind].order) {
     const f = fieldOf(heading);
     const t = r.text(r.o, f, f, SECTION_MAX, { required: false, singleLine: false });
     if (t !== "") sections[heading] = t;

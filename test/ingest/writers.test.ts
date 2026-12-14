@@ -84,6 +84,7 @@ test("note template: frontmatter, sections, links by branch, sources; only its t
   assert.ok(out.includes("## What it is\n\nIt explains \\[\\[things]].\n\n## Why it matters"));
   assert.equal(out.includes("## Steps"), false, "another type's section isn't rendered");
   assert.equal(out.includes("## How it works"), false, "an absent section isn't rendered");
+  assert.ok(out.indexOf("## What it is") < out.indexOf("## Why it matters") && out.indexOf("## Why it matters") < out.indexOf("## Limits"), "in the type's reading order");
   assert.ok(out.includes("\\# Fake heading"), "model text can't add a heading");
   assert.ok(out.includes("## Related\n\n- [[gate-design]]\n- [[career]]\n- [[side-project]]\n\n## Sources\n\n- Original capture: [[agentic-post]]\n- <https://example.org/agentic-workflows>\n"));
   assert.deepEqual(parseWikilinks(splitFrontmatter(out).body).map((l) => l.target), ["gate-design", "career", "side-project", "agentic-post"]);

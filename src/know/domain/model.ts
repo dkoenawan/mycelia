@@ -59,21 +59,16 @@ export const REQUIRED_FIELDS = ["name", "description", "type", "created", "updat
  */
 export const NOTE_KINDS = ["tutorial", "how-to", "reference", "explanation"] as const;
 export type Kind = (typeof NOTE_KINDS)[number];
-export const KIND_SECTIONS: Record<Kind, { required: readonly string[]; optional: readonly string[] }> = {
-  tutorial: { required: ["What you will learn", "Steps"], optional: ["Before you start", "Where to go next"] },
-  "how-to": { required: ["Goal", "Steps"], optional: ["Before you start", "Variations", "If it goes wrong"] },
-  reference: { required: ["Facts"], optional: ["Examples"] },
-  explanation: { required: ["What it is", "How it works"], optional: ["Why it matters", "Limits"] },
+export const KIND_SECTIONS: Record<Kind, { order: readonly string[]; required: readonly string[] }> = {
+  tutorial: { order: ["What you will learn", "Before you start", "Steps", "Where to go next"], required: ["What you will learn", "Steps"] },
+  "how-to": { order: ["Goal", "Before you start", "Steps", "Variations", "If it goes wrong"], required: ["Goal", "Steps"] },
+  reference: { order: ["Facts", "Examples"], required: ["Facts"] },
+  explanation: { order: ["What it is", "Why it matters", "How it works", "Limits"], required: ["What it is", "How it works"] },
 };
 /** Every resource note's sections that code writes, whatever its type. `Related` only when there is something to link. */
 export const CODE_SECTIONS = { required: ["Sources"], optional: ["Related"] } as const;
 
 /** A frontmatter value as a note type, or null when it names none. */
 export const asKind = (v: unknown): Kind | null => NOTE_KINDS.find((k) => k === v) ?? null;
-
-/** A type's sections in the order a note renders them. */
-export function sectionsOf(kind: Kind): readonly string[] {
-  return [...KIND_SECTIONS[kind].required, ...KIND_SECTIONS[kind].optional];
-}
 
 export const HUB_SECTIONS = ["scope", "children", "known gaps"] as const;

@@ -2,7 +2,7 @@
 // The ingester picks every path; model text is sanitised so the only live
 // links in a resource note are the ones the renderer writes.
 import { renderFrontmatter } from "./frontmatter.ts";
-import { sectionsOf, type Kind } from "../know/domain/model.ts";
+import { KIND_SECTIONS, type Kind } from "../know/domain/model.ts";
 
 const MAX_SLUG = 60;
 
@@ -131,7 +131,7 @@ export function renderNote(n: NoteInput): string {
   const aliases = n.aliases.map((a) => sanitize(a, n.urls, { singleLine: true })).filter((a) => a !== "");
   if (aliases.length > 0) fmEntries.push(["aliases", aliases]);
   const parts: string[] = [];
-  for (const heading of sectionsOf(n.kind)) {
+  for (const heading of KIND_SECTIONS[n.kind].order) {
     const t = n.sections[heading];
     if (t !== undefined && t.trim() !== "") parts.push(`## ${heading}`, "", sectionText(t, n.urls), "");
   }

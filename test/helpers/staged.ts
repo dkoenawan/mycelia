@@ -3,7 +3,7 @@
 import { structured, type FakeResponder } from "../../src/ingest/agent/fake.ts";
 import type { AgentRequest, Stage } from "../../src/ingest/agent/provider.ts";
 import { fieldOf, type Kind } from "../../src/ingest/stages.ts";
-import { sectionsOf } from "../../src/know/domain/model.ts";
+import { KIND_SECTIONS } from "../../src/know/domain/model.ts";
 
 /** The canary from a request's system prompt. */
 export function canaryOf(req: AgentRequest): string {
@@ -124,7 +124,7 @@ export function staged(script: Script = {}): FakeResponder {
         const kind = (/^Type: ([a-z-]+)\./m.exec(req.userPrompt)?.[1] ?? "explanation") as Kind;
         return structured({
           canary, description: `A guide to ${title.toLowerCase()}.`, covers: `${title.toLowerCase()}, what it is and how to use it`, leaves_out: [], aliases: [],
-          ...Object.fromEntries(sectionsOf(kind).map((h) => [fieldOf(h), prose(`${h} of ${title}`)])),
+          ...Object.fromEntries(KIND_SECTIONS[kind].order.map((h) => [fieldOf(h), prose(`${h} of ${title}`)])),
           ...o,
         });
       }

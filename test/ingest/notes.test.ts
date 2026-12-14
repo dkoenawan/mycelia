@@ -320,12 +320,12 @@ test("hostile output: a nonce or canary in a text field fails the call; nothing 
 test("a short capture makes a short note: there is no length floor, and nothing is added (#73)", async () => {
   const v = vault({ "00-inbox/capture/post.md": POST });
   try {
-    const ctx = await makeContext(v.root, staged({ topics: [{ title: "Toasting a bun", kind: "how-to" }], places: [{ branch: "baking" }], draft: () => ({ goal: "A golden bun.", steps: "1. Grill it cut side up.", before_you_start: "", variations: "", if_it_goes_wrong: "" }) }));
+    const ctx = await makeContext(v.root, staged({ topics: [{ title: "Toasting a bun", kind: "how-to" }], places: [{ branch: "baking" }], draft: () => ({ goal: "A golden bun.", steps: "1. Grill it cut side up.", before_you_start: "A tray.", variations: "", if_it_goes_wrong: "" }) }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
     const note = read(v.root, "30-resources/baking/toasting-a-bun.md");
     assert.ok(note.includes("kind: how-to\n"));
-    assert.deepEqual([...note.matchAll(/^## (.+)$/gm)].map((m) => m[1]), ["Goal", "Steps", "Related", "Sources"]);
+    assert.deepEqual([...note.matchAll(/^## (.+)$/gm)].map((m) => m[1]), ["Goal", "Before you start", "Steps", "Related", "Sources"]);
     assert.equal(/Added background|Open questions/.test(note), false);
     assert.ok(ctx.fake.requests.find((r) => r.stage === "draft")?.userPrompt.includes("Type: how-to. Required sections: Goal, Steps."));
     assert.deepEqual(problems(v.root), []);

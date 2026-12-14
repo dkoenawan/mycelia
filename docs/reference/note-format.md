@@ -72,7 +72,8 @@ Length alone never splits a note. There is no token budget and no minimum length
 | `reference` | Facts to look up: tables, values, precedence, commands | Facts | Examples |
 | `explanation` | What something is, and how or why it works | What it is, How it works | Why it matters, Limits |
 
-Every type also has `## Sources`, which says what the note rests on, and may have `## Related`.
+A note renders them in reading order: "Before you start" comes before "Steps", and "Why it
+matters" before "How it works". Every type also has `## Sources`, which says what the note rests on, and may have `## Related`.
 Any other `##` heading is a `sections` problem: content of another type belongs in its own note.
 `###` sub-headings inside a section are free.
 

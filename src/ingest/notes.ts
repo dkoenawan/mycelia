@@ -12,7 +12,7 @@ import { readIndex, noteFromText } from "../know/adapters/disk.ts";
 import { checkIndex, similarity, typesDiffer, words } from "../know/application/check.ts";
 import { askVault, READ_LIMITS, renderAnswers, type CitedAnswer, type Question } from "../know/application/ask.ts";
 import { SearchIndex } from "../know/application/search.ts";
-import { HUB_END, HUB_START, KIND_SECTIONS, OVERLAP_THRESHOLD, sectionsOf, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
+import { HUB_END, HUB_START, KIND_SECTIONS, OVERLAP_THRESHOLD, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
 import type { AskDetails, SideAsk } from "./asks.ts";
 import type { ItemRecord } from "./ledger.ts";
 import { buildPrompt, dataLine, type BuiltPrompt } from "./prompt.ts";
@@ -514,7 +514,7 @@ async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: 
     `Topic: ${dataLine(f.view.title, 120)} — covers: ${dataLine(f.view.covers, 300)}`,
     ...(f.widenedFrom ? [`This topic was widened from the fragment ${JSON.stringify(dataLine(f.widenedFrom, 120))}: write the broader note, with the fragment as one part of it.`] : []),
     `Questions the note must answer: ${f.view.questions.map((q) => dataLine(q, 200)).join(" | ") || "(none listed)"}`,
-    `Type: ${kind}. Required sections: ${KIND_SECTIONS[kind].required.join(", ")}. Leave these "" unless the sources fill them: ${KIND_SECTIONS[kind].optional.join(", ")}.`,
+    `Type: ${kind}. Required sections: ${KIND_SECTIONS[kind].required.join(", ")}. Leave these "" unless the sources fill them: ${KIND_SECTIONS[kind].order.filter((s) => !KIND_SECTIONS[kind].required.includes(s)).join(", ")}.`,
     `Branch: ${f.placement.branch || "(none: this note will sit unfiled)"}`, "",
     "Neighbouring notes (slug | branch | type | description | scope). Name one in leaves_out only to say it owns what this note leaves out:",
     ...(neighbours.length > 0 || cited.length > 0 ? [...neighbours, ...cited].map((n) => `- ${describeNote(n)}`) : ["- (none)"]),
@@ -555,7 +555,7 @@ async function reviewNote(i: ComposeInput, t: Tally, j: DraftJob, d: { text: str
   const rp = buildPrompt("review", (w) => [
     `Topic: ${dataLine(j.f.view.title, 120)} — type: ${j.f.view.kind}.`,
     ...(j.f.widenedFrom ? [`Widened from the fragment ${JSON.stringify(dataLine(j.f.widenedFrom, 120))}. Fail it ("scope") if it is more than one level broader, or leaves the fragment out.`] : []),
-    `The sections of a ${j.f.view.kind} note: ${sectionsOf(j.f.view.kind).join(", ")}.`, "",
+    `The sections of a ${j.f.view.kind} note: ${KIND_SECTIONS[j.f.view.kind].order.join(", ")}.`, "",
     "Scopes of neighbouring notes and of the capture's other notes (slug | branch | type | description | scope):",
     w("neighbours", "vault", [...d.neighbours.map(describeNote), ...j.siblings.map((s) => dataLine(`${s.slug} | (new) | ${s.view.kind} | ${s.view.covers}`))].join("\n") || "(none)"), "",
     "Sources:", ...sourceBlocks(i, w, j.researched), "",

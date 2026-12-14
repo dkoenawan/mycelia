@@ -2,7 +2,7 @@
 // index and a link resolver, returns findings. Report only, it changes nothing.
 import { parseWikilinks, stripCode } from "../../ingest/vault.ts";
 import {
-  asKind, CODE_SECTIONS, HUB_END, HUB_SECTIONS, HUB_START, KIND_SECTIONS, MAX_L2_NOTES, NOTE_KINDS, NOTE_TYPES, OVERLAP_THRESHOLD, REQUIRED_FIELDS, sectionsOf,
+  asKind, CODE_SECTIONS, HUB_END, HUB_SECTIONS, HUB_START, KIND_SECTIONS, MAX_L2_NOTES, NOTE_KINDS, NOTE_TYPES, OVERLAP_THRESHOLD, REQUIRED_FIELDS,
   type Finding, type FindingCode, type KnowIndex, type KnowNote,
 } from "../domain/model.ts";
 
@@ -72,7 +72,7 @@ function checkSections(n: KnowNote, add: (code: FindingCode, p: string, msg: str
   const kind = asKind(n.fm?.["kind"]);
   if (str(n.fm?.["type"]) !== "resource" || !kind) return;
   missingFrom([...KIND_SECTIONS[kind].required, ...CODE_SECTIONS.required]);
-  const allowed = new Set([...sectionsOf(kind), ...CODE_SECTIONS.required, ...CODE_SECTIONS.optional].map((s) => s.toLowerCase()));
+  const allowed = new Set([...KIND_SECTIONS[kind].order, ...CODE_SECTIONS.required, ...CODE_SECTIONS.optional].map((s) => s.toLowerCase()));
   const foreign = [...have].filter((s) => !allowed.has(s));
   if (foreign.length > 0) add("sections", n.path, `not ${kind === "explanation" ? "an" : "a"} ${kind} section: ${quoted(foreign)} (another type's content belongs in its own note)`);
 }
