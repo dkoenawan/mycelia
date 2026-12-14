@@ -15,6 +15,7 @@ carries is defined in [CLAUDE.md](../../CLAUDE.md); this page adds what resource
 | `created`, `updated` | yes | `YYYY-MM-DD` |
 | `scope` | yes (resources and hubs) | One line: what the note covers, and what it leaves out with the slug that owns that |
 | `kind` | yes (resources) | The note's one Diátaxis type: `tutorial`, `how-to`, `reference` or `explanation` (see [Types](#types-and-their-sections)) |
+| `principles` | no | Slugs of the shared explanation notes this note rests on ([Shared principles](#shared-principles)). The ingester writes it |
 | `related` | no | A list of plain slugs (`[bread-crumb]`, not `[[bread-crumb]]`) for notes in other branches |
 | `aliases` | no | Other names the note answers to. A `[[alias]]` resolves to it |
 
@@ -52,6 +53,17 @@ A `type: resource` note is atomic:
   written, not swapped for a generic example.
 - **No padding.** A note says what its capture says. It gets no added background, filled-in
   steps, invented examples or open questions. A short capture makes a short note.
+
+### Shared principles
+
+When a how-to (or tutorial) rests on a first principle, such as how browning works, the reasons
+live in **one explanation note per principle**, not one per how-to. The how-to keeps the goal,
+steps and variations.
+
+- The how-to lists the explanation's slug in `principles:` and links it. The explanation lists the
+  how-tos that use it under `## Related`. Across L1 branches both sides use `related:` instead.
+- While no note explains the principle, the how-to keeps an open `[[slug]]` under `## Related`.
+  `know check` accepts an unresolved link only when `principles:` declares it.
 
 **Don't over-split.** The vault shouldn't become a million tiny files:
 
@@ -207,7 +219,7 @@ resources; areas and projects count only as link targets and for slug uniqueness
 | `frontmatter` | No or unreadable frontmatter, a missing required field (`kind` on a resource), an unknown `kind`, `name` not equal to the filename, an unknown `type`, or a malformed `aliases` |
 | `scope` | No `scope` |
 | `sections` | A required section of the note's type is missing, another `##` section is present, or a hub's markers are missing |
-| `link` | A `[[wikilink]]` that doesn't resolve |
+| `link` | A `[[wikilink]]` that doesn't resolve, unless the note declares it in `principles:` |
 | `related` | A `related` slug that doesn't resolve, or one written as a wikilink |
 | `cross-branch` | A wikilink from one L1 branch into another |
 | `duplicate` | One slug used by more than one note, in resources, areas or projects |

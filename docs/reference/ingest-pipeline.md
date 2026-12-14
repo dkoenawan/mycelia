@@ -18,6 +18,7 @@ code before it is used (`src/ingest/stages.ts`). The orchestration is `src/inges
 | 3 | **Overlap** | code | the vault index | For each topic, the closest existing notes (the `know find` ranking) |
 | 3b | **Read** | model, only the know reader's tools, its own context | the vault, one question per topic | A cited answer of at most 1,200 characters per topic: what the vault says, and which notes own the topic and its neighbours ([know-reader](know-reader.md)) |
 | 4 | **Place** | model, **no tools** | the reader's answers, the branch list, the closest notes | Per topic: **standalone, fold or widen** with a one-line reason, an existing branch (or none), up to three areas or projects, up to five neighbouring notes |
+| 4b | **Principles** | code, research, draft, review | per principle the how-tos rest on | Explanation reused, written, or left as an open link ([below](#shared-principles)) |
 | 5a | **Draft** (standalone, widen) | model, **no tools** | the capture, the reader's answer on its topic, the neighbours' and siblings' scopes, the branch, research pages | A note of its type: description, scope, that type's sections only, aliases |
 | 5b | **Fold** (fold) | model, **no tools** | the owner note whole (read by code), the capture, research pages | The owner's whole body with the new lines added, contradictions, a scope and `related` |
 | 6 | **Gate** | code | the rendered note, or the folded note | `know check`, which holds each note to its type's sections (for a fold, only what it adds); the additive check for folds. No length floor |
@@ -34,6 +35,29 @@ Folds run per owner after the set.
 Only the read stage sees the vault, and only through the know tools; only the search stage sees
 the web (ADR-0006 amendment, ADR-0011 amendment). Each call's access is one value checked against
 a stage table, so no call can have both. Every other call has no tools.
+
+## Shared principles
+
+The plan step names up to two first principles the capture's how-tos or tutorials rest on, apart
+from its topics. Each gets one explanation note, handled before the how-tos are drafted so they
+leave the reasons to it (#73).
+
+1. **Reuse first.** The reader is asked which explanation covers it, and place may name that
+   note, or an open link another note already declares. Code also reuses an explanation whose
+   slug is the principle's name. Only what the capture newly says is folded in, by the fold rules.
+2. **Otherwise write it**, from the capture, then from research when research is on (thin or
+   not; one topic's limits). A capture that says nothing about it, with no pages, gets no note.
+3. **Otherwise an open link.** The how-to still declares and links the slug. A later capture that
+   writes the note lists every how-to that waited for it; a how-to in another L1 branch has its
+   open `[[slug]]` moved to `related:`.
+
+The explanation is drafted, gated and reviewed on its own, so it never holds or fails the capture.
+If it doesn't pass, the link stays open, and when the capture had something to say a
+`principle` ask carries the findings. Links are written by code (`src/ingest/principles.ts`). An
+existing note that only gains a link is not archived; the post-apply check verifies its exact text.
+Research pages for a principle are listed only on its explanation. The ledger records each
+principle's `outcome` and the `linked` notes. A migration writes no links into other notes: a
+principle the old note explains becomes its own explanation note.
 
 ## Rules the code enforces
 
@@ -69,7 +93,7 @@ a stage table, so no call can have both. Every other call has no tools.
   each can be looked up on its own. A small variation is a line in one note
   ([note-format.md](note-format.md#atomic-notes)).
 - **Research is off by default (#73).** With `enabled: true` in the config, a capture the plan
-  marks thin is researched: code
+  marks thin is researched (as is a new [principle explanation](#shared-principles)): code
   researches it (`src/ingest/research.ts`), per topic:
   1. Each question is **screened** first. One with an email address, an IP address, a URL with
      credentials, a filesystem path or a term of the block list is dropped and logged by reason

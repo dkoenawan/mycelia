@@ -46,6 +46,10 @@ added background, one owning note per topic and type. The format and examples ar
 [`docs/reference/note-format.md`](docs/reference/note-format.md); `mycelia know check`
 enforces it (ADR-0011).
 
+**A how-to's first principle gets one shared explanation note (#73).** The how-to declares it in
+`principles:` and both notes link each other. An existing explanation is reused; else one is
+written from the capture, plus light research when research is on; else the link stays open.
+
 **The ingester never pads a note (#73).** It writes what the capture says, to the standard above:
 plan, overlap lookup, draft, a separate review call, at most two revisions, then a hold with the
 findings. A fragment of a topic an existing note owns is **folded in**, additively: every

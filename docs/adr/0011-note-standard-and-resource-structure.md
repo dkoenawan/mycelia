@@ -173,6 +173,21 @@ notes, and lost the operator's own context to a generic stand-in.
 - **Revisit** if notes are split so finely that the operator merges them by hand, or if thin
   notes turn out to need the research that is now off.
 
+## Amendment: one explanation note per first principle (#73)
+
+Atomic how-tos lost the reasons behind their steps: the first run dropped a how-to's "why" along
+with the padding. Decision, on the operator's request:
+
+- A first principle a how-to rests on has one shared explanation note. The how-to declares it in
+  `principles:`; links run both ways.
+- Reuse comes first, then the capture, then light research. This is the one place research may
+  add to a note for a capture that isn't thin, and only when research is on.
+- With no material, the link stays open. `know check` accepts an unresolved link only when
+  `principles:` declares it, so a mistyped link is still reported.
+
+Cost: up to two more drafts and reviews per capture, and research calls for each new principle.
+[Rules](../reference/ingest-pipeline.md#shared-principles).
+
 ## Revisit Conditions
 
 - If the overlap check flags more than a third of pairs the operator judges distinct, or
