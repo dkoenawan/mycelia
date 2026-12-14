@@ -48,7 +48,7 @@ npx mycelia know migrate plan
 ```
 
 Good: it prints a count per action and `wrote .state/know/migrate-plan.yaml`. It writes nothing
-else. For a rewrite it asks the model for research questions, from the note's own text, with no
+else. With research switched on (it is off by default) it asks the model, for a rewrite, for research questions, from the note's own text, with no
 web and no vault tools; they are written into the plan. Run it again and the plan is identical,
 with no model call, because questions are reused while a note's hash is unchanged.
 
@@ -116,7 +116,7 @@ complete on its own, keep its name, and every link that pointed at it still reso
 
 If not:
 - `HELD ... see 00-inbox/<date>-migrate-<slug>.md`: the notes didn't pass the check or review
-  after two revisions, or research found nothing and the draft was too thin. The note is
+  after two revisions. The note is
   untouched. The ask lists the findings and holds the last drafts: add what the note lacks to the
   source (the capture, or the note itself, then `plan` again), or change its action, then delete
   the ask.

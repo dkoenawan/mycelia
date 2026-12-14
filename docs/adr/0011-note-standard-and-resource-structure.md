@@ -11,6 +11,10 @@ deciders: [operator]
 > work keeps its findings and draft. See [the amendment](#amendment-a-reader-call-and-notes-sized-by-topic-66)
 > below; the 2,500-token limit in the outcome is withdrawn.
 
+> **Amended (#73, 2026-12-14):** notes are
+> [typed by Diátaxis](#amendment-atomic-notes-typed-by-diátaxis-73); the seven-section standard
+> in the outcome is withdrawn.
+
 ## Context
 
 Resource notes are shallow, don't stand alone, overlap, and sit in one flat folder, so an
@@ -131,6 +135,43 @@ filling with vault text. A separate reader protects that context without limitin
   length is enforced, so a runaway note is caught by review, not by a number.
 - **Revisit** if reviews often report content the reader should have found (`missing-content`
   about notes the vault holds), or if the reader's cost per capture passes the draft's.
+
+## Amendment: atomic notes typed by Diátaxis (#73)
+
+Date: 2026-12-14.
+
+### Evidence
+
+One template for every note, topped up with added background, made notes that mixed all four
+Diátaxis types and were mostly not the operator's words. A complete 15-line capture became a
+95-line note with six "added background" entries. A 62-line note became 153 lines, really three
+notes, and lost the operator's own context to a generic stand-in.
+
+### Decision
+
+- **A note is atomic and has one type**: tutorial, how-to, reference or explanation, each with its
+  own required and optional sections and no others. `concept` is renamed explanation. The table is
+  [note-format.md](../reference/note-format.md#types-and-their-sections); code holds it once
+  (`KIND_SECTIONS` in `src/know/domain/model.ts`), read by `know check`, the draft schema and the
+  renderer. The seven-section standard above is withdrawn.
+- **The plan step picks the type**, because splitting by topic and by type is one decision. Two
+  notes of different types on one subject are not an overlap.
+- **Don't over-split.** Shared first principles make one explanation note; a second how-to exists
+  only where the steps differ; a small variation is a line.
+- **No added background.** The drafter and fold write only what the sources say, and keep their
+  context. The substance floor (1,200 characters) is gone, since it forced padding. Research for
+  thin captures (ADR-0006 amendment) is **off by default**; its isolation rules are unchanged
+  when it is switched on.
+- **No compatibility rules for old notes.** `know check` reports a note written before the types,
+  and `know migrate` proposes its rewrite.
+
+### Consequences
+
+- **Now easier:** short notes in the operator's words; a reader opens the one type they need.
+- **Now harder:** every note from the old standard is reported by `know check` until migrated; a
+  thin capture makes a thin note; one subject may be several linked notes.
+- **Revisit** if notes are split so finely that the operator merges them by hand, or if thin
+  notes turn out to need the research that is now off.
 
 ## Revisit Conditions
 

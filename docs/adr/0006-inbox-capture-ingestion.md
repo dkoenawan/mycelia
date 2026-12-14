@@ -132,7 +132,8 @@ tools.
 
 Additions, none of which loosens a layer above.
 
-- **No call has both the vault and the web.** A thin capture may be researched. The research call
+- **No call has both the vault and the web.** A thin capture may be researched (off by default since
+  #73, ADR-0011 amendment). The research call
   is code (`src/ingest/research.ts`), not a skill, so its limits hold on unattended runs. It gets
   one screened question and the provider's web-search tool, and nothing else: no vault tools, no
   capture text, no sources. The call that reads the vault (place, fold, draft) never has the web.

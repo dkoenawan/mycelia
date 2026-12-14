@@ -51,7 +51,7 @@ const folderOf = (n: KnowNote): string => n.folders.join("/");
 /** Why a note fails the standard's content rules, ignoring links and overlap (those are other notes' business). */
 function shallowReasons(n: KnowNote, index: ReturnType<typeof readIndex>, vault: VaultIndex): string[] {
   return gate(n.path, n.text, n.folders, { index: { notes: index.notes.filter((x) => x.path !== n.path), folders: index.folders }, accepted: [], vault })
-    .filter((m) => /^standard \((frontmatter|scope|sections|size|substance)\)/.test(m))
+    .filter((m) => /^standard \((frontmatter|scope|sections)\)/.test(m))
     .map((m) => /^standard \(([a-z]+)\)/.exec(m)?.[1] ?? "");
 }
 
