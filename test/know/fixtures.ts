@@ -9,20 +9,22 @@ export interface Opts {
   sections?: readonly string[];
   extra?: string;
   created?: string;
-  kind?: string;
+  /** The note type; `explanation` by default, null for a note with none. */
+  kind?: string | null;
 }
 
 /** Six words that no other note's defaults share, so default notes never trip the overlap check. */
 const uniq = (name: string, tag: string): string => Array.from({ length: 6 }, (_, i) => `${name}${tag}${i}`).join(" ");
 
-export const SECTIONS = ["What it is", "Why it matters", "How it works", "How to apply", "Worked example", "Limits", "Sources"] as const;
+export const SECTIONS = ["What it is", "Why it matters", "How it works", "Limits", "Sources"] as const;
 
 /** A resource note that passes every check, unless `opts` breaks one rule. */
 export function resource(name: string, opts: Opts = {}): string {
   const fm = [
     "---", `name: ${name}`, `description: ${opts.desc ?? uniq(name, "word")}`, `type: ${opts.type ?? "resource"}`, `created: ${opts.created ?? "2026-09-01"}`, "updated: 2026-09-01",
   ];
-  if (opts.kind) fm.push(`kind: ${opts.kind}`);
+  const kind = opts.kind === undefined ? "explanation" : opts.kind;
+  if (kind !== null) fm.push(`kind: ${kind}`);
   if (opts.scope !== null) fm.push(`scope: ${opts.scope ?? uniq(name, "scope")}`);
   if (opts.related) fm.push(`related: [${opts.related.join(", ")}]`);
   fm.push("---", "");

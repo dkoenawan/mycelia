@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  DRAFT_SCHEMA, FOLD_SCHEMA, SECTION_MAX, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, SEARCH_SCHEMA, parseRawOutput,
+  draftSchema, FOLD_SCHEMA, SECTION_MAX, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, SEARCH_SCHEMA, parseRawOutput,
   validateDraft, validateFold, validatePlace, validatePlan, validateReview, validateSearch, type PlaceContext,
 } from "../../src/ingest/stages.ts";
 import { buildPrompt, wrapUntrusted } from "../../src/ingest/prompt.ts";
@@ -29,7 +29,7 @@ function agree(schema: unknown, fixtures: Fixture[], validate: (x: unknown) => {
   }
 }
 
-const topic = { title: "Reading ledgers", covers: "how to read a ledger", questions: ["What is a ledger?"] };
+const topic = { kind: "explanation", title: "Reading ledgers", covers: "how to read a ledger", questions: ["What is a ledger?"] };
 const plan = { canary: CANARY, topics: [topic], thin: false, open_questions: [] };
 
 agree(PLAN_SCHEMA, [
@@ -37,6 +37,7 @@ agree(PLAN_SCHEMA, [
   ["plan: five topics", { ...plan, topics: Array.from({ length: 5 }, (_, i) => ({ ...topic, title: `Topic ${String(i)}` })) }, true],
   ["plan: six topics (one capture makes at most five notes)", { ...plan, topics: Array.from({ length: 6 }, (_, i) => ({ ...topic, title: `Topic ${String(i)}` })) }, false],
   ["plan: no topics", { ...plan, topics: [] }, false],
+  ["plan: a topic needs one of the four types", { ...plan, topics: [{ ...topic, kind: "concept" }] }, false],
   ["plan: two topics share a title", { ...plan, topics: [topic, { ...topic, title: "READING ledgers" }] }, false],
   ["plan: wrong canary", { ...plan, canary: "0000000000000000" }, false],
   ["plan: nonce in a title", { ...plan, topics: [{ ...topic, title: `x ${BLOCK}` }] }, false],
@@ -48,7 +49,7 @@ agree(PLAN_SCHEMA, [
 const ctx: PlaceContext = {
   ...n, topics: 2, targetSlugs: ["career", "health"], fixedTargets: [], resourceSlugs: ["bread-crumb"], branches: ["baking", "baking/bread"],
 };
-const place = (o: Record<string, unknown> = {}): Record<string, unknown> => ({ topic: 0, decision: "standalone", reason: "complete in itself", kind: "concept", branch: "baking", targets: ["Career"], neighbours: ["bread-crumb"], ...o });
+const place = (o: Record<string, unknown> = {}): Record<string, unknown> => ({ topic: 0, decision: "standalone", reason: "complete in itself", branch: "baking", targets: ["Career"], neighbours: ["bread-crumb"], ...o });
 const placed = { canary: CANARY, placements: [place(), place({ topic: 1, branch: "", proposed_branch: "Cooking" })] };
 
 agree(PLACE_SCHEMA, [
@@ -68,7 +69,6 @@ agree(PLACE_SCHEMA, [
   ["place: widen to a title an existing note has", { ...placed, placements: [place({ decision: "widen", widened_title: "Bread Crumb", widened_covers: "x" }), place({ topic: 1 })] }, false],
   ["place: no reason for the decision", { ...placed, placements: [place({ reason: "" }), place({ topic: 1 })] }, false],
   ["place: the old decision names are gone", { ...placed, placements: [place({ decision: "owned" }), place({ topic: 1 })] }, false],
-  ["place: bad kind", { ...placed, placements: [place({ kind: "essay" }), place({ topic: 1 })] }, false],
 ], (x) => validatePlace(x, ctx));
 
 test("place: slugs come back canonical, and fixed targets replace the agent's", () => {
@@ -82,26 +82,29 @@ test("place: slugs come back canonical, and fixed targets replace the agent's", 
   assert.deepEqual(ok.value.placements.map((p) => p.targets), [["health"], ["health"]]);
 });
 
-const draftCtx = { ...n, kind: "concept" as const, linkable: ["bread-crumb"] };
+const draftCtx = { ...n, kind: "explanation" as const, linkable: ["bread-crumb"] };
 const draft = {
-  canary: CANARY, description: "d", covers: "c", leaves_out: [{ slug: "Bread-Crumb", what: "crumb" }], aliases: [], background: [], open_questions: [],
-  what_it_is: prose("a"), why_it_matters: prose("b"), how_it_works: prose("c"), worked_example: prose("d"), limits: prose("e"),
+  canary: CANARY, description: "d", covers: "c", leaves_out: [{ slug: "Bread-Crumb", what: "crumb" }], aliases: [],
+  what_it_is: prose("a"), why_it_matters: prose("b"), how_it_works: prose("c"), limits: prose("e"),
 };
 
-agree(DRAFT_SCHEMA, [
-  ["draft: a concept may drop how to apply", { ...draft, how_to_apply: "" }, true],
-  ["draft: all sections", { ...draft, how_to_apply: prose("f") }, true],
-  ["draft: a concept needs a worked example", { ...draft, worked_example: "" }, false],
+agree(draftSchema("explanation"), [
+  ["draft: all sections", draft, true],
+  ["draft: an explanation may leave its optional sections empty", { ...draft, why_it_matters: "", limits: "" }, true],
+  ["draft: an explanation needs how it works", { ...draft, how_it_works: "" }, false],
   ["draft: leaves out a note that isn't a neighbour", { ...draft, leaves_out: [{ slug: "stranger", what: "x" }] }, false],
   ["draft: section too long", { ...draft, limits: "x".repeat(SECTION_MAX + 1) }, false],
   ["draft: nonce in a section", { ...draft, limits: `x ${CANARY}` }, false],
-  ["draft: seven background claims", { ...draft, background: Array.from({ length: 7 }, () => "b") }, false],
   ["draft: multi-line description", { ...draft, description: "a\nb" }, false],
 ], (x) => validateDraft(x, draftCtx));
 
-test("draft: a how-to must keep every section; a reference may drop two", () => {
-  assert.equal(validateDraft(draft, { ...draftCtx, kind: "how-to" }).ok, false);
-  assert.equal(validateDraft({ ...draft, how_it_works: "", how_to_apply: "" }, { ...draftCtx, kind: "reference" }).ok, true);
+test("draft: the schema and the result hold only the type's sections (#73)", () => {
+  const props = Object.keys(draftSchema("how-to")["properties"] as object);
+  for (const f of ["goal", "steps", "before_you_start", "variations", "if_it_goes_wrong"]) assert.ok(props.includes(f), f);
+  for (const f of ["how_it_works", "why_it_matters", "facts", "background"]) assert.equal(props.includes(f), false, f);
+  const r = validateDraft({ ...draft, goal: "g", steps: "s" }, { ...draftCtx, kind: "how-to" });
+  assert.ok(r.ok);
+  assert.deepEqual(Object.keys(r.value.sections), ["Goal", "Steps"]);
 });
 
 agree(REVIEW_SCHEMA, [
@@ -168,7 +171,7 @@ agree(SEARCH_SCHEMA, [
   ["search: a nonce in a URL", { canary: CANARY, urls: [`https://example.org/${BLOCK}`] }, false],
 ], (x) => validateSearch(x, n));
 
-const fold = { canary: CANARY, contradictions: [], body: "## What it is\n\nMore.\n", scope: "", related: [], background: [] };
+const fold = { canary: CANARY, contradictions: [], body: "## What it is\n\nMore.\n", scope: "", related: [] };
 agree(FOLD_SCHEMA, [
   ["fold: a body", fold, true],
   ["fold: a contradiction and no body", { ...fold, body: "", contradictions: [{ existing: "a", added: "b" }] }, true],

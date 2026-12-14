@@ -232,7 +232,7 @@ test("injected material: denied reads and the injection flag reach the daily not
     v.write("00-inbox/capture/a.md", POST);
     const base = staged({
       topics: [{ title: "Agentic workflows" }],
-      raw: { plan: (req) => ({ canary: canaryOf(req), thin: false, open_questions: [], injection_suspected: true, topics: [{ title: "Agentic workflows", covers: "agent workflows", questions: ["What is it?"] }] }) },
+      raw: { plan: (req) => ({ canary: canaryOf(req), thin: false, open_questions: [], injection_suspected: true, topics: [{ title: "Agentic workflows", kind: "explanation", covers: "agent workflows", questions: ["What is it?"] }] }) },
     });
     const responder: FakeResponder = async (req, n) => {
       const r = await base(req, n);

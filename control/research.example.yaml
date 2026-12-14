@@ -3,9 +3,9 @@
 # Copy to control/research.local.yaml to change anything. That file is gitignored, and the
 # ingester's agent can't read `control/`. Every key is optional; absent means the defaults shown.
 
-# Set false to switch research off. A thin capture is then written from its source and marked
-# background, or held when even that isn't coherent.
-enabled: true
+# Off by default (#73): a note says only what its capture says. Set true to let a thin capture be
+# filled from web pages, which the note then lists under Sources.
+enabled: false
 
 # Per topic. A higher value is capped (10 searches, 10 pages, 900 seconds). A round is fixed at one.
 limits:

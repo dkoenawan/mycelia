@@ -152,51 +152,34 @@ const BURGER = `---
 name: burger-assembly
 description: Building a burger so it stays together and hot, from patty to bun.
 type: resource
+kind: how-to
 created: 2026-11-01
 updated: 2026-11-01
 scope: Covers assembling a burger once the patty is cooked. Leaves out cooking the patty (see smash-patties) and baking buns (see baking).
 ---
 
-## What it is
+## Goal
 
-Burger assembly is the order and handling used to stack bun, sauce, patty, cheese and toppings so
-the burger can be held and eaten without falling apart.
+A burger that stays together and hot until it is eaten.
 
-## Why it matters
-
-A burger built in the wrong order goes soggy or slides apart before the first bite.
-
-## How it works
-
-Wet toppings soak into bread, so the order puts a barrier between wet and bun. Cheese melts best
-on a hot patty, so it goes on as soon as the patty comes off the heat.
-
-## How to apply
+## Steps
 
 1. Open the bun and have the toppings ready before the patty comes off the heat.
-2. Spread sauce on the bottom half, add lettuce as a barrier, then the patty with cheese.
-3. Put tomato and pickle on top of the patty, never directly on the bun, then close with the top bun.
-4. Serve within two minutes.
-
-## Worked example
-
-Bottom bun, 1 tablespoon sauce, one lettuce leaf, 120 g patty with a slice of cheese, two tomato
-slices, three pickles, top bun. Assembled in under a minute and eaten at once.
-
-## Limits
-
-This is for a single stacked burger eaten fresh. It does not cover burgers packed to travel, or
-cooking the patty.
+2. Put cheese on the patty as soon as it comes off the heat.
+3. Spread sauce on the bottom half, add lettuce as a barrier, then the patty.
+4. Put tomato and pickle on top of the patty, never directly on the bun, then close with the top bun.
+5. Serve within two minutes.
 
 ## Sources
 
-- Added background, not from a source: the order and timings are common kitchen practice.
+- Original capture: kitchen notes.
 `;
 
 const STARTER = `---
 name: sourdough-starter
 description: A live flour-and-water culture that leavens bread, and how to keep it healthy.
 type: resource
+kind: explanation
 created: 2026-11-01
 updated: 2026-11-01
 scope: Covers keeping and using a starter. Leaves out shaping and baking a loaf (see loaf-shaping) and flour chemistry (see flour-basics).
@@ -216,29 +199,20 @@ A healthy starter raises dough predictably and gives bread its sour flavour.
 Yeast eats the sugars released from flour and gives off gas. Bacteria make acids. Feeding resets
 the food supply, and the ratio of old starter to fresh flour sets how fast it peaks.
 
-## How to apply
-
-1. Keep it at room temperature and feed it daily, or keep it in the fridge and feed it weekly.
-2. Feed by discarding most of it, then adding equal weights of flour and water.
-3. Use it when it has doubled and is domed.
-
-## Worked example
-
-Starter: 20 g. Feed: 100 g flour and 100 g water in a warm kitchen. It doubles in about 6 hours.
-
 ## Limits
 
-Timings assume a kitchen near 24 C and white flour. This note doesn't cover what to do after the dough is mixed.
+Timings assume a kitchen near 24 C and white flour.
 
 ## Sources
 
-- Added background, not from a source: the feeding ratios are a common starting point.
+- Original capture: kitchen notes.
 `;
 
 const TCP = `---
 name: tcp-handshake
 description: How a TCP connection is opened with a three-step exchange before any data moves.
 type: resource
+kind: explanation
 created: 2026-11-01
 updated: 2026-11-01
 scope: Covers opening a TCP connection. Leaves out closing it and congestion control (see tcp-congestion).
@@ -256,21 +230,13 @@ Every web request over TCP pays its round trip, so it sets the floor on connecti
 
 The client sends SYN with a random initial sequence number. The server replies SYN-ACK with its own number and acknowledges the client's. The client sends ACK. Data may flow after that.
 
-## How to apply
-
-Reuse connections (keep-alive) so the handshake is paid once, not per request.
-
-## Worked example
-
-A client 40 ms from the server needs 40 ms for the handshake round trip before sending its first request byte.
-
 ## Limits
 
 TLS adds its own exchange on top. Closing a connection is a different exchange and is not covered here.
 
 ## Sources
 
-- Added background, not from a source.
+- Original capture: kitchen notes.
 `;
 
 /** The seed vault every arm starts from: three branches with one note each, and three areas. */

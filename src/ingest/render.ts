@@ -2,7 +2,7 @@
 // The ingester picks every path; model text is sanitised so the only live
 // links in a resource note are the ones the renderer writes.
 import { renderFrontmatter } from "./frontmatter.ts";
-import { SECTION_FIELDS, type Kind, type SectionField } from "./stages.ts";
+import { sectionsOf, type Kind } from "../know/domain/model.ts";
 
 const MAX_SLUG = 60;
 
@@ -86,11 +86,8 @@ export interface NoteInput {
   /** What it leaves out, each with the slug that owns it and whether the owner is in the same L1 branch. */
   leavesOut: readonly { slug: string; what: string; sameBranch: boolean }[];
   aliases: readonly string[];
-  sections: Partial<Record<SectionField, string>>;
-  /** Added background, one claim per line. */
-  background: readonly string[];
-  /** What the sources leave unanswered (research failed or the capture was thin). */
-  openQuestions?: readonly string[];
+  /** Section text by heading; only the kind's own sections are rendered, in the kind's order. */
+  sections: Partial<Record<string, string>>;
   /** Same-branch neighbours: linked in the body. */
   links: readonly string[];
   /** Cross-branch (or unfiled) neighbours: plain slugs in `related:`. */
@@ -134,19 +131,16 @@ export function renderNote(n: NoteInput): string {
   const aliases = n.aliases.map((a) => sanitize(a, n.urls, { singleLine: true })).filter((a) => a !== "");
   if (aliases.length > 0) fmEntries.push(["aliases", aliases]);
   const parts: string[] = [];
-  for (const [field, heading] of SECTION_FIELDS) {
-    const t = n.sections[field];
+  for (const heading of sectionsOf(n.kind)) {
+    const t = n.sections[heading];
     if (t !== undefined && t.trim() !== "") parts.push(`## ${heading}`, "", sectionText(t, n.urls), "");
   }
-  const open = (n.openQuestions ?? []).map((q) => sanitize(q, n.urls, { singleLine: true })).filter((q) => q !== "");
-  if (open.length > 0) parts.push("## Open questions", "", ...open.map((q) => `- ${q}`), "");
   const linked = [...n.links, ...n.targets];
   if (linked.length > 0) parts.push("## Related", "", ...linked.map((l) => `- [[${l}]]`), "");
   parts.push(
     "## Sources", "",
     `- Original capture: [[${n.archivedLinkTarget}]]`,
     ...n.urls.map((u) => `- <${u}>`),
-    ...n.background.map((b) => `- Added background, not from the source: ${sanitize(b, n.urls, { singleLine: true })}`),
   );
   return `${renderFrontmatter(fmEntries)}\n${parts.join("\n")}\n`;
 }

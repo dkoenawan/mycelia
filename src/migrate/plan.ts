@@ -126,6 +126,7 @@ export async function buildPlan(i: PlanInput): Promise<MigrationPlan> {
   const config = loadResearchConfig(i.root);
   for (const e of entries) {
     if (!needsQuestions(e)) continue;
+    if (!config.enabled) { e.questions = []; continue; } // research is off, so a question would go nowhere
     const cached = prev.get(`${e.slug}:${e.sha256}`);
     if (cached?.questions !== undefined) {
       e.questions = cached.questions;

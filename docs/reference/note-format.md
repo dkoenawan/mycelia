@@ -14,7 +14,7 @@ carries is defined in [CLAUDE.md](../../CLAUDE.md); this page adds what resource
 | `type` | yes | `resource` for a knowledge note, `hub` for a branch hub. The other types are in CLAUDE.md |
 | `created`, `updated` | yes | `YYYY-MM-DD` |
 | `scope` | yes (resources and hubs) | One line: what the note covers, and what it leaves out with the slug that owns that |
-| `kind` | no | `concept`, `how-to` or `reference`. Lets a note drop the sections that don't suit it (see Kinds). No `kind` means all seven sections |
+| `kind` | yes (resources) | The note's one Diátaxis type: `tutorial`, `how-to`, `reference` or `explanation` (see [Types](#types-and-their-sections)) |
 | `related` | no | A list of plain slugs (`[bread-crumb]`, not `[[bread-crumb]]`) for notes in other branches |
 | `aliases` | no | Other names the note answers to. A `[[alias]]` resolves to it |
 
@@ -40,43 +40,52 @@ carries is defined in [CLAUDE.md](../../CLAUDE.md); this page adds what resource
   branches don't touch in the graph. A wikilink from one L1 into another is a
   `cross-branch` problem. Links to areas and projects are fine anywhere.
 
-## Sections
+## Atomic notes
 
-A `type: resource` note has these `##` sections, so a reader with only this note can use it:
+A `type: resource` note is atomic:
 
-| Section | Holds |
-|---|---|
-| What it is | The definition, in plain words |
-| Why it matters | When the reader would need it |
-| How it works | The mechanism or reasoning |
-| How to apply | Steps or rules of thumb |
-| Worked example | One concrete case, start to finish |
-| Limits | Where it stops holding, and what it doesn't cover |
-| Sources | What each claim rests on. Background added for coherence is marked as such |
+- **One topic, understandable on its own.** A reader doesn't need the source beside it.
+- **Links out to deeper context** instead of carrying it. A how-to links to the explanation
+  behind it (`[[wikilinks]]` in the same branch, `related:` across branches) and doesn't copy it.
+- **One Diátaxis type**, with only that type's sections.
+- **The operator's own context stays.** Their machine, files, names and "this VM" are kept as
+  written, not swapped for a generic example.
+- **No padding.** A note says what its capture says. It gets no added background, filled-in
+  steps, invented examples or open questions. A short capture makes a short note.
 
-A note written from a thin source, when research found nothing, may carry one extra section,
-`## Open questions`, listing what the source and the added background leave unanswered. It is
-optional and `know check` doesn't require it. A note an existing note was **folded into** keeps
-every earlier line (the ingester checks), may gain lines and short sections, and has its earlier
-version in `40-archive/notes/`.
+**Don't over-split.** The vault shouldn't become a million tiny files:
 
-### Kinds
+- Shared first principles go in one explanation note (how heat and timing work under a grill).
+- Separate how-to notes exist only where the steps really differ.
+- A small variation (fish rather than prawns) is a line, or a `## Variations` section, in one note.
+- A sentence of why inside a step, or a value a step needs, stays in the how-to. It isn't a note.
 
-A `kind` may leave out sections that don't suit it. Nothing else changes: the note is still
-one topic and complete.
+Length alone never splits a note. There is no token budget and no minimum length; only the
+256 KB read limit applies (ADR-0006).
 
-A note is as long as its topic needs. There is no token budget: length alone never splits a
-note, and a note that covers two topics is two notes because it covers two topics (ADR-0011
-amendment, #66). Only the 256 KB read limit applies (ADR-0006).
+## Types and their sections
 
-| Kind | For | May drop |
-|---|---|---|
-| `how-to` | A procedure to follow | nothing |
-| `concept` | What something is and how it works | How to apply |
-| `reference` | Facts to look up (a table, a list of values) | How it works, How to apply |
+| `kind` | For | Required `##` sections | Optional `##` sections |
+|---|---|---|---|
+| `tutorial` | A lesson a beginner follows to learn by doing | What you will learn, Steps | Before you start, Where to go next |
+| `how-to` | The steps to one goal, for someone who knows why | Goal, Steps | Before you start, Variations, If it goes wrong |
+| `reference` | Facts to look up: tables, values, precedence, commands | Facts | Examples |
+| `explanation` | What something is, and how or why it works | What it is, How it works | Why it matters, Limits |
 
-An unknown `kind` is a `frontmatter` problem. The ingester picks the kind; `know check`
-applies the table.
+Every type also has `## Sources`, which says what the note rests on, and may have `## Related`.
+Any other `##` heading is a `sections` problem: content of another type belongs in its own note.
+`###` sub-headings inside a section are free.
+
+A note an existing note was **folded into** keeps every earlier line (the ingester checks), may
+gain lines and its own type's sections, and has its earlier version in `40-archive/notes/`.
+
+### Notes written before the types
+
+A note with no `kind`, or `kind: concept` (now `explanation`), was written to the old
+seven-section template. `know check` reports each one once, under `frontmatter`, without listing
+its sections. An old `how-to` or `reference` note is reported under `sections`.
+[`mycelia know migrate plan`](know-migrate.md) proposes a rewrite for them; nothing is changed
+until you apply a plan. Until then the ingester can still fold into them.
 
 A hub has `## Scope`, `## Children` and `## Known gaps`. The text between its
 `<!-- know:children:start -->` and `<!-- know:children:end -->` markers is generated by
@@ -85,55 +94,72 @@ the operator. Name gaps; never pad over them.
 
 ## Example note
 
-This is `30-resources/baking/sourdough-starter.md`. The branch and facts are fictional.
+These are two notes on one subject, `30-resources/baking/sourdough-starter.md` and
+`30-resources/baking/feeding-a-sourdough-starter.md`. The branch and facts are fictional.
 
 ````markdown
 ---
 name: sourdough-starter
-description: A live flour-and-water culture that leavens bread, and how to keep it healthy.
+description: What a sourdough starter is and why feeding it changes how fast it peaks.
 type: resource
+kind: explanation
 created: 2026-12-01
 updated: 2026-12-01
-scope: Covers keeping and using a starter. Leaves out shaping and baking a loaf (see [[loaf-shaping]]) and flour chemistry (see flour-basics).
+scope: Covers what a starter is and how it works. Leaves out the feeding steps (see [[feeding-a-sourdough-starter]]) and flour chemistry (see flour-basics).
 related: [flour-basics]
 aliases: [levain]
 ---
 
 ## What it is
 
-A starter is a culture of wild yeast and bacteria living in flour and water. It is fed
-regularly and used in place of commercial yeast.
-
-## Why it matters
-
-A healthy starter raises dough predictably and gives bread its sour flavour. A neglected one
-raises it slowly or not at all.
+A culture of wild yeast and bacteria living in flour and water, used in place of commercial yeast.
 
 ## How it works
 
 Yeast eats the sugars released from flour and gives off gas. The bacteria make acids. Feeding
 resets the food supply, and the ratio of old starter to fresh flour sets how fast it peaks.
 
-## How to apply
+## Related
 
-1. Keep it at room temperature and feed it daily, or keep it in the fridge and feed it weekly.
-2. Feed by discarding most of it, then adding equal weights of flour and water.
-3. Use it when it has doubled and is domed. Past the peak it collapses and is weaker.
-
-## Worked example
-
-Starter: 20 g. Feed: 100 g flour and 100 g water, in a warm kitchen. It doubles in about
-6 hours. At hour 6 take 150 g for a dough and feed the rest again.
-
-## Limits
-
-The timings assume a kitchen near 24 °C and white flour. Cold slows it, whole-grain flour
-speeds it. This note doesn't cover what to do after the dough is mixed.
+- [[feeding-a-sourdough-starter]]
 
 ## Sources
 
-- Added background, not from a source: the feeding ratios are a common starting point.
-- The 6-hour doubling time is from the author's own kitchen.
+- Original capture: my kitchen notes.
+````
+
+````markdown
+---
+name: feeding-a-sourdough-starter
+description: The steps I follow to feed my starter and to tell when it is ready.
+type: resource
+kind: how-to
+created: 2026-12-01
+updated: 2026-12-01
+scope: Covers feeding a starter. Leaves out how it works (see [[sourdough-starter]]).
+---
+
+## Goal
+
+A doubled, domed starter, ready to use.
+
+## Steps
+
+1. Discard all but 20 g.
+2. Add 100 g flour and 100 g water.
+3. Use it when it has doubled, about 6 hours in my kitchen.
+
+## Variations
+
+In the fridge, feed it weekly instead of daily.
+
+## Related
+
+- [[sourdough-starter]]
+
+## Sources
+
+- Original capture: my kitchen notes.
 ````
 
 ## Example hub
@@ -160,7 +186,8 @@ cooking in general.
 ## Children
 
 <!-- know:children:start -->
-- [[sourdough-starter]] — A live flour-and-water culture that leavens bread, and how to keep it healthy.
+- [[feeding-a-sourdough-starter]] — The steps I follow to feed my starter and to tell when it is ready.
+- [[sourdough-starter]] — What a sourdough starter is and why feeding it changes how fast it peaks.
 <!-- know:children:end -->
 
 ## Known gaps
@@ -176,14 +203,14 @@ resources; areas and projects count only as link targets and for slug uniqueness
 
 | Code | Problem |
 |---|---|
-| `frontmatter` | No or unreadable frontmatter, a missing required field, `name` not equal to the filename, an unknown `type`, or a malformed `aliases` |
+| `frontmatter` | No or unreadable frontmatter, a missing required field (`kind` on a resource), an unknown `kind`, `name` not equal to the filename, an unknown `type`, or a malformed `aliases` |
 | `scope` | No `scope` |
-| `sections` | A required section is missing, or a hub's markers are |
+| `sections` | A required section of the note's type is missing, another `##` section is present, or a hub's markers are missing |
 | `link` | A `[[wikilink]]` that doesn't resolve |
 | `related` | A `related` slug that doesn't resolve, or one written as a wikilink |
 | `cross-branch` | A wikilink from one L1 branch into another |
 | `duplicate` | One slug used by more than one note, in resources, areas or projects |
-| `overlap` | Two notes likely cover one topic. Each note's name, description and scope are reduced to a set of words (three letters or more, minus common ones). The pair is flagged when the Jaccard similarity of the two sets is at least **0.5**. Hubs aren't compared |
+| `overlap` | Two notes likely cover one topic. Each note's name, description and scope are reduced to a set of words (three letters or more, minus common ones). The pair is flagged when the Jaccard similarity of the two sets is at least **0.5**. Hubs aren't compared, and neither are two notes of different types |
 | `depth` | A folder deeper than L2 |
 | `crowded` | An L2 with more than 20 notes (hubs and READMEs aren't counted) |
 | `unfiled` | A note directly in `30-resources/` |
@@ -202,4 +229,4 @@ Writes one hub per L1 and L2 folder at `<folder>/<folder name>.md`.
 - A hub without markers is reported as skipped and left alone, and the command exits 1.
 - Running it twice gives identical bytes. It never changes `updated:`.
 
-Origin: #50, #52
+Origin: #50, #52, #73

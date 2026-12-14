@@ -37,7 +37,7 @@ export interface ItemContext {
   provider: AgentProvider;
   env: NodeJS.ProcessEnv;
   log: (msg: string) => void;
-  /** Where a thin capture's questions go (#53). Defaults to none: the note is written from the source and marked background. */
+  /** Where a thin capture's questions go (#53). Defaults to none: the note is written from the source alone. */
   research?: ResearchPort;
   /** Test seam: runs after each applied operation. */
   onApplyStep?: (i: number) => Promise<void> | void;

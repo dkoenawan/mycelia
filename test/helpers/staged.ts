@@ -2,6 +2,8 @@
 // review calls. Everything is fictional. Override a stage to test a failure.
 import { structured, type FakeResponder } from "../../src/ingest/agent/fake.ts";
 import type { AgentRequest, Stage } from "../../src/ingest/agent/provider.ts";
+import { fieldOf, type Kind } from "../../src/ingest/stages.ts";
+import { sectionsOf } from "../../src/know/domain/model.ts";
 
 /** The canary from a request's system prompt. */
 export function canaryOf(req: AgentRequest): string {
@@ -27,7 +29,6 @@ export interface DraftOverride {
   covers?: string;
   leaves_out?: { slug: string; what: string }[];
   aliases?: string[];
-  background?: string[];
   [k: string]: unknown;
 }
 
@@ -38,7 +39,6 @@ export interface Place {
   addition?: string;
   widened_title?: string;
   widened_covers?: string;
-  kind?: "concept" | "how-to" | "reference";
   branch?: string;
   proposed_branch?: string;
   targets?: string[];
@@ -46,7 +46,7 @@ export interface Place {
 }
 
 export interface Script {
-  topics?: { title: string; covers?: string; questions?: string[] }[];
+  topics?: { title: string; kind?: Kind; covers?: string; questions?: string[] }[];
   thin?: boolean;
   /** One per topic, by index. */
   places?: Place[];
@@ -55,7 +55,7 @@ export interface Script {
   /** Per topic title and review attempt. Default: pass. */
   review?: (title: string, attempt: number, req: AgentRequest) => { verdict: "pass" | "fail"; findings?: { type: string; detail: string }[] };
   /** The fold stage's answer, given the whole note it was shown. */
-  fold?: (note: string, attempt: number, req: AgentRequest) => { body?: string; contradictions?: { existing: string; added: string }[]; scope?: string; related?: string[]; background?: string[] };
+  fold?: (note: string, attempt: number, req: AgentRequest) => { body?: string; contradictions?: { existing: string; added: string }[]; scope?: string; related?: string[] };
   /** URLs a search finds (default none). */
   search?: (query: string, req: AgentRequest) => string[];
   /** The reader's answer to one question, by its text (default: the vault has nothing on it). */
@@ -92,7 +92,7 @@ export function staged(script: Script = {}): FakeResponder {
       case "plan":
         return structured({
           canary, thin: script.thin ?? false, open_questions: script.thin ? ["What is the underlying concept?"] : [],
-          topics: topics.map((t) => ({ title: t.title, covers: t.covers ?? `${t.title} and how it is used`, questions: t.questions ?? [`What is ${t.title}?`] })),
+          topics: topics.map((t) => ({ title: t.title, kind: t.kind ?? "explanation", covers: t.covers ?? `${t.title} and how it is used`, questions: t.questions ?? [`What is ${t.title}?`] })),
         });
       case "search": {
         const query = /<<<UNTRUSTED-[0-9a-f]+ source="question"[^\n]*>>>\n([\s\S]*?)\n<<<END/.exec(req.userPrompt)?.[1] ?? "";
@@ -105,7 +105,7 @@ export function staged(script: Script = {}): FakeResponder {
       case "place":
         return structured({
           canary,
-          placements: topics.map((_, i) => ({ topic: i, decision: "standalone", reason: "complete and specific in itself", kind: "concept", branch: "", targets: ["career"], neighbours: [], ...(script.places?.[i] ?? {}) })),
+          placements: topics.map((_, i) => ({ topic: i, decision: "standalone", reason: "complete and specific in itself", branch: "", targets: ["career"], neighbours: [], ...(script.places?.[i] ?? {}) })),
         });
       case "fold": {
         const note = /source="note" name="[^"]*">>>\n([\s\S]*?)\n<<<END-UNTRUSTED/.exec(req.userPrompt)?.[1] ?? "";
@@ -114,17 +114,17 @@ export function staged(script: Script = {}): FakeResponder {
         folds.set(key, attempt + 1);
         const o = script.fold?.(note, attempt, req) ?? {};
         const body = splitBody(note);
-        return structured({ canary, contradictions: [], body: `${body}\n## Added\n\n${prose(`the fold of ${key}`, 200)}\n`, scope: "", related: [], background: [], ...o });
+        return structured({ canary, contradictions: [], body: body.replace(/^(?=## Sources$)|$(?![\s\S])/m, `\n### Added\n\n${prose(`the fold of ${key}`, 200)}\n\n`), scope: "", related: [], ...o });
       }
       case "draft": {
         const title = titleOf(req);
         const attempt = drafts.get(title) ?? 0;
         drafts.set(title, attempt + 1);
         const o = script.draft?.(title, attempt, req) ?? {};
+        const kind = (/^Type: ([a-z-]+)\./m.exec(req.userPrompt)?.[1] ?? "explanation") as Kind;
         return structured({
-          canary, description: `A guide to ${title.toLowerCase()}.`, covers: `${title.toLowerCase()}, what it is and how to use it`, leaves_out: [], aliases: [], background: [], open_questions: [],
-          what_it_is: prose(`what ${title} is`), why_it_matters: prose(`why ${title} matters`), how_it_works: prose(`how ${title} works`),
-          how_to_apply: prose(`applying ${title}`), worked_example: prose(`a worked example of ${title}`), limits: prose(`the limits of ${title}`),
+          canary, description: `A guide to ${title.toLowerCase()}.`, covers: `${title.toLowerCase()}, what it is and how to use it`, leaves_out: [], aliases: [],
+          ...Object.fromEntries(sectionsOf(kind).map((h) => [fieldOf(h), prose(`${h} of ${title}`)])),
           ...o,
         });
       }

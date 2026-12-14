@@ -9,10 +9,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { AgentItemError, NO_ACCESS, type AgentProvider, type Stage, type VaultAccess } from "./agent/provider.ts";
 import { readIndex, noteFromText } from "../know/adapters/disk.ts";
-import { checkIndex, similarity, words } from "../know/application/check.ts";
+import { checkIndex, similarity, typesDiffer, words } from "../know/application/check.ts";
 import { askVault, READ_LIMITS, renderAnswers, type CitedAnswer, type Question } from "../know/application/ask.ts";
 import { SearchIndex } from "../know/application/search.ts";
-import { HUB_END, HUB_START, OVERLAP_THRESHOLD, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
+import { HUB_END, HUB_START, KIND_SECTIONS, OVERLAP_THRESHOLD, sectionsOf, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
 import type { AskDetails, SideAsk } from "./asks.ts";
 import type { ItemRecord } from "./ledger.ts";
 import { buildPrompt, dataLine, type BuiltPrompt } from "./prompt.ts";
@@ -20,8 +20,8 @@ import { resourceSlugBase, renderNote, sanitize, type NoteInput } from "./render
 import { FOLD_ARCHIVE_DIR, archiveCopy, buildFold } from "./fold.ts";
 import type { ResearchedSource, ResearchPort, ResearchStats } from "./research.ts";
 import {
-  DRAFT_SCHEMA, FOLD_SCHEMA, MAX_REVISIONS, OPTIONAL_FIELDS, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, SECTION_FIELDS,
-  parseRawOutput, validateDraft, validateFold, validatePlace, validatePlan, validateReview,
+  FOLD_SCHEMA, MAX_REVISIONS, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA,
+  draftSchema, parseRawOutput, validateDraft, validateFold, validatePlace, validatePlan, validateReview,
   type Draft, type Fold, type Kind, type Nonces, type Placement, type Plan, type Review, type Validation,
 } from "./stages.ts";
 import type { VaultIndex } from "./vault.ts";
@@ -37,10 +37,6 @@ export const STAGE_LIMITS: Record<Stage, { maxTurns: number; timeoutMs: number }
   review: { maxTurns: 3, timeoutMs: 600_000 },
 };
 
-/** A note shorter than this (characters across its sections) restates its source, it doesn't teach the topic. */
-export const MIN_NOTE_CHARS = 1200;
-/** A section shorter than this says nothing. */
-export const MIN_SECTION_CHARS = 60;
 export const NEIGHBOUR_LIMIT = 5;
 
 export interface Source {
@@ -123,6 +119,8 @@ function extraOf(t: Tally): Partial<ItemRecord> {
   };
 }
 
+const kindOf = (n: KnowNote): string => fmLine(n, "kind") || "untyped";
+
 const branchOf = (n: KnowNote): string => (n.folders.length > 0 ? n.folders.join("/") : "(unfiled)");
 
 const fmLine = (n: KnowNote, key: string): string => {
@@ -131,7 +129,7 @@ const fmLine = (n: KnowNote, key: string): string => {
 };
 
 function describeNote(n: KnowNote): string {
-  return dataLine(`${n.slug} | ${branchOf(n)} | ${fmLine(n, "description")} | scope: ${fmLine(n, "scope")}`, 800);
+  return dataLine(`${n.slug} | ${branchOf(n)} | ${kindOf(n)} | ${fmLine(n, "description")} | scope: ${fmLine(n, "scope")}`, 800);
 }
 
 function branchList(index: KnowIndex): { name: string; description: string }[] {
@@ -251,14 +249,13 @@ interface FoldTarget {
 async function run(i: ComposeInput, t: Tally): Promise<Composed> {
   const urls = [...i.urls];
   let researched: ResearchedSource[] = [];
-  let researchFailed = false;
 
   // 1. Plan: sees only the capture. No vault, no tools, because its questions will reach the web.
   const planPrompt = buildPrompt("plan", (w) => [`The captured item is ${JSON.stringify(i.itemName)}.`, "", ...sourceBlocks(i, w, [])]);
   const plan: Plan = await call(i, t, "plan", planPrompt, PLAN_SCHEMA, (raw) => validatePlan(raw, nonceSet(planPrompt)));
   i.log(`  plan: ${String(plan.topics.length)} topic(s)${plan.thin ? ", thin" : ""}`);
 
-  // 2. Research (only when thin). The call has no vault access; pages come back as untrusted data.
+  // 2. Research (only when thin, and only when the config switches it on: off by default, #73). The call has no vault access; pages come back as untrusted data.
   if (plan.thin) {
     const found = await i.research.research({ topics: plan.topics.map((x) => ({ title: x.title, questions: x.questions })), openQuestions: plan.openQuestions });
     t.research = found.stats;
@@ -268,10 +265,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
     if (found.sources.length > 0) {
       researched = found.sources;
       for (const s of found.sources) if (!urls.includes(s.url)) urls.push(s.url);
-    } else {
-      researchFailed = true;
-      i.log("  research found nothing: writing from the source and marked background");
-    }
+    } else i.log("  thin, and no research pages: writing a short note from the source alone");
   }
 
   // 3. Overlap: look each topic up before anything is written (code, not the model).
@@ -293,9 +287,9 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
     "Areas and projects (slug — kind — description):",
     ...i.targets.map((x) => `- ${dataLine(`${x.slug} — ${x.kind} — ${x.description || "(no description)"}`)}`), "",
     ...(i.fixedTargets.length > 0 ? [`Fixed targets: the capture links these, so use exactly these as "targets": ${i.fixedTargets.join(", ")}`, ""] : []),
-    "Topics, with the existing notes that look closest (slug | branch | description | scope):",
+    "Topics, with the existing notes that look closest (slug | branch | type | description | scope):",
     ...plan.topics.flatMap((topic, n) => [
-      `- topic ${String(n)}: ${dataLine(topic.title, 120)} — covers: ${dataLine(topic.covers, 300)}`,
+      `- topic ${String(n)} (${topic.kind}): ${dataLine(topic.title, 120)} — covers: ${dataLine(topic.covers, 300)}`,
       ...(candidates[n] ?? []).map((c) => `    closest: ${describeNote(c)}`),
     ]), "",
     "What the vault holds on each topic, from the reader (answers cite the notes they come from):",
@@ -333,7 +327,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
         continue;
       }
       const widened = p.decision === "widen";
-      const view = widened ? { title: p.widenedTitle, covers: p.widenedCovers, questions: topic.questions } : topic;
+      const view = widened ? { ...topic, title: p.widenedTitle, covers: p.widenedCovers } : topic;
       const reuse = i.migrate !== undefined && fresh.length === 0 && i.migrate.reuseSlug !== "" && i.vault.stemPaths(i.migrate.reuseSlug).length === 0;
       const slug = reuse && i.migrate ? i.migrate.reuseSlug : i.vault.uniqueStem(resourceSlugBase(view.title, i.itemStem));
       const rel = p.branch ? `30-resources/${p.branch}/${slug}.md` : `30-resources/${slug}.md`;
@@ -346,7 +340,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
     const set = await draftSet(i, t, fresh.map((f) => {
       const known = answers.find((x) => x.id === `topic-${String(f.topic)}`);
       return {
-        plan, f, siblings: fresh.filter((o) => o !== f), resources, candidates: candidates[f.topic] ?? [], researched, researchFailed, urls, index,
+        plan, f, siblings: fresh.filter((o) => o !== f), resources, candidates: candidates[f.topic] ?? [], researched, urls, index,
         known: known ? renderAnswers([questions[f.topic] ?? topicQuestion(f.view, f.topic)], [known]) : "",
         cited: [...new Set((known?.cites ?? []).map((c) => c.slug))].map((slug) => index.notes.find((n) => n.slug === slug && n.kind === "resource")).filter((n): n is KnowNote => n !== undefined),
       };
@@ -388,8 +382,6 @@ interface DraftJob {
   resources: KnowNote[];
   candidates: KnowNote[];
   researched: readonly ResearchedSource[];
-  /** Research found nothing: the note is written from the source and marked background. */
-  researchFailed: boolean;
   urls: readonly string[];
   index: KnowIndex;
   /** The reader's cited answer on this topic, rendered; "" when there is none. */
@@ -398,21 +390,13 @@ interface DraftJob {
   cited: KnowNote[];
 }
 
-/** The standard's gate in code: know check on the rendered note, plus a substance floor. */
+/** The standard's gate in code: know check on the rendered note. No length floor: a short capture makes a short note (#73). */
 export function gate(rel: string, text: string, folders: string[], job: { index: KnowIndex; accepted: readonly KnowNote[]; vault: VaultIndex }): string[] {
   const cand = noteFromText(rel, text, "resource", folders);
   const idx: KnowIndex = { notes: [...job.index.notes, ...job.accepted, cand], folders: job.index.folders };
   const found = checkIndex(idx, { resolves: (t) => job.vault.resolves(t) })
     .filter((f) => (f.path === rel || f.message.includes(rel)) && !(f.code === "unfiled" && folders.length === 0));
   const out = found.map((f) => `standard (${f.code}): ${f.message}`);
-  const body = cand.body;
-  const sections = SECTION_FIELDS.flatMap(([, heading]) => {
-    const m = new RegExp(`^## ${heading}\\s*\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, "m").exec(body);
-    return m ? [{ heading, chars: (m[1] ?? "").trim().length }] : [];
-  });
-  for (const s of sections) if (s.chars < MIN_SECTION_CHARS) out.push(`standard (substance): "${s.heading}" is under ${String(MIN_SECTION_CHARS)} characters; say what a reader needs`);
-  const total = sections.reduce((n, s) => n + s.chars, 0);
-  if (total < MIN_NOTE_CHARS) out.push(`standard (substance): the sections hold ${String(total)} characters, under ${String(MIN_NOTE_CHARS)}; this restates the source instead of teaching the topic`);
   return out;
 }
 
@@ -478,9 +462,9 @@ async function draftSet(i: ComposeInput, t: Tally, jobs: DraftJob[]): Promise<{ 
   const failing = slots.filter((s) => !s.passed);
   const drafts = failing.map((s) => ({ slug: s.job.f.slug, text: s.text }));
   const findings = failing.flatMap((s) => s.findings.map((f) => (slots.length > 1 ? `${s.job.f.slug}: ${f}` : f))).slice(0, 12);
-  // Even the note from source and marked background isn't coherent: hold, listing what research would have to answer.
+  // A thin capture whose note still doesn't pass: hold, listing what more material would have to answer.
   const first = jobs[0];
-  if (first?.researchFailed) return { hold: { reason: "thin", questions: [...first.plan.openQuestions, ...failing.flatMap((s) => s.job.f.view.questions)].slice(0, 8), findings, drafts } };
+  if (first?.plan.thin && first.researched.length === 0) return { hold: { reason: "thin", questions: [...first.plan.openQuestions, ...failing.flatMap((s) => s.job.f.view.questions)].slice(0, 8), findings, drafts } };
   const codeOnly = failing.every((s) => s.findings.every((f) => f.startsWith("standard (") || f.startsWith("overlap: this note overlaps its sibling")));
   return { hold: { reason: codeOnly ? "check-failed" : "review-failed", findings, drafts } };
 }
@@ -495,7 +479,7 @@ function siblingOverlaps(slots: readonly Slot[]): [Slot, Slot][] {
     for (let b = a + 1; b < slots.length; b++) {
       const x = slots[a];
       const y = slots[b];
-      if (x && y && similarity(sets[a] ?? new Set(), sets[b] ?? new Set()) >= OVERLAP_THRESHOLD) out.push([x, y]);
+      if (x && y && !typesDiffer(noteOf(x), noteOf(y)) && similarity(sets[a] ?? new Set(), sets[b] ?? new Set()) >= OVERLAP_THRESHOLD) out.push([x, y]);
     }
   }
   return out;
@@ -515,7 +499,7 @@ function neighboursOf(j: DraftJob): KnowNote[] {
 /** One draft (or revision) of one note, rendered as it would be written. */
 async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: Draft; findings: string[] } | null): Promise<{ draft: Draft; text: string }> {
   const { f } = j;
-  const kind: Kind = f.placement.kind;
+  const kind: Kind = f.view.kind;
   const folders = f.placement.branch ? f.placement.branch.split("/") : [];
   const slugBranch = new Map<string, string>();
   for (const n of [...j.resources, ...j.cited]) slugBranch.set(n.slug, n.folders[0] ?? "");
@@ -525,26 +509,22 @@ async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: 
   const cited = j.cited.filter((c) => !neighbours.some((n) => n.slug === c.slug));
   // The reader's citations are notes the draft has been told about, so it may name them too (#66 real-sample run).
   const linkable = [...neighbours.map((n) => n.slug), ...cited.map((n) => n.slug), ...j.siblings.map((s) => s.slug)];
-  const optional = OPTIONAL_FIELDS[kind];
-  const may = SECTION_FIELDS.filter(([k]) => optional.includes(k)).map(([, h]) => h);
-  const open = [...j.plan.openQuestions, ...f.view.questions].slice(0, 8);
 
   const dp = buildPrompt("draft", (w) => [
     `Topic: ${dataLine(f.view.title, 120)} — covers: ${dataLine(f.view.covers, 300)}`,
     ...(f.widenedFrom ? [`This topic was widened from the fragment ${JSON.stringify(dataLine(f.widenedFrom, 120))}: write the broader note, with the fragment as one part of it.`] : []),
     `Questions the note must answer: ${f.view.questions.map((q) => dataLine(q, 200)).join(" | ") || "(none listed)"}`,
-    ...(j.researchFailed ? [`Research found nothing usable. Write from the source and marked background, and list in open_questions what stays unknown. Open: ${open.map((q) => dataLine(q, 200)).join(" | ")}`] : []),
-    `Kind: ${kind}. Sections you may leave empty: ${may.length > 0 ? may.join(", ") : "none, write every section"}.`,
+    `Type: ${kind}. Required sections: ${KIND_SECTIONS[kind].required.join(", ")}. Leave these "" unless the sources fill them: ${KIND_SECTIONS[kind].optional.join(", ")}.`,
     `Branch: ${f.placement.branch || "(none: this note will sit unfiled)"}`, "",
-    "Neighbouring notes (slug | branch | description | scope). Name one in leaves_out only to say it owns what this note leaves out:",
+    "Neighbouring notes (slug | branch | type | description | scope). Name one in leaves_out only to say it owns what this note leaves out:",
     ...(neighbours.length > 0 || cited.length > 0 ? [...neighbours, ...cited].map((n) => `- ${describeNote(n)}`) : ["- (none)"]),
-    "Other notes made from this capture, written alongside this one (slug — covers). Each owns its own topic; leave it to them:",
-    ...(j.siblings.length > 0 ? j.siblings.map((s) => `- ${s.slug} — ${dataLine(s.view.covers, 300)}`) : ["- (none)"]), "",
-    ...(j.known ? ["What the vault already says on this topic, from the reader. Agree with it, or name a disagreement in background:", w("vault", "reader", j.known), ""] : []),
+    "Other notes made from this capture, written alongside this one (slug — type — covers). Each owns its own topic; leave it to them:",
+    ...(j.siblings.length > 0 ? j.siblings.map((s) => `- ${s.slug} — ${s.view.kind} — ${dataLine(s.view.covers, 300)}`) : ["- (none)"]), "",
+    ...(j.known ? ["What the vault already says on this topic, from the reader. Use it to stay consistent; it is not a source:", w("vault", "reader", j.known), ""] : []),
     ...sourceBlocks(i, w, j.researched),
     ...(prev ? ["", "Your previous draft and the findings against it. Write a new full draft that fixes every finding:", w("draft", "previous", JSON.stringify(prev.draft, null, 2)), w("findings", "review", prev.findings.map((x) => `- ${x}`).join("\n"))] : []),
   ]);
-  const draft = await call(i, t, "draft", dp, DRAFT_SCHEMA, (raw) => validateDraft(raw, { ...nonceSet(dp), kind, linkable }));
+  const draft = await call(i, t, "draft", dp, draftSchema(kind), (raw) => validateDraft(raw, { ...nonceSet(dp), kind, linkable }));
 
   // Links: same branch is a wikilink, anything else a `related` slug. Code decides.
   const sameBranch = (slug: string): boolean => l1 !== "" && slugBranch.get(slug) === l1;
@@ -555,7 +535,7 @@ async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: 
   const related = [...lk].filter((s) => !sameBranch(s)).sort().slice(0, 5);
   const input: NoteInput = {
     slug: f.slug, date: i.runDate, kind, description: draft.description, covers: draft.covers, leavesOut, aliases: draft.aliases,
-    sections: draft.sections, background: draft.background, openQuestions: draft.openQuestions, links, related, targets: f.placement.targets,
+    sections: draft.sections, links, related, targets: f.placement.targets,
     archivedLinkTarget: i.archivedLinkTarget, urls: j.urls,
   };
   return { draft, text: renderNote(input) };
@@ -573,14 +553,13 @@ export function forReview(text: string): string {
 
 async function reviewNote(i: ComposeInput, t: Tally, j: DraftJob, d: { text: string; draft: Draft; neighbours: readonly KnowNote[]; folders: string[]; earlier?: readonly string[] }): Promise<Review> {
   const rp = buildPrompt("review", (w) => [
-    `Topic: ${dataLine(j.f.view.title, 120)} — kind: ${j.f.placement.kind}.`,
+    `Topic: ${dataLine(j.f.view.title, 120)} — type: ${j.f.view.kind}.`,
     ...(j.f.widenedFrom ? [`Widened from the fragment ${JSON.stringify(dataLine(j.f.widenedFrom, 120))}. Fail it ("scope") if it is more than one level broader, or leaves the fragment out.`] : []),
-    `Sections this kind may drop: ${OPTIONAL_FIELDS[j.f.placement.kind].join(", ") || "none"}.`, "",
-    "Scopes of neighbouring notes and of the capture's other notes (slug | branch | description | scope):",
-    w("neighbours", "vault", [...d.neighbours.map(describeNote), ...j.siblings.map((s) => dataLine(`${s.slug} | (new) | ${s.view.covers}`))].join("\n") || "(none)"), "",
+    `The sections of a ${j.f.view.kind} note: ${sectionsOf(j.f.view.kind).join(", ")}.`, "",
+    "Scopes of neighbouring notes and of the capture's other notes (slug | branch | type | description | scope):",
+    w("neighbours", "vault", [...d.neighbours.map(describeNote), ...j.siblings.map((s) => dataLine(`${s.slug} | (new) | ${s.view.kind} | ${s.view.covers}`))].join("\n") || "(none)"), "",
     "Sources:", ...sourceBlocks(i, w, j.researched), "",
     "Draft note, as it will be written, with its code-rendered Sources list left out:", w("draft", j.f.slug, forReview(d.text)),
-    "Background the draft declares:", w("background", j.f.slug, d.draft.background.map((b) => `- ${b}`).join("\n") || "(none)"),
     ...(d.earlier && d.earlier.length > 0 ? ["", "This draft is a revision. The findings it was revised against:", w("findings", "earlier", d.earlier.map((x) => `- ${x}`).join("\n"))] : []),
   ]);
   return call(i, t, "review", rp, REVIEW_SCHEMA, (raw) => validateReview(raw, nonceSet(rp)));
@@ -631,9 +610,9 @@ async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: 
   for (let attempt = 0; attempt <= MAX_REVISIONS; attempt++) {
     const fp = buildPrompt("fold", (w) => [
       `Topic: ${dataLine(view.title, 120)} — covers: ${dataLine(view.covers, 300)}`,
-      `Note to fold into: ${owner.slug} (branch ${branchOf(owner)})`,
+      `Note to fold into: ${owner.slug} (branch ${branchOf(owner)}, type ${kindOf(owner)})`,
       `What the fold should add: ${dataLine(addition, 800)}`,
-      "Other notes you may name in related (slug | branch | description | scope):",
+      "Other notes you may name in related (slug | branch | type | description | scope):",
       ...(neighbours.length > 0 ? neighbours.map((n) => `- ${describeNote(n)}`) : ["- (none listed; any existing resource slug is allowed)"]), "",
       "The note, whole:", w("note", owner.slug, original), "",
       ...sourceBlocks(i, w, j.researched),
@@ -646,7 +625,6 @@ async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: 
     const sourceLines = [
       `- Added ${i.runDate} from [[${i.archivedLinkTarget}]]`,
       ...j.urls.filter((u) => !original.includes(`<${u}>`)).map((u) => `- <${u}>`),
-      ...fold.background.map((b) => `- Added background, not from the source: ${sanitize(b, j.urls, { singleLine: true })}`),
     ];
     const built = buildFold({ original, body: fold.body, scope: fold.scope, related: fold.related, runDate: i.runDate, urls: j.urls, sourceLines });
     let findings: string[];
@@ -654,7 +632,7 @@ async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: 
     else {
       findings = foldGate(owner, original, built.text, j, i.vault);
       if (findings.length === 0) {
-        const review = await reviewFold(i, t, j, { original, text: built.text, added: built.added, background: fold.background });
+        const review = await reviewFold(i, t, j, { original, text: built.text, added: built.added });
         if (review.verdict === "pass") {
           return { fold: { rel: owner.path, slug: owner.slug, original, text: built.text, archiveRel: j.archiveRel, archiveText: archiveCopy(original, j.archiveStem) } };
         }
@@ -671,17 +649,16 @@ async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: 
   return ask("overlap", addition);
 }
 
-async function reviewFold(i: ComposeInput, t: Tally, j: FoldJob, d: { original: string; text: string; added: readonly string[]; background: readonly string[] }): Promise<Review> {
+async function reviewFold(i: ComposeInput, t: Tally, j: FoldJob, d: { original: string; text: string; added: readonly string[] }): Promise<Review> {
   const { owner, view } = j.target;
   const rp = buildPrompt("review", (w) => [
     `Topic: ${dataLine(view.title, 120)} — kind: fold into ${owner.slug}.`,
     "This is a fold: judge the added lines against the existing note and the sources.", "",
-    "Scopes of neighbouring notes (slug | branch | description | scope):",
+    "Scopes of neighbouring notes (slug | branch | type | description | scope):",
     w("neighbours", "vault", j.resources.filter((n) => n.slug !== owner.slug).slice(0, NEIGHBOUR_LIMIT).map(describeNote).join("\n") || "(none)"), "",
     "Sources:", ...sourceBlocks(i, w, j.researched), "",
     "The existing note, before the fold:", w("note", owner.slug, d.original),
     "Lines the fold adds:", w("added", owner.slug, d.added.join("\n") || "(none)"),
-    "Background the fold declares:", w("background", owner.slug, d.background.map((b) => `- ${b}`).join("\n") || "(none)"),
   ]);
   return call(i, t, "review", rp, REVIEW_SCHEMA, (raw) => validateReview(raw, nonceSet(rp)));
 }

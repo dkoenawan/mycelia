@@ -52,15 +52,28 @@ export const HUB_END = "<!-- know:children:end -->";
 
 export const NOTE_TYPES = ["project", "area", "resource", "feedback", "reference", "daily", "vision", "hub"] as const;
 export const REQUIRED_FIELDS = ["name", "description", "type", "created", "updated"] as const;
-export const RESOURCE_SECTIONS = ["what it is", "why it matters", "how it works", "how to apply", "worked example", "limits", "sources"] as const;
 /**
- * The kind of a resource note, in optional `kind:` frontmatter. A kind may drop the
- * sections that don't suit it (#52); no `kind` means all seven are required.
+ * The four Diátaxis types a resource note can be, in `kind:` frontmatter, and the `##` sections of
+ * each (#73). A note has only its own type's sections, plus the two code writes (CODE_SECTIONS).
+ * This table is the standard: `know check`, the draft schema and the renderer all read it.
  */
-export const NOTE_KINDS = ["concept", "how-to", "reference"] as const;
-export const OPTIONAL_SECTIONS: Record<(typeof NOTE_KINDS)[number], readonly string[]> = {
-  "how-to": [],
-  concept: ["how to apply"],
-  reference: ["how it works", "how to apply"],
+export const NOTE_KINDS = ["tutorial", "how-to", "reference", "explanation"] as const;
+export type Kind = (typeof NOTE_KINDS)[number];
+export const KIND_SECTIONS: Record<Kind, { required: readonly string[]; optional: readonly string[] }> = {
+  tutorial: { required: ["What you will learn", "Steps"], optional: ["Before you start", "Where to go next"] },
+  "how-to": { required: ["Goal", "Steps"], optional: ["Before you start", "Variations", "If it goes wrong"] },
+  reference: { required: ["Facts"], optional: ["Examples"] },
+  explanation: { required: ["What it is", "How it works"], optional: ["Why it matters", "Limits"] },
 };
+/** Every resource note's sections that code writes, whatever its type. `Related` only when there is something to link. */
+export const CODE_SECTIONS = { required: ["Sources"], optional: ["Related"] } as const;
+
+/** A frontmatter value as a note type, or null when it names none. */
+export const asKind = (v: unknown): Kind | null => NOTE_KINDS.find((k) => k === v) ?? null;
+
+/** A type's sections in the order a note renders them. */
+export function sectionsOf(kind: Kind): readonly string[] {
+  return [...KIND_SECTIONS[kind].required, ...KIND_SECTIONS[kind].optional];
+}
+
 export const HUB_SECTIONS = ["scope", "children", "known gaps"] as const;
