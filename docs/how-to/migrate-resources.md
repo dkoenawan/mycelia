@@ -163,4 +163,4 @@ Good: `crontab -l` shows them again. From here the ingester writes every new not
 standard, so there is nothing more to migrate. Run `know hubs` once more after the next capture
 run if a hub looks stale.
 
-Origin: #54
+Origin: #54, #73
