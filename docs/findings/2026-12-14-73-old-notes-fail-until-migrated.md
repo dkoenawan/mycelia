@@ -17,4 +17,4 @@ issue: "#73"
 - Every existing note needs `know migrate plan` and `apply`. The check only reports, and ingest gates only new findings.
 - Migrate after merging. `migrate` refuses an entry whose topic another note already owns.
 
-Evidence: src/know/application/check.ts:46 · docs/reference/note-format.md · docs/trails/2026-12-15-73-redefine-the-note-standard-atomic.tsv (assumption row) · PR #80
+Evidence: src/know/application/check.ts:100 · docs/reference/note-format.md · docs/trails/2026-12-15-73-redefine-the-note-standard-atomic.tsv (assumption row) · PR #80

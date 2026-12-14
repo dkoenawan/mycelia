@@ -53,6 +53,8 @@ ingester run. Each entry is one transaction:
 - The old version goes to `40-archive/notes/<slug>-<date>.md` (`-2`, `-3` if taken), byte for byte.
 - Checked before commit, rolled back on any failure: every planned write landed as planned, no link
   that resolved before is broken (wikilinks and `related:`), and the new notes pass `know check`.
+- No links are written into other notes: a [shared principle](ingest-pipeline.md#shared-principles) the old note
+  explains becomes its own explanation note, and one an existing note owns is only linked from the rewrite.
 - Recorded in the ingest ledger as item `migrate:<slug>` with the plan's hash; an entry already
   recorded is skipped, which is what makes a rerun safe.
 
