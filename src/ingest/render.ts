@@ -39,9 +39,22 @@ function trimUrl(u: string): string {
   return u.replace(/[.,;:!?]+$/, "");
 }
 
-/** Apply `fn` to the parts of Markdown text outside fenced blocks and inline code spans. */
+/**
+ * A fenced block or an inline code span. A fence may be indented up to three spaces, as under a
+ * numbered step, and then every line in it is indented as much: a shallower line ends the list,
+ * and with it the block, so what follows is live Markdown.
+ */
+const CODE = /^( {0,3})```[^\n]*\n(?:\1[^\n]*\n|\n)*?\1```[ \t]*$|`[^`\n]+`/gm;
+
+/** Apply `fn` to the parts of Markdown text outside code. */
 function outsideCode(text: string, fn: (s: string) => string): string {
-  return text.split(/(^```[^\n]*\n[\s\S]*?^```[ \t]*$|`[^`\n]+`)/m).map((part, n) => (n % 2 === 1 ? part : fn(part))).join("");
+  let out = "";
+  let at = 0;
+  for (const m of text.matchAll(CODE)) {
+    out += fn(text.slice(at, m.index)) + m[0];
+    at = m.index + m[0].length;
+  }
+  return out + fn(text.slice(at));
 }
 
 /**

@@ -57,6 +57,13 @@ test("sanitiser: inside code `<` and `[[` stay as written, because there they ar
   assert.equal(parseWikilinks(s).length, 0);
 });
 
+test("sanitiser: a fence indented under a step keeps its placeholders; a line outdented from it is live text (#73)", () => {
+  const step = "1. Run:\n\n   ```\n   echo '<key>' >> ~/.ssh/authorized_keys\n   ```";
+  assert.equal(sanitize(step, []), step);
+  const broken = sanitize("   ```\n[[live]]\n   ```", []);
+  assert.ok(broken.includes("\\[\\[live]]"), broken);
+});
+
 test("note template: a section whose newlines came back as literal \\n gets real line breaks (#66)", () => {
   const out = renderNote({
     slug: "x", date: "2026-10-01", kind: "explanation", description: "d", covers: "c", leavesOut: [], aliases: [],
