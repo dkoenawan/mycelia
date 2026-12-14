@@ -33,6 +33,10 @@ export interface ItemRecord {
   research?: ResearchStats;
   /** Fragment or thing, per planned topic: the decision and the reason it was given. */
   scopes?: { topic: string; decision: string; reason: string }[];
+  /** First principles the capture's how-tos rest on (#73): reused, written, or left as an open link. */
+  principles?: { slug: string; outcome: "reused" | "written" | "open"; reason: string; findings?: string[] }[];
+  /** Existing notes that gained or moved a link to a principle's explanation. */
+  linked?: string[];
   /** Notes an existing note was folded into, and the archived earlier versions. */
   folds?: string[];
   foldArchives?: string[];

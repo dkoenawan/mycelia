@@ -2,7 +2,7 @@
 // index and a link resolver, returns findings. Report only, it changes nothing.
 import { parseWikilinks, stripCode } from "../../ingest/vault.ts";
 import {
-  asKind, CODE_SECTIONS, HUB_END, HUB_SECTIONS, HUB_START, KIND_SECTIONS, MAX_L2_NOTES, NOTE_KINDS, NOTE_TYPES, OVERLAP_THRESHOLD, REQUIRED_FIELDS,
+  asKind, CODE_SECTIONS, HUB_END, HUB_SECTIONS, HUB_START, KIND_SECTIONS, MAX_L2_NOTES, NOTE_KINDS, NOTE_TYPES, OVERLAP_THRESHOLD, principlesOf, REQUIRED_FIELDS,
   type Finding, type FindingCode, type KnowIndex, type KnowNote,
 } from "../domain/model.ts";
 
@@ -106,11 +106,13 @@ function checkNote(n: KnowNote, deps: CheckDeps, byName: Map<string, KnowNote[]>
 
   const l1 = n.folders[0];
   const seen = new Set<string>();
+  // A declared principle's note may not be written yet: that link marks something worth writing (#73).
+  const open = new Set(principlesOf(fm).map((p) => p.toLowerCase()));
   for (const l of parseWikilinks(n.body)) {
     if (l.embed || seen.has(l.target.toLowerCase())) continue;
     seen.add(l.target.toLowerCase());
     if (!deps.resolves(l.target)) {
-      add("link", n.path, `[[${l.target}]] doesn't resolve to a note`);
+      if (!open.has(l.target.toLowerCase())) add("link", n.path, `[[${l.target}]] doesn't resolve to a note`);
       continue;
     }
     const slug = (l.target.split("/").pop() ?? l.target).replace(/\.md$/i, "").toLowerCase();

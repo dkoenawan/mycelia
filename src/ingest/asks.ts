@@ -220,8 +220,9 @@ export function planResolvedAsks(item: string, asks: readonly OpenAsk[], ledger:
  * overlap: a topic an existing note owns that couldn't be folded in (a feedback note, or the fold failed review).
  * contradiction: the fragment disagrees with the owner.
  * branch: a note filed unfiled, proposing a branch.
+ * principle: the capture explained a principle and its shared explanation note didn't pass (#73).
  */
-export type SideAskKind = "overlap" | "contradiction" | "branch";
+export type SideAskKind = "overlap" | "contradiction" | "branch" | "principle";
 
 export interface SideAsk {
   kind: SideAskKind;
@@ -243,6 +244,7 @@ export function renderSideAsk(o: { stem: string; date: string; ask: SideAsk }): 
     overlap: `Add to [[${a.note}]]? A capture covers a topic it already owns`,
     contradiction: `Does a capture contradict [[${a.note}]]? Nothing was folded in`,
     branch: `Which branch should [[${a.note}]] live in? No existing branch fits`,
+    principle: `Write [[${a.note}]]? A capture explains it and the draft didn't pass`,
   }[a.kind];
   const fm = renderFrontmatter([
     ["name", o.stem], ["description", description.replace(/\[\[|\]\]/g, "")], ["type", "reference"], ["created", o.date], ["updated", o.date],
@@ -259,6 +261,12 @@ export function renderSideAsk(o: { stem: string; date: string; ask: SideAsk }): 
       `[[${a.archivedLinkTarget}]] covers a topic that [[${a.note}]] already owns, and it disagrees with the note. Nothing was changed.`, "",
       "## What disagrees", "", a.text, "",
       "To resolve it:", "", `- Decide which is right, edit [[${a.note}]] by hand, then delete this ask.`, "- Or delete this ask to keep the note as it is.",
+    ]
+    : a.kind === "principle"
+    ? [
+      `[[${a.archivedLinkTarget}]] says something about why its steps work, but the shared explanation note \`${a.note}\` didn't pass review, so it wasn't written. The how-to links to it, still unwritten.`, "",
+      "## Last findings", "", a.text, "",
+      "To resolve it:", "", `- Write \`${a.note}\` by hand from the capture, then delete this ask.`, "- Or delete this ask to leave the link open.",
     ]
     : [
       `[[${a.note}]] was written from [[${a.archivedLinkTarget}]], but no existing subject or topic folder fits it, so it sits unfiled in the resources root.`, "",

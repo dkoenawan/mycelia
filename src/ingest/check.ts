@@ -5,6 +5,7 @@ import path from "node:path";
 import { addBacklink } from "./backlinks.ts";
 import { readIndex } from "../know/adapters/disk.ts";
 import { checkIndex } from "../know/application/check.ts";
+import { principlesOf } from "../know/domain/model.ts";
 import { parseFrontmatter, splitFrontmatter } from "./frontmatter.ts";
 import { sha256File, writtenPaths, type JournalOp } from "./journal.ts";
 import { scanAsks } from "./asks.ts";
@@ -18,6 +19,8 @@ export interface CheckedNote {
   unfiled: boolean;
   /** Area and project slugs the note links. */
   targets: readonly string[];
+  /** The addresses its Sources must list, when they aren't the capture's. */
+  urls?: readonly string[];
 }
 
 export interface IngestCheck {
@@ -34,6 +37,8 @@ export interface IngestCheck {
   notes: readonly CheckedNote[];
   /** Notes an existing note was folded into: the exact new text, and the archived earlier version. */
   folds?: readonly { rel: string; archiveRel: string; original: string; text: string; archiveText: string }[];
+  /** Existing notes that change only by a link to a principle's explanation (#73). */
+  links?: readonly { rel: string; original: string; text: string }[];
   /** Hubs the transaction rewrote. */
   hubs: readonly string[];
   /** Side asks the transaction created. */
@@ -64,6 +69,12 @@ function section(body: string, heading: string): string | null {
   const rest = body.slice(m.index + m[0].length);
   const next = /^## /m.exec(rest);
   return next ? rest.slice(0, next.index) : rest;
+}
+
+/** Wikilinks that name no file and aren't a declared principle still to be written. */
+function unresolved(vault: VaultIndex, split: { yaml: string | null; body: string }): string[] {
+  const open = principlesOf(parseFrontmatter(split.yaml).data ?? null);
+  return parseWikilinks(split.body).map((l) => l.target).filter((t) => !vault.resolves(t) && !open.includes(t));
 }
 
 function writeSet(ops: readonly JournalOp[], allowed: ReadonlySet<string>): string[] {
@@ -97,10 +108,10 @@ export async function checkIngest(c: IngestCheck): Promise<string[]> {
     if (d["created"] !== c.runDate || d["updated"] !== c.runDate) problems.push(`${n.rel}: created/updated aren't the run date`);
     const source = section(split.body, "Sources") ?? "";
     if (!source.includes(`[[${c.archivedLinkTarget}]]`)) problems.push(`${n.rel}: sources section doesn't link the archived original`);
-    for (const u of c.urls) if (!source.includes(`<${u}>`)) problems.push(`${n.rel}: sources section doesn't list ${u}`);
+    for (const u of n.urls ?? c.urls) if (!source.includes(`<${u}>`)) problems.push(`${n.rel}: sources section doesn't list ${u}`);
     const related = section(split.body, "Related") ?? "";
     if (!n.targets.every((t) => related.includes(`[[${t}]]`))) problems.push(`${n.rel}: doesn't link every placement target`);
-    for (const l of parseWikilinks(split.body)) if (!c.vault.resolves(l.target)) problems.push(`${n.rel}: unresolved [[${l.target}]]`);
+    for (const l of unresolved(c.vault, split)) problems.push(`${n.rel}: unresolved [[${l}]]`);
   }
   // 2b. Each fold: exactly the planned text, additive over the earlier version, sourced, and the earlier version kept.
   for (const f of c.folds ?? []) {
@@ -111,9 +122,14 @@ export async function checkIngest(c: IngestCheck): Promise<string[]> {
     if (before !== f.original) problems.push(`${f.rel}: changed between planning and applying the fold`);
     for (const p of checkAdditive(before, post)) problems.push(`${f.rel}: not additive: ${p}`);
     if (!(section(splitFrontmatter(post).body, "Sources") ?? "").includes(`[[${c.archivedLinkTarget}]]`)) problems.push(`${f.rel}: sources section doesn't link the archived original`);
-    for (const l of parseWikilinks(splitFrontmatter(post).body)) if (!c.vault.resolves(l.target)) problems.push(`${f.rel}: unresolved [[${l.target}]]`);
+    for (const l of unresolved(c.vault, splitFrontmatter(post))) problems.push(`${f.rel}: unresolved [[${l}]]`);
     const kept = await readFile(abs(f.archiveRel), "utf8").catch(() => null);
     if (kept !== f.archiveText) problems.push(`${f.archiveRel}: the earlier version wasn't kept as planned`);
+  }
+  // 2c. Each link-only change: exactly the planned text, over the note as planned against.
+  for (const l of c.links ?? []) {
+    if ((await readFile(abs(l.rel), "utf8").catch(() => null)) !== l.text) problems.push(`${l.rel}: the linked note isn't the planned text`);
+    if (c.pre.get(l.rel)?.toString("utf8") !== l.original) problems.push(`${l.rel}: changed between planning and linking`);
   }
   // 3. Side asks exist.
   for (const a of c.askRels) if ((await sha256File(abs(a))) === null) problems.push(`ask ${a} is missing`);

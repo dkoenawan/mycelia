@@ -71,4 +71,10 @@ export const CODE_SECTIONS = { required: ["Sources"], optional: ["Related"] } as
 /** A frontmatter value as a note type, or null when it names none. */
 export const asKind = (v: unknown): Kind | null => NOTE_KINDS.find((k) => k === v) ?? null;
 
+/** The explanation notes a note declares it rests on (#73), written by code. One may not be written yet. */
+export const principlesOf = (fm: Record<string, unknown> | null): string[] => {
+  const p = fm?.["principles"];
+  return Array.isArray(p) ? p.filter((x): x is string => typeof x === "string") : [];
+};
+
 export const HUB_SECTIONS = ["scope", "children", "known gaps"] as const;

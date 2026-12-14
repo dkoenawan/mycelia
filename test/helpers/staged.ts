@@ -42,12 +42,16 @@ export interface Place {
   branch?: string;
   proposed_branch?: string;
   targets?: string[];
+  fills?: string;
   neighbours?: string[];
 }
 
 export interface Script {
   topics?: { title: string; kind?: Kind; covers?: string; questions?: string[] }[];
   thin?: boolean;
+  /** First principles the plan names, and where place puts each (by index). */
+  principles?: { title: string; stated?: boolean; used_by?: number[] }[];
+  principlePlaces?: { owner?: string; addition?: string; branch?: string }[];
   /** One per topic, by index. */
   places?: Place[];
   /** Per topic title and draft attempt (0 is the first draft). */
@@ -91,7 +95,7 @@ export function staged(script: Script = {}): FakeResponder {
     switch (req.stage) {
       case "plan":
         return structured({
-          canary, thin: script.thin ?? false, open_questions: script.thin ? ["What is the underlying concept?"] : [],
+          canary, thin: script.thin ?? false, principles: (script.principles ?? []).map((p) => ({ title: p.title, covers: `how ${p.title.toLowerCase()} works`, questions: [`How does ${p.title.toLowerCase()} work?`], stated: p.stated ?? true, used_by: p.used_by ?? [0] })), open_questions: script.thin ? ["What is the underlying concept?"] : [],
           topics: topics.map((t) => ({ title: t.title, kind: t.kind ?? "explanation", covers: t.covers ?? `${t.title} and how it is used`, questions: t.questions ?? [`What is ${t.title}?`] })),
         });
       case "search": {
@@ -105,7 +109,8 @@ export function staged(script: Script = {}): FakeResponder {
       case "place":
         return structured({
           canary,
-          placements: topics.map((_, i) => ({ topic: i, decision: "standalone", reason: "complete and specific in itself", branch: "", targets: ["career"], neighbours: [], ...(script.places?.[i] ?? {}) })),
+          principles: (script.principles ?? []).map((_, i) => ({ principle: i, reason: "the steps rest on it", owner: "", addition: "", branch: "", ...(script.principlePlaces?.[i] ?? {}) })),
+          placements: [...req.userPrompt.matchAll(/^- topic \d+ /gm)].map((_, i) => ({ topic: i, decision: "standalone", reason: "complete and specific in itself", branch: "", targets: ["career"], neighbours: [], ...(script.places?.[i] ?? {}) })),
         });
       case "fold": {
         const note = /source="note" name="[^"]*">>>\n([\s\S]*?)\n<<<END-UNTRUSTED/.exec(req.userPrompt)?.[1] ?? "";

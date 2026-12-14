@@ -159,7 +159,7 @@ function hubOps(ctx: ItemContext, notes: readonly PlannedNote[]): PlanOp[] {
 }
 
 async function ingest(ctx: ItemContext, item: CaptureItem, composed: Extract<Composed, { kind: "ready" }>, archivedRel: string, archivedLinkTarget: string, undo: () => void): Promise<ItemOutcome> {
-  const { notes, folds } = composed;
+  const { notes, folds, links } = composed;
   const added: string[] = [];
   const reg = (rel: string): void => { ctx.vault.add(rel); added.push(rel); };
   const plan: PlanOp[] = notes.map((n) => ({ op: "create", path: n.rel, content: n.text }));
@@ -170,6 +170,8 @@ async function ingest(ctx: ItemContext, item: CaptureItem, composed: Extract<Com
     reg(f.archiveRel);
     plan.push({ op: "create", path: f.archiveRel, content: f.archiveText }, { op: "modify", path: f.rel, content: f.text });
   }
+  // Links to a principle's explanation in notes this capture doesn't otherwise touch (#73).
+  for (const l of links) plan.push({ op: "modify", path: l.rel, content: l.text });
   // Side asks: raised in the same transaction, so a capture's notes and asks land or roll back together.
   const askRels: string[] = [];
   for (const a of composed.asks) {
@@ -198,7 +200,7 @@ async function ingest(ctx: ItemContext, item: CaptureItem, composed: Extract<Com
   plan.push(...resolved.ops);
   plan.push({ op: "move", src: item.rel, dst: archivedRel });
   const allowed = new Set([
-    ...notes.map((n) => n.rel), ...folds.flatMap((f) => [f.rel, f.archiveRel]), ...hubs.flatMap((o) => (o.op === "modify" ? [o.path] : [])), ...askRels, item.rel, archivedRel, ...chosen.keys(),
+    ...notes.map((n) => n.rel), ...folds.flatMap((f) => [f.rel, f.archiveRel]), ...hubs.flatMap((o) => (o.op === "modify" ? [o.path] : [])), ...links.map((l) => l.rel), ...askRels, item.rel, archivedRel, ...chosen.keys(),
     ...resolved.ops.flatMap((o) => (o.op === "move" ? [o.src, o.dst] : [])),
   ]);
   const askSrcs = resolved.ops.flatMap((o) => (o.op === "move" ? [o.src] : []));
@@ -206,13 +208,15 @@ async function ingest(ctx: ItemContext, item: CaptureItem, composed: Extract<Com
   const record: ItemRecord = {
     ...base(ctx, item), outcome: "ingested", ...(rels[0] ? { resource: rels[0] } : {}), resources: rels, targets: [...chosen.keys()], archived: archivedRel,
     ...(folds.length > 0 ? { folds: folds.map((f) => f.rel), foldArchives: folds.map((f) => f.archiveRel) } : {}),
+    ...(links.length > 0 ? { linked: links.map((l) => l.rel) } : {}),
     ...(askRels.length > 0 ? { asksRaised: askRels } : {}), ...(resolved.dsts.length > 0 ? { asksArchived: resolved.dsts } : {}), ...composed.extra,
   };
   const res = await transact(
     ctx, item, plan, record,
     (txn) => checkIngest({
       kind: "ingest", root: ctx.root, runDate: ctx.runDate, vault: ctx.vault, itemRel: item.rel, itemName: item.name, itemSha: item.sha,
-      archivedRel, archivedLinkTarget, urls: composed.urls, notes: notes.map((n) => ({ rel: n.rel, slug: n.slug, unfiled: n.unfiled, targets: n.targets })),
+      archivedRel, archivedLinkTarget, urls: composed.urls, notes: notes.map((n) => ({ rel: n.rel, slug: n.slug, unfiled: n.unfiled, targets: n.targets, ...(n.urls ? { urls: n.urls } : {}) })),
+      links,
       folds: folds.map((f) => ({ rel: f.rel, archiveRel: f.archiveRel, original: f.original, text: f.text, archiveText: f.archiveText })),
       hubs: hubs.flatMap((o) => (o.op === "modify" ? [o.path] : [])), askRels, backlinks, pre: txn.pre, ops: txn.journal.ops, allowed,
     }),

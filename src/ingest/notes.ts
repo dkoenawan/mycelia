@@ -18,11 +18,12 @@ import type { ItemRecord } from "./ledger.ts";
 import { buildPrompt, dataLine, type BuiltPrompt } from "./prompt.ts";
 import { resourceSlugBase, renderNote, sanitize, type NoteInput } from "./render.ts";
 import { FOLD_ARCHIVE_DIR, archiveCopy, buildFold } from "./fold.ts";
+import { declarePrinciple, linkForm, linkNote, openPrinciples, relink } from "./principles.ts";
 import type { ResearchedSource, ResearchPort, ResearchStats } from "./research.ts";
 import {
   FOLD_SCHEMA, MAX_REVISIONS, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA,
-  draftSchema, parseRawOutput, validateDraft, validateFold, validatePlace, validatePlan, validateReview,
-  type Draft, type Fold, type Kind, type Nonces, type Placement, type Plan, type Review, type Validation,
+  MAX_TOPICS, draftSchema, parseRawOutput, validateDraft, validateFold, validatePlace, validatePlan, validateReview,
+  type Draft, type Fold, type Kind, type Nonces, type Placement, type Plan, type Principle, type PrinciplePlacement, type Review, type Validation,
 } from "./stages.ts";
 import type { VaultIndex } from "./vault.ts";
 
@@ -74,6 +75,15 @@ export interface PlannedNote {
   targets: string[];
   /** True when the note deliberately has no branch (filed in the resources root, with a branch ask). */
   unfiled: boolean;
+  /** The addresses its Sources list, when they aren't the capture's (a principle's research pages). */
+  urls?: string[];
+}
+
+/** An existing note that only gains or moves a link to a principle's explanation (#73). */
+export interface PlannedLink {
+  rel: string;
+  original: string;
+  text: string;
 }
 
 /** An existing note with a fragment folded in (#53), and the earlier version kept in 40-archive/. */
@@ -89,7 +99,7 @@ export interface PlannedFold {
 }
 
 export type Composed =
-  | { kind: "ready"; notes: PlannedNote[]; folds: PlannedFold[]; asks: SideAsk[]; extra: Partial<ItemRecord>; urls: string[] }
+  | { kind: "ready"; notes: PlannedNote[]; folds: PlannedFold[]; links: PlannedLink[]; asks: SideAsk[]; extra: Partial<ItemRecord>; urls: string[] }
   | { kind: "hold"; details: AskDetails; extra: Partial<ItemRecord> }
   | { kind: "fail"; error: string; strike: boolean; extra: Partial<ItemRecord> };
 
@@ -110,12 +120,14 @@ interface Tally {
   stages: Record<string, number>;
   research: ResearchStats | null;
   scopes: { topic: string; decision: string; reason: string }[];
+  principles: NonNullable<ItemRecord["principles"]>;
 }
 
 function extraOf(t: Tally): Partial<ItemRecord> {
   return {
     reads: t.reads, denied: t.denied, usage: { ...t.usage, calls: t.calls }, injectionSuspected: t.injection, stageCalls: { ...t.stages },
     ...(t.research ? { research: t.research } : {}), ...(t.scopes.length > 0 ? { scopes: t.scopes } : {}),
+    ...(t.principles.length > 0 ? { principles: t.principles } : {}),
   };
 }
 
@@ -157,7 +169,7 @@ function addUsage(a: Record<string, number>, b: Record<string, number>): void {
 }
 
 export async function composeNotes(i: ComposeInput): Promise<Composed> {
-  const tally: Tally = { calls: 0, reads: 0, denied: 0, usage: {}, injection: false, stages: {}, research: null, scopes: [] };
+  const tally: Tally = { calls: 0, reads: 0, denied: 0, usage: {}, injection: false, stages: {}, research: null, scopes: [], principles: [] };
   try {
     return await run(i, tally);
   } catch (e) {
@@ -172,6 +184,21 @@ function count(i: ComposeInput, t: Tally, stage: Stage, res: { toolCalls: { tool
   t.denied += res.toolCalls.filter((c) => !c.allowed).length;
   for (const c of res.toolCalls) i.log(`  ${stage} ${c.allowed ? "read" : "DENIED"} ${c.tool} ${c.path}`);
   addUsage(t.usage, res.usage);
+}
+
+/** One research step, tallied. */
+async function doResearch(i: ComposeInput, t: Tally, req: Parameters<ResearchPort["research"]>[0]): Promise<ResearchedSource[]> {
+  const found = await i.research.research(req);
+  const a = t.research;
+  const b = found.stats;
+  t.research = !a ? b : {
+    rounds: a.rounds, searches: a.searches + b.searches, pages: a.pages + b.pages, pagesFailed: a.pagesFailed + b.pagesFailed,
+    queriesDropped: a.queriesDropped + b.queriesDropped, droppedReasons: [...a.droppedReasons, ...b.droppedReasons], timedOut: a.timedOut || b.timedOut,
+  };
+  t.calls += found.calls;
+  if (found.calls > 0) t.stages["search"] = (t.stages["search"] ?? 0) + found.calls;
+  addUsage(t.usage, found.usage);
+  return found.sources;
 }
 
 /** Every call but the reader runs with no tools (#66). */
@@ -225,6 +252,150 @@ function topicQuestion(topic: Plan["topics"][number], n: number): Question {
   };
 }
 
+function principleQuestion(p: Principle, n: number): Question {
+  return {
+    id: `principle-${String(n)}`,
+    text: `Which existing explanation notes cover the principle "${p.title}" (covers: ${p.covers})? Name each, with what it already says about it.`,
+  };
+}
+
+/** One principle's explanation, as the notes that rest on it link to it. */
+interface Shared {
+  slug: string;
+  covers: string;
+  branch: string;
+  /** False: no note yet, so its users keep an open link. */
+  written: boolean;
+  /** The planned how-to topics that rest on it. */
+  users: number[];
+  /** A new explanation note, a fold into an existing one, or the ask a failed draft raises. */
+  note?: PlannedNote;
+  rel?: string;
+  fold?: FoldTarget;
+  ask?: SideAsk;
+}
+
+interface SharedJob {
+  plan: Plan;
+  want: Principle;
+  p: PrinciplePlacement;
+  fresh: readonly Fresh[];
+  toFold: readonly FoldTarget[];
+  resources: KnowNote[];
+  explanations: readonly KnowNote[];
+  open: ReadonlyMap<string, KnowNote[]>;
+  researched: readonly ResearchedSource[];
+  urls: readonly string[];
+  index: KnowIndex;
+  reserved: string[];
+  reader: { known: string; cited: KnowNote[] };
+}
+
+/** Reuse first; else write from the capture, then from research; else leave the link open (#73). */
+async function sharedExplanation(i: ComposeInput, t: Tally, j: SharedJob): Promise<Shared> {
+  const { want, p } = j;
+  const titled = resourceSlugBase(want.title, i.itemStem);
+  const view = { title: want.title, kind: "explanation" as const, covers: want.covers, questions: want.questions };
+  const record = (slug: string, outcome: "reused" | "written" | "open", findings?: string[]): void => {
+    t.principles.push({ slug, outcome, reason: p.reason, ...(findings ? { findings } : {}) });
+    i.log(`  principle ${slug}: ${outcome} (${oneLineOf(p.reason)})`);
+  };
+  const placement = (branch: string): Placement => ({ topic: -1, decision: "standalone", reason: p.reason, owner: "", addition: "", widenedTitle: "", widenedCovers: "", branch, proposedBranch: p.proposedBranch, targets: [], neighbours: [], fills: "" });
+
+  const existing = j.explanations.find((n) => n.slug === (p.owner || titled));
+  if (existing) {
+    record(existing.slug, "reused");
+    const addition = sanitize(p.addition, j.urls).trim();
+    const folding = want.stated && addition !== "" && !j.toFold.some((f) => f.owner.slug === existing.slug);
+    return {
+      slug: existing.slug, covers: fmLine(existing, "scope") || want.covers, branch: existing.folders.join("/"), written: true, users: want.usedBy, rel: existing.path,
+      ...(folding ? { fold: { topic: -1, placement: placement(""), owner: existing, view, addition } } : {}),
+    };
+  }
+
+  const users = j.fresh.filter((f) => want.usedBy.includes(f.topic));
+  const userBranch = users.find((f) => f.placement.branch !== "")?.placement.branch ?? j.open.get(p.owner || titled)?.find((u) => u.folders.length > 0)?.folders.join("/") ?? "";
+  const slug = j.open.has(p.owner) ? p.owner : i.vault.uniqueStem(titled);
+  const stillOpen: Shared = { slug, covers: want.covers, branch: "", written: false, users: want.usedBy };
+  const own = await doResearch(i, t, { topics: [{ title: want.title, questions: want.questions }], openQuestions: [] });
+  if (!want.stated && own.length === 0) {
+    record(slug, "open");
+    return stillOpen;
+  }
+
+  const branch = p.branch || userBranch;
+  const rel = branch ? `30-resources/${branch}/${slug}.md` : `30-resources/${slug}.md`;
+  i.vault.add(rel);
+  j.reserved.push(rel);
+  const pages = [...j.researched, ...own.filter((s) => !j.researched.some((r) => r.url === s.url))];
+  const urls = [...new Set([...j.urls, ...pages.map((s) => s.url)])];
+  const f: Fresh = { topic: -1, placement: placement(branch), slug, rel, view, widenedFrom: "" };
+  let findings: string[];
+  try {
+    const out = await draftSet(i, t, [{ plan: j.plan, f, siblings: users, resources: j.resources, candidates: [], researched: pages, urls, index: j.index, ...j.reader, restsOn: [], principle: true }]);
+    if ("notes" in out && out.notes[0]) {
+      record(slug, "written");
+      return {
+        slug, covers: want.covers, branch, written: true, users: want.usedBy, rel, note: { ...out.notes[0], urls },
+        ...(branch === "" ? { ask: { kind: "branch", note: slug, text: sanitize(p.proposedBranch, [], { singleLine: true }), archivedLinkTarget: i.archivedLinkTarget } } : {}),
+      };
+    }
+    findings = "hold" in out ? out.hold.findings ?? [] : [];
+  } catch (e) {
+    if (!(e instanceof Stop) || e.result.kind !== "fail") throw e;
+    findings = [e.result.error];
+  }
+  i.vault.remove(rel);
+  record(slug, "open", findings);
+  // The capture had something to say and it didn't become a note: tell the operator, don't drop it quietly.
+  return { ...stillOpen, ...(want.stated ? { ask: { kind: "principle", note: slug, text: findings.map((x) => `- ${oneLineOf(x)}`).join("\n"), archivedLinkTarget: i.archivedLinkTarget } } : {}) };
+}
+
+interface LinkJob {
+  root: string;
+  /** The new notes; their text is updated in place. */
+  notes: PlannedNote[];
+  folds: PlannedFold[];
+  principles: readonly Shared[];
+  fresh: readonly Fresh[];
+  toFold: readonly FoldTarget[];
+  open: ReadonlyMap<string, KnowNote[]>;
+}
+
+/** Both directions of every link to a principle. Returns the existing notes that change only by a link. */
+function linkPrinciples(j: LinkJob): PlannedLink[] {
+  const links = new Map<string, PlannedLink>();
+  const edit = (rel: string, change: (text: string) => string): void => {
+    const own = j.notes.find((n) => n.rel === rel) ?? j.folds.find((f) => f.rel === rel);
+    if (own) { own.text = change(own.text); return; }
+    const original = links.get(rel)?.original ?? readFileSync(path.join(j.root, rel), "utf8");
+    const text = change(links.get(rel)?.text ?? original);
+    if (text !== original) links.set(rel, { rel, original, text });
+  };
+  for (const p of j.principles) {
+    const users = [
+      ...j.fresh.filter((f) => p.users.includes(f.topic)).map((f) => ({ rel: f.rel, slug: f.slug, branch: f.placement.branch })),
+      // A how-to folded into an existing note: that note rests on it, if the fold landed.
+      ...j.toFold.filter((f) => p.users.includes(f.topic) && j.folds.some((x) => x.rel === f.owner.path)).map((f) => ({ rel: f.owner.path, slug: f.owner.slug, branch: f.owner.folders.join("/") })),
+    ];
+    for (const u of users) {
+      const form = p.written ? linkForm(u.branch, p.branch) : "link";
+      edit(u.rel, (text) => declarePrinciple(text, p.slug, form));
+      if (p.written && p.rel) edit(p.rel, (text) => linkNote(text, u.slug, form));
+    }
+  }
+  // A new explanation that open links were waiting for lists the notes already resting on it.
+  for (const n of j.notes) {
+    for (const u of j.open.get(n.slug) ?? []) {
+      const form = linkForm(u.folders.join("/"), n.branch);
+      edit(n.rel, (text) => linkNote(text, u.slug, form));
+      // A folded note may only gain lines, so its open link stays where it is.
+      if (form === "related" && !j.folds.some((f) => f.rel === u.path)) edit(u.path, (text) => relink(text, n.slug));
+    }
+  }
+  return [...links.values()];
+}
+
 function sourceBlocks(i: ComposeInput, wrap: BuiltPrompt["wrap"], extra: readonly ResearchedSource[]): string[] {
   const out = [wrap("capture", i.itemName, i.itemText)];
   for (const s of i.sources) out.push("", wrap("url", s.url, s.text));
@@ -259,18 +430,19 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
   // 1. Plan: sees only the capture. No vault, no tools, because its questions will reach the web.
   const planPrompt = buildPrompt("plan", (w) => [`The captured item is ${JSON.stringify(i.itemName)}.`, "", ...sourceBlocks(i, w, [])]);
   const plan: Plan = await call(i, t, "plan", planPrompt, PLAN_SCHEMA, (raw) => validatePlan(raw, nonceSet(planPrompt)));
-  i.log(`  plan: ${String(plan.topics.length)} topic(s)${plan.thin ? ", thin" : ""}`);
+  // A migration writes no links into other notes: what the old note says about a principle becomes its own topic.
+  if (i.migrate) {
+    for (const p of plan.principles.filter((x) => x.stated).slice(0, MAX_TOPICS - plan.topics.length)) plan.topics.push({ title: p.title, kind: "explanation", covers: p.covers, questions: p.questions });
+    plan.principles = [];
+  }
+  i.log(`  plan: ${String(plan.topics.length)} topic(s)${plan.thin ? ", thin" : ""}${plan.principles.length > 0 ? `, ${String(plan.principles.length)} principle(s)` : ""}`);
 
   // 2. Research (only when thin, and only when the config switches it on: off by default, #73). The call has no vault access; pages come back as untrusted data.
   if (plan.thin) {
-    const found = await i.research.research({ topics: plan.topics.map((x) => ({ title: x.title, questions: x.questions })), openQuestions: plan.openQuestions });
-    t.research = found.stats;
-    t.calls += found.calls;
-    if (found.calls > 0) t.stages["search"] = (t.stages["search"] ?? 0) + found.calls;
-    addUsage(t.usage, found.usage);
-    if (found.sources.length > 0) {
-      researched = found.sources;
-      for (const s of found.sources) if (!urls.includes(s.url)) urls.push(s.url);
+    const found = await doResearch(i, t, { topics: plan.topics.map((x) => ({ title: x.title, questions: x.questions })), openQuestions: plan.openQuestions });
+    if (found.length > 0) {
+      researched = found;
+      for (const s of found) if (!urls.includes(s.url)) urls.push(s.url);
     } else i.log("  thin, and no research pages: writing a short note from the source alone");
   }
 
@@ -284,8 +456,12 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
   // Migration: the plan's branch is the only one, and it may not have a hub yet (apply creates it in the same transaction).
   if (i.migrate && i.migrate.branch !== "" && !branches.some((b) => b.name === i.migrate?.branch)) branches.push({ name: i.migrate.branch, description: "(the branch these notes are migrating into)" });
 
+  const explanations = resources.filter((n) => n.fm?.["type"] === "resource" && (asKind(n.fm["kind"]) === "explanation" || n.fm["kind"] === "concept"));
+  const explanationSearch = new SearchIndex(explanations);
+  const open = i.migrate ? new Map<string, KnowNote[]>() : openPrinciples(index, (s) => i.vault.resolves(s));
+
   // 4. Ask the vault, then place: fragment or thing. Place sees the reader's answers, not the vault.
-  const questions = plan.topics.map(topicQuestion);
+  const questions = [...plan.topics.map(topicQuestion), ...plan.principles.map(principleQuestion)];
   const answers = await readVault(i, t, questions);
   const placePrompt = buildPrompt("place", (w) => [
     "Branches you may use (subject or subject/topic — hub description | scope):",
@@ -298,6 +474,14 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
       `- topic ${String(n)} (${topic.kind}): ${dataLine(topic.title, 120)} — covers: ${dataLine(topic.covers, 300)}`,
       ...(candidates[n] ?? []).map((c) => `    closest: ${describeNote(c)}`),
     ]), "",
+    ...(plan.principles.length > 0 ? [
+      "Principles, with the existing explanation notes that look closest (slug | branch | type | description | scope):",
+      ...plan.principles.flatMap((p, n) => [
+        `- principle ${String(n)}: ${dataLine(p.title, 120)} — covers: ${dataLine(p.covers, 300)} — used by topic(s) ${p.usedBy.join(", ")}${p.stated ? "" : " — the capture says nothing about it"}`,
+        ...explanationSearch.rank(`${p.title} ${p.covers}`, NEIGHBOUR_LIMIT).map((h) => `    closest: ${describeNote(h.note)}`),
+      ]), "",
+    ] : []),
+    ...(open.size > 0 ? ["Open principle links: explanations other notes rest on that aren't written yet (slug — the notes that rest on it):", ...[...open].map(([slug, users]) => `- ${dataLine(slug, 120)} — ${users.map((u) => `${u.slug} (${branchOf(u)})`).join(", ")}`), ""] : []),
     "What the vault holds on each topic, from the reader (answers cite the notes they come from):",
     w("vault", "reader", renderAnswers(questions, answers)), "",
     ...sourceBlocks(i, w, researched),
@@ -305,6 +489,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
   const placedRaw = await call(i, t, "place", placePrompt, PLACE_SCHEMA, (raw) => validatePlace(raw, {
     ...nonceSet(placePrompt), topics: plan.topics.length, targetSlugs: i.targets.map((x) => x.slug), fixedTargets: i.fixedTargets,
     resourceSlugs: resources.map((n) => n.slug), branches: branches.map((b) => b.name),
+    principles: plan.principles.length, explanationSlugs: explanations.map((n) => n.slug), openPrinciples: [...open.keys()],
   }));
   const placed = i.migrate ? { ...placedRaw, placements: placedRaw.placements.map((p) => (p.decision === "fold" ? p : { ...p, branch: i.migrate?.branch ?? "", proposedBranch: "" })) } : placedRaw;
 
@@ -344,22 +529,46 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
       const widened = p.decision === "widen";
       const view = widened ? { ...topic, title: p.widenedTitle, covers: p.widenedCovers } : topic;
       const reuse = i.migrate !== undefined && fresh.length === 0 && i.migrate.reuseSlug !== "" && i.vault.stemPaths(i.migrate.reuseSlug).length === 0;
-      const slug = reuse && i.migrate ? i.migrate.reuseSlug : i.vault.uniqueStem(resourceSlugBase(view.title, i.itemStem));
+      const titled = resourceSlugBase(view.title, i.itemStem);
+      const explains = view.kind === "explanation";
+      // An open principle's name is kept for its explanation.
+      const wanted = explains && open.has(p.fills) ? p.fills : !explains && open.has(titled) ? `${titled}-${view.kind}` : titled;
+      const slug = reuse && i.migrate ? i.migrate.reuseSlug : i.vault.uniqueStem(wanted);
       const rel = p.branch ? `30-resources/${p.branch}/${slug}.md` : `30-resources/${slug}.md`;
       i.vault.add(rel);
       reserved.push(rel);
       fresh.push({ topic: p.topic, placement: p, slug, rel, view, widenedFrom: widened ? topic.title : "" });
     }
 
-    // 5. Draft, review, revise: the capture's new notes as one set (#66).
-    const set = await draftSet(i, t, fresh.map((f) => {
-      const known = answers.find((x) => x.id === `topic-${String(f.topic)}`);
+    const readerOn = (id: string): { known: string; cited: KnowNote[] } => {
+      const q = questions.find((x) => x.id === id);
+      const known = answers.find((x) => x.id === id);
       return {
-        plan, f, siblings: fresh.filter((o) => o !== f), resources, candidates: candidates[f.topic] ?? [], researched, urls, index,
-        known: known ? renderAnswers([questions[f.topic] ?? topicQuestion(f.view, f.topic)], [known]) : "",
+        known: q && known ? renderAnswers([q], [known]) : "",
         cited: [...new Set((known?.cites ?? []).map((c) => c.slug))].map((slug) => index.notes.find((n) => n.slug === slug && n.kind === "resource")).filter((n): n is KnowNote => n !== undefined),
       };
-    }));
+    };
+
+    // 5. Each principle's one explanation: reuse it, write it, or leave the link open (#73).
+    // Written before the how-tos, so they know what it owns. It never holds the capture.
+    const principles: Shared[] = [];
+    const principleNotes: PlannedNote[] = [];
+    for (const p of placed.principles) {
+      const want = plan.principles[p.principle];
+      if (!want) continue;
+      const shared = await sharedExplanation(i, t, { plan, want, p, fresh, toFold, resources, explanations, open, researched, urls, index, reserved, reader: readerOn(`principle-${String(p.principle)}`) });
+      principles.push(shared);
+      if (shared.note) principleNotes.push(shared.note);
+      if (shared.fold) toFold.push(shared.fold);
+      if (shared.ask) asks.push(shared.ask);
+    }
+
+    // 6. Draft, review, revise: the capture's new notes as one set (#66).
+    const set = await draftSet(i, t, fresh.map((f) => ({
+      plan, f, siblings: fresh.filter((o) => o !== f), resources, candidates: candidates[f.topic] ?? [], researched, urls, index,
+      ...readerOn(`topic-${String(f.topic)}`),
+      restsOn: principles.filter((p) => p.written && p.users.includes(f.topic)),
+    })));
     if ("hold" in set) { release(); return { kind: "hold", details: set.hold, extra: extraOf(t) }; }
     const notes = set.notes;
     const accepted = notes.map((n) => noteFromText(n.rel, n.text, "resource", n.branch ? n.branch.split("/") : []));
@@ -367,18 +576,21 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
       if (f.placement.branch === "" && !i.migrate) asks.push({ kind: "branch", note: f.slug, text: sanitize(f.placement.proposedBranch, [], { singleLine: true }), archivedLinkTarget: i.archivedLinkTarget });
     }
 
-    // 6. Fold: add to the owner, additively, or raise one ask.
+    // 7. Fold: add to the owner, additively, or raise one ask.
     const folds: PlannedFold[] = [];
     for (const target of toFold) {
       const stem = i.vault.uniqueStem(`${target.owner.slug}-${i.runDate}`);
       const archiveRel = `${FOLD_ARCHIVE_DIR}/${stem}.md`;
       i.vault.add(archiveRel);
       reserved.push(archiveRel);
-      const out = await foldNote(i, t, { target, resources, researched, urls, index, accepted, archiveRel, archiveStem: stem });
+      const own = target.topic < 0;
+      const out = await foldNote(i, t, { target, resources, researched: own ? [] : researched, urls: own ? i.urls : urls, index, accepted, archiveRel, archiveStem: stem });
       if ("ask" in out) { asks.push(out.ask); i.vault.remove(archiveRel); continue; }
       folds.push(out.fold);
     }
-    return { kind: "ready", notes, folds, asks, extra: extraOf(t), urls };
+    const all = [...notes, ...principleNotes];
+    const links = i.migrate ? [] : linkPrinciples({ root: i.root, notes: all, folds, principles, fresh, toFold, open });
+    return { kind: "ready", notes: all, folds, links, asks, extra: extraOf(t), urls };
   } catch (e) {
     release();
     throw e;
@@ -403,6 +615,10 @@ interface DraftJob {
   known: string;
   /** The resource notes (hubs included) the reader cited on this topic: the draft may name them in leaves_out. */
   cited: KnowNote[];
+  /** Explanations this note rests on: they own the reasons behind its steps. */
+  restsOn: readonly { slug: string; covers: string; branch: string }[];
+  /** This note is a principle's shared explanation. */
+  principle?: boolean;
 }
 
 /** The standard's gate in code: know check on the rendered note. No length floor: a short capture makes a short note (#73). */
@@ -519,11 +735,12 @@ async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: 
   const slugBranch = new Map<string, string>();
   for (const n of [...j.resources, ...j.cited]) slugBranch.set(n.slug, n.folders[0] ?? "");
   for (const s of j.siblings) slugBranch.set(s.slug, s.placement.branch.split("/")[0] ?? "");
+  for (const p of j.restsOn) slugBranch.set(p.slug, p.branch.split("/")[0] ?? "");
   const l1 = folders[0] ?? "";
   const neighbours = neighboursOf(j);
   const cited = j.cited.filter((c) => !neighbours.some((n) => n.slug === c.slug));
   // The reader's citations are notes the draft has been told about, so it may name them too (#66 real-sample run).
-  const linkable = [...neighbours.map((n) => n.slug), ...cited.map((n) => n.slug), ...j.siblings.map((s) => s.slug)];
+  const linkable = [...neighbours.map((n) => n.slug), ...cited.map((n) => n.slug), ...j.siblings.map((s) => s.slug), ...j.restsOn.map((p) => p.slug)];
 
   const dp = buildPrompt("draft", (w) => [
     `Topic: ${dataLine(f.view.title, 120)} — covers: ${dataLine(f.view.covers, 300)}`,
@@ -535,6 +752,8 @@ async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: 
     ...(neighbours.length > 0 || cited.length > 0 ? [...neighbours, ...cited].map((n) => `- ${describeNote(n)}`) : ["- (none)"]),
     "Other notes made from this capture, written alongside this one (slug — type — covers). Each owns its own topic; leave it to them:",
     ...(j.siblings.length > 0 ? j.siblings.map((s) => `- ${s.slug} — ${s.view.kind} — ${dataLine(s.view.covers, 300)}`) : ["- (none)"]), "",
+    ...(j.restsOn.length > 0 ? ["Explanation notes this note rests on (slug — covers). They own the reasons behind the steps: leave those to them, and name one in leaves_out:", ...j.restsOn.map((p) => `- ${p.slug} — ${dataLine(p.covers, 300)}`), ""] : []),
+    ...(j.principle ? ["This note is the shared explanation of a principle that the other notes' steps rest on. Write what happens and why, not the steps. Use the capture first; research pages fill only what it doesn't say.", ""] : []),
     ...(j.known ? ["What the vault already says on this topic, from the reader. Use it to stay consistent; it is not a source:", w("vault", "reader", j.known), ""] : []),
     ...sourceBlocks(i, w, j.researched),
     ...(prev ? ["", "Your previous draft and the findings against it. Write a new full draft that fixes every finding:", w("draft", "previous", JSON.stringify(prev.draft, null, 2)), w("findings", "review", prev.findings.map((x) => `- ${x}`).join("\n"))] : []),
@@ -572,7 +791,7 @@ async function reviewNote(i: ComposeInput, t: Tally, j: DraftJob, d: { text: str
     ...(j.f.widenedFrom ? [`Widened from the fragment ${JSON.stringify(dataLine(j.f.widenedFrom, 120))}. Fail it ("scope") if it is more than one level broader, or leaves the fragment out.`] : []),
     `The sections of a ${j.f.view.kind} note: ${KIND_SECTIONS[j.f.view.kind].order.join(", ")}.`, "",
     "Scopes of neighbouring notes and of the capture's other notes (slug | branch | type | description | scope):",
-    w("neighbours", "vault", [...d.neighbours.map(describeNote), ...j.siblings.map((s) => dataLine(`${s.slug} | (new) | ${s.view.kind} | ${s.view.covers}`))].join("\n") || "(none)"), "",
+    w("neighbours", "vault", [...d.neighbours.map(describeNote), ...j.siblings.map((s) => dataLine(`${s.slug} | (new) | ${s.view.kind} | ${s.view.covers}`)), ...j.restsOn.map((p) => dataLine(`${p.slug} | (explanation this note rests on) | explanation | ${p.covers}`))].join("\n") || "(none)"), "",
     "Sources:", ...sourceBlocks(i, w, j.researched), "",
     "Draft note, as it will be written, with its code-rendered Sources list left out:", w("draft", j.f.slug, forReview(d.text)),
     ...(d.earlier && d.earlier.length > 0 ? ["", "This draft is a revision. The findings it was revised against:", w("findings", "earlier", d.earlier.map((x) => `- ${x}`).join("\n"))] : []),

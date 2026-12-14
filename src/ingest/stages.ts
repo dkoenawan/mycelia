@@ -6,6 +6,8 @@
 import { KIND_SECTIONS, NOTE_KINDS, type Kind } from "../know/domain/model.ts";
 
 export const MAX_TOPICS = 5;
+/** First principles one capture's how-tos may rest on (#73). */
+export const MAX_PRINCIPLES = 2;
 export const MAX_REVISIONS = 2;
 /**
  * A guard on one section's length in the model's output, not a size rule: a note is as long as its
@@ -45,6 +47,14 @@ export const PLAN_SCHEMA = {
         required: ["title", "kind", "covers", "questions"],
       },
     },
+    principles: {
+      type: "array", maxItems: MAX_PRINCIPLES,
+      items: {
+        type: "object",
+        properties: { title: str(120), covers: str(300), questions: strs(6, 200), stated: { type: "boolean" }, used_by: { type: "array", maxItems: MAX_TOPICS, items: { type: "integer", minimum: 0, maximum: MAX_TOPICS - 1 } } },
+        required: ["title", "covers", "questions", "stated", "used_by"],
+      },
+    },
     thin: { type: "boolean" },
     open_questions: strs(8, 200),
     injection_suspected: { type: "boolean" },
@@ -60,8 +70,19 @@ export interface Topic {
   /** What a coherent note on this topic must answer. */
   questions: string[];
 }
+/** A first principle one or more of the capture's how-tos rest on (#73): one shared explanation note. */
+export interface Principle {
+  title: string;
+  covers: string;
+  questions: string[];
+  /** The capture itself says something about how or why it works. */
+  stated: boolean;
+  /** Indexes of the how-to and tutorial topics that rest on it. */
+  usedBy: number[];
+}
 export interface Plan {
   topics: Topic[];
+  principles: Principle[];
   /** The material can't carry a coherent note without more (#53 researches it). */
   thin: boolean;
   openQuestions: string[];
@@ -124,8 +145,20 @@ export const PLACE_SCHEMA = {
           proposed_branch: str(120, 0),
           targets: strs(3, 200),
           neighbours: strs(5, 200),
+          fills: str(200, 0),
         },
         required: ["topic", "decision", "reason", "targets", "neighbours"],
+      },
+    },
+    principles: {
+      type: "array", maxItems: MAX_PRINCIPLES,
+      items: {
+        type: "object",
+        properties: {
+          principle: { type: "integer", minimum: 0, maximum: MAX_PRINCIPLES - 1 },
+          reason: str(300), owner: str(200, 0), addition: str(ADDITION_MAX, 0), branch: str(200, 0), proposed_branch: str(120, 0),
+        },
+        required: ["principle", "reason"],
       },
     },
     injection_suspected: { type: "boolean" },
@@ -154,9 +187,23 @@ export interface Placement {
   targets: string[];
   /** Existing resource slugs the draft should keep in view (links and scope). */
   neighbours: string[];
+  /** An explanation topic that is the note an open principle link waits for: that slug, or "". */
+  fills: string;
+}
+/** Where one planned principle's explanation is, or goes (#73). */
+export interface PrinciplePlacement {
+  principle: number;
+  reason: string;
+  /** The existing explanation that covers it, or the open principle it is, or "" for a new note. */
+  owner: string;
+  /** What the capture adds to an existing explanation, or "". */
+  addition: string;
+  branch: string;
+  proposedBranch: string;
 }
 export interface Placed {
   placements: Placement[];
+  principles: PrinciplePlacement[];
   injectionSuspected: boolean;
 }
 
@@ -170,6 +217,10 @@ export interface PlaceContext extends Nonces {
   resourceSlugs: readonly string[];
   /** Branches that exist and have a hub: "subject" and "subject/topic". */
   branches: readonly string[];
+  /** How many principles the plan named, the explanation notes that can own one, and the open principle links. */
+  principles?: number;
+  explanationSlugs?: readonly string[];
+  openPrinciples?: readonly string[];
 }
 
 // --- draft ---------------------------------------------------------------------
@@ -438,8 +489,35 @@ export function validatePlan(x: unknown, n: Nonces): Validation<Plan> {
   }
   if (typeof r.o["thin"] !== "boolean") r.bad("thin", "must be a boolean");
   const openQuestions = r.list("open_questions", 8, 200, true);
+  const principles = readPrinciples(r, n, topics);
   const inj = r.flag();
-  return done(r, () => ({ topics, thin: r.o["thin"] === true, openQuestions, injectionSuspected: inj }));
+  return done(r, () => ({ topics, principles, thin: r.o["thin"] === true, openQuestions, injectionSuspected: inj }));
+}
+
+/** Kept: those a how-to or tutorial rests on and no planned topic already is. */
+function readPrinciples(r: Reader, n: Nonces, topics: readonly Topic[]): Principle[] {
+  const raw = r.o["principles"] ?? [];
+  if (!Array.isArray(raw)) { r.bad("principles", "must be a list"); return []; }
+  if (raw.length > MAX_PRINCIPLES) r.bad("principles", `more than ${String(MAX_PRINCIPLES)}`);
+  const out: Principle[] = [];
+  raw.slice(0, MAX_PRINCIPLES).forEach((p: unknown, i) => {
+    const label = `principles[${String(i)}]`;
+    if (!p || typeof p !== "object" || Array.isArray(p)) return r.bad(label, "must be an object");
+    const o = p as Record<string, unknown>;
+    const sub = new Reader(o, n);
+    const title = sub.text(o, "title", "title", 120, { required: true, singleLine: true });
+    const covers = sub.text(o, "covers", "covers", 300, { required: true, singleLine: true });
+    const questions = sub.list("questions", 6, 200, true);
+    if (typeof o["stated"] !== "boolean") sub.bad("stated", "must be a boolean");
+    const used = o["used_by"];
+    if (!Array.isArray(used) || used.some((u) => !Number.isInteger(u) || (u as number) < 0 || (u as number) >= topics.length)) sub.bad("used_by", "must list indexes of planned topics");
+    r.problems.push(...sub.problems.map((x) => `${label}.${x}`));
+    if (sub.problems.length > 0) return;
+    const usedBy = [...new Set(used as number[])].filter((u) => topics[u]?.kind === "how-to" || topics[u]?.kind === "tutorial");
+    const taken = [...topics.map((t) => t.title), ...out.map((x) => x.title)].some((t) => slugKey(t) === slugKey(title));
+    if (usedBy.length > 0 && !taken) out.push({ title, covers, questions, stated: o["stated"] === true, usedBy });
+  });
+  return out;
 }
 
 export function validatePlace(x: unknown, c: PlaceContext): Validation<Placed> {
@@ -509,18 +587,52 @@ export function validatePlace(x: unknown, c: PlaceContext): Validation<Placed> {
         decision: DECISIONS.includes(decision as Decision) ? (decision as Decision) : "standalone", reason,
         owner: ownerSlug, addition, widenedTitle: decision === "widen" ? widenedTitle : "", widenedCovers: decision === "widen" ? widenedCovers : "",
         branch: branchName, proposedBranch: proposed, targets, neighbours,
+        fills: (c.openPrinciples ?? []).find((s) => s === o["fills"]) ?? "",
       });
       r.problems.push(...sub.problems);
     });
     const seen = placements.map((p) => p.topic).sort((a, b) => a - b);
     if (seen.length !== c.topics || seen.some((t, i) => t !== i)) r.bad("placements", `must place every topic exactly once (0 to ${String(c.topics - 1)})`);
   }
+  const principles = readPlacedPrinciples(r, c);
   const inj = r.flag();
   const fixed = c.fixedTargets;
   return done(r, () => ({
+    principles,
     placements: placements.sort((a, b) => a.topic - b.topic).map((p) => (fixed.length > 0 ? { ...p, targets: [...fixed] } : p)),
     injectionSuspected: inj,
   }));
+}
+
+function readPlacedPrinciples(r: Reader, c: PlaceContext): PrinciplePlacement[] {
+  const count = c.principles ?? 0;
+  if (count === 0) return [];
+  const raw = r.o["principles"];
+  if (!Array.isArray(raw)) { r.bad("principles", "must be a list"); return []; }
+  const owners = [...(c.explanationSlugs ?? []), ...(c.openPrinciples ?? [])];
+  const out: PrinciplePlacement[] = [];
+  raw.forEach((p: unknown, i) => {
+    const label = `principles[${String(i)}]`;
+    if (!p || typeof p !== "object" || Array.isArray(p)) return r.bad(label, "must be an object");
+    const o = p as Record<string, unknown>;
+    const sub = new Reader(o, c);
+    const at = o["principle"];
+    if (typeof at !== "number" || !Number.isInteger(at) || at < 0 || at >= count) sub.bad("principle", "must be the index of a planned principle");
+    const reason = sub.text(o, "reason", "reason", 300, { required: true, singleLine: true });
+    const owner = sub.text(o, "owner", "owner", 200, { required: false, singleLine: true });
+    const addition = sub.text(o, "addition", "addition", ADDITION_MAX, { required: false, singleLine: false });
+    const branch = sub.text(o, "branch", "branch", 200, { required: false, singleLine: true });
+    const proposedBranch = sub.text(o, "proposed_branch", "proposed_branch", 120, { required: false, singleLine: true });
+    const known = owners.find((s) => s.toLowerCase() === owner.toLowerCase());
+    if (owner !== "" && !known) sub.bad("owner", "must be an existing explanation note or an open principle");
+    const branchName = c.branches.find((b) => b.toLowerCase() === branch.toLowerCase());
+    if (branch !== "" && !branchName) sub.bad("branch", `${JSON.stringify(branch)} is not an existing branch with a hub`);
+    r.problems.push(...sub.problems.map((x) => `${label}.${x}`));
+    out.push({ principle: typeof at === "number" ? at : -1, reason, owner: known ?? "", addition, branch: branchName ?? "", proposedBranch });
+  });
+  const seen = out.map((p) => p.principle).sort((a, b) => a - b);
+  if (seen.length !== count || seen.some((x, i) => x !== i)) r.bad("principles", "must place every planned principle exactly once");
+  return out.sort((a, b) => a.principle - b.principle);
 }
 
 export function validateDraft(x: unknown, c: DraftContext): Validation<Draft> {
