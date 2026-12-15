@@ -22,7 +22,7 @@ function fixedFrontmatter(yaml: string): string[] {
   let skipping = false;
   for (const line of yaml.split("\n")) {
     const key = /^([A-Za-z_][\w-]*)\s*:/.exec(line)?.[1];
-    if (key !== undefined) skipping = (FOLD_MAY_CHANGE as readonly string[]).includes(key);
+    if (key !== undefined) skipping = key === "principles" || (FOLD_MAY_CHANGE as readonly string[]).includes(key);
     else if (skipping && !(/^\s/.test(line) || /^-(\s|$)/.test(line) || line === "")) skipping = false;
     if (!skipping) out.push(line);
   }
@@ -57,6 +57,8 @@ export function checkAdditive(original: string, folded: string): string[] {
   if (fm !== null || fixedFrontmatter(a.yaml).length !== fixedFrontmatter(b.yaml).length) {
     problems.push(`frontmatter changed beyond ${FOLD_MAY_CHANGE.join(", ")}${fm !== null ? `: ${JSON.stringify(fm)}` : ""}`);
   }
+  const now = new Set(listOf(b.yaml, "principles"));
+  if (!listOf(a.yaml, "principles").every((p) => now.has(p))) problems.push("a `principles` entry was removed");
   const missing = firstMissing(content(a.body), content(b.body));
   if (missing !== null) problems.push(`an existing line was altered, moved or removed: ${JSON.stringify(missing.slice(0, 160))}`);
   return problems;
@@ -75,10 +77,12 @@ export function setFrontmatterKey(yaml: string, key: string, value: unknown): st
 }
 
 /** The `related` slugs a note already has. */
-export function relatedOf(yaml: string): string[] {
+export const relatedOf = (yaml: string): string[] => listOf(yaml, "related");
+
+function listOf(yaml: string, key: string): string[] {
   try {
     const d: unknown = parse(yaml);
-    const r = d && typeof d === "object" ? (d as Record<string, unknown>)["related"] : undefined;
+    const r = d && typeof d === "object" ? (d as Record<string, unknown>)[key] : undefined;
     return Array.isArray(r) ? r.filter((x): x is string => typeof x === "string") : [];
   } catch {
     return [];

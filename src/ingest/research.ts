@@ -106,12 +106,13 @@ function limit(v: unknown, dflt: number, max: number): number {
 
 /**
  * Read the research config from `control/research.local.yaml` (gitignored, like every
- * `control/*.local.yaml`). Absent or unreadable gives the defaults: research on, the
+ * `control/*.local.yaml`). Absent or unreadable gives the defaults: research off (a note says
+ * only what its capture says, #73), the
  * documented limits, an empty block list. Unknown keys are ignored.
  */
 export function loadResearchConfig(root: string): ResearchConfig {
   const file = path.join(root, CONFIG_REL);
-  const cfg: ResearchConfig = { enabled: true, limits: { ...DEFAULT_LIMITS }, blocklist: [] };
+  const cfg: ResearchConfig = { enabled: false, limits: { ...DEFAULT_LIMITS }, blocklist: [] };
   if (!existsSync(file)) return cfg;
   let raw: unknown;
   try {
@@ -121,7 +122,7 @@ export function loadResearchConfig(root: string): ResearchConfig {
   }
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return cfg;
   const o = raw as Record<string, unknown>;
-  if (o["enabled"] === false) cfg.enabled = false;
+  if (o["enabled"] === true) cfg.enabled = true;
   const l = o["limits"];
   if (l && typeof l === "object" && !Array.isArray(l)) {
     const lo = l as Record<string, unknown>;

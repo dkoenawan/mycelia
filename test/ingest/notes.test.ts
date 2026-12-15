@@ -56,7 +56,7 @@ test("single topic: plan, place, draft, review in order; the note lands in its b
     assert.equal(out.kind, "ingested");
     assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "draft", "review"]);
     const note = read(v.root, "30-resources/baking/reading-ledgers.md");
-    for (const h of ["What it is", "Why it matters", "How it works", "How to apply", "Worked example", "Limits", "Related", "Sources"]) assert.ok(note.includes(`## ${h}\n`), h);
+    for (const h of ["What it is", "Why it matters", "How it works", "Limits", "Related", "Sources"]) assert.ok(note.includes(`## ${h}\n`), h);
     assert.ok(note.includes("- Original capture: [[post]]"));
     assert.ok(read(v.root, "30-resources/baking/baking.md").includes("- [[reading-ledgers]] — A guide to reading ledgers."), "hub regenerated in the same transaction");
     assert.ok(read(v.root, "20-areas/career.md").includes("- [[reading-ledgers]]"));
@@ -193,7 +193,7 @@ test("overlap lookup: the place step is shown the closest existing notes, found 
     const ctx = await makeContext(v.root, staged({ topics: [{ title: "Crumb structure in loaves", covers: "how crumb structure forms in loaves" }], places: [{ branch: "baking" }] }));
     await processItem(ctx, await only(v.root, "post.md"));
     const place = ctx.fake.requests.find((r) => r.stage === "place");
-    assert.ok(place?.userPrompt.includes("closest: bread-crumb | baking | how crumb structure forms in loaves"), place?.userPrompt);
+    assert.ok(place?.userPrompt.includes("closest: bread-crumb | baking | explanation | how crumb structure forms in loaves"), place?.userPrompt);
   } finally { v.done(); }
 });
 
@@ -232,7 +232,7 @@ test("a draft may name in leaves_out a note the reader cited, though no neighbou
   } finally { v.done(); }
 });
 
-test("too thin and research fails: the note is tried from the source and marked background; held only when even that isn't coherent", async () => {
+test("too thin and no research pages: the note is tried from the source; held only when even that doesn't pass", async () => {
   const v = vault({ "00-inbox/capture/post.md": "Toast the bun.\n" });
   try {
     const failing = { verdict: "fail" as const, findings: [{ type: "missing-content", detail: "The source says too little to teach the topic." }] };
@@ -317,35 +317,85 @@ test("hostile output: a nonce or canary in a text field fails the call; nothing 
   } finally { v.done(); }
 });
 
-test("a note that restates the source in a few lines fails the gate, and a revision that fixes it passes", async () => {
+test("a short capture makes a short note: there is no length floor, and nothing is added (#73)", async () => {
   const v = vault({ "00-inbox/capture/post.md": POST });
   try {
-    const short = { what_it_is: "It is a thing.", why_it_matters: "It matters.", how_it_works: "It works.", worked_example: "An example.", limits: "Limits." };
-    const ctx = await makeContext(v.root, staged({ places: [{ branch: "baking" }], draft: (_t, attempt) => (attempt === 0 ? short : {}) }));
+    const ctx = await makeContext(v.root, staged({ topics: [{ title: "Toasting a bun", kind: "how-to" }], places: [{ branch: "baking" }], draft: () => ({ goal: "A golden bun.", steps: "1. Grill it cut side up.", before_you_start: "A tray.", variations: "", if_it_goes_wrong: "" }) }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
-    assert.equal(out.kind, "ingested");
-    assert.deepEqual(stages(ctx.fake), ["plan", "read", "place", "draft", "draft", "review"], "the code gate failed the first draft before any review call");
-    const revise = ctx.fake.requests.filter((r) => r.stage === "draft")[1];
-    assert.ok(revise?.userPrompt.includes("restates the source instead of teaching the topic"));
-    assert.ok(revise?.userPrompt.includes("under 60 characters"));
+    assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
+    const note = read(v.root, "30-resources/baking/toasting-a-bun.md");
+    assert.ok(note.includes("kind: how-to\n"));
+    assert.deepEqual([...note.matchAll(/^## (.+)$/gm)].map((m) => m[1]), ["Goal", "Before you start", "Steps", "Related", "Sources"]);
+    assert.equal(/Added background|Open questions/.test(note), false);
+    assert.ok(ctx.fake.requests.find((r) => r.stage === "draft")?.userPrompt.includes("Type: how-to. Required sections: Goal, Steps."));
+    assert.deepEqual(problems(v.root), []);
   } finally { v.done(); }
 });
 
-test("a note that only ever restates the source is never filed: held as check-failed after two revisions, the ask keeps the findings and the last draft", async () => {
+test("a mixed capture makes one note per type on one subject, linked, not merged as an overlap (#73)", async () => {
   const v = vault({ "00-inbox/capture/post.md": POST });
   try {
-    const short = { what_it_is: "It is a thing.", why_it_matters: "It matters.", how_it_works: "It works.", worked_example: "An example.", limits: "Limits." };
-    const ctx = await makeContext(v.root, staged({ places: [{ branch: "baking" }], draft: () => short }));
+    const covers = "key login between two machines";
+    const ctx = await makeContext(v.root, staged({
+      topics: [{ title: "Key login", kind: "explanation", covers }, { title: "Set up key login", kind: "how-to", covers }, { title: "Key login settings", kind: "reference", covers }],
+      places: [{ branch: "baking" }, { branch: "baking" }, { branch: "baking" }],
+      draft: () => ({ description: covers, covers }),
+    }));
+    const out = await processItem(ctx, await only(v.root, "post.md"));
+    assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
+    assert.equal(ctx.fake.requests.filter((r) => r.stage === "draft").length, 3, "one draft each: different types don't overlap");
+    const howTo = read(v.root, "30-resources/baking/set-up-key-login.md");
+    assert.ok(howTo.includes("## Steps\n") && !howTo.includes("## How it works\n"));
+    assert.ok(howTo.includes("- [[key-login]]\n") && howTo.includes("- [[key-login-settings]]\n"), "links out to its siblings");
+    assert.ok(read(v.root, "30-resources/baking/key-login.md").includes("## How it works\n"));
+    assert.deepEqual(problems(v.root), []);
+  } finally { v.done(); }
+});
+
+test("a note that keeps failing the code gate is never filed: held as check-failed after two revisions, the ask keeps the findings and the last draft", async () => {
+  const v = vault({ "00-inbox/capture/post.md": POST });
+  try {
+    const desc = "how crumb structure forms in loaves";
+    const ctx = await makeContext(v.root, staged({ topics: [{ title: "Bread crumb structure", covers: desc }], places: [{ branch: "baking" }], draft: () => ({ description: desc, covers: desc }) }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "held");
-    assert.deepEqual(ctx.fake.requests.filter((r) => r.stage === "draft").length, 3);
+    assert.equal(ctx.fake.requests.filter((r) => r.stage === "draft").length, 3);
     assert.equal(ctx.fake.requests.some((r) => r.stage === "review"), false);
-    assert.equal(existsSync(path.join(v.root, "30-resources/baking/designing-agentic-workflows.md")), false);
+    assert.equal(existsSync(path.join(v.root, "30-resources/baking/bread-crumb-structure.md")), false);
     const ask = read(v.root, out.kind === "held" ? out.ask : "");
     assert.match(ask, /ingest_reason: check-failed/);
-    assert.match(ask, /Last findings:\n\n- `standard \(substance\): "What it is" is under 60 characters/);
-    assert.match(ask, /## Last drafts\n[\s\S]*### designing-agentic-workflows\n\n````markdown\n---\nname: designing-agentic-workflows[\s\S]*It is a thing\.[\s\S]*\n````\n$/);
-    assert.ok(ctx.ledger.itemRecords("post.md")[0]?.findings?.some((f) => f.includes("under 60 characters")), "the ledger carries the findings");
+    assert.match(ask, /Last findings:\n\n- `standard \(overlap\)/);
+    assert.match(ask, /## Last drafts\n[\s\S]*### bread-crumb-structure\n\n````markdown\n---\nname: bread-crumb-structure[\s\S]*\n````\n$/);
+    assert.ok(ctx.ledger.itemRecords("post.md")[0]?.findings?.some((f) => f.includes("overlap")), "the ledger carries the findings");
+  } finally { v.done(); }
+});
+
+test("a fold into a note of another type becomes its own note beside it (#73)", async () => {
+  const v = vault({ "00-inbox/capture/post.md": POST });
+  try {
+    const before = read(v.root, OWNER);
+    const ctx = await makeContext(v.root, staged({ topics: [{ title: "Hydrating a dough", kind: "how-to" }], places: [FOLD_PLACE] }));
+    const out = await processItem(ctx, await only(v.root, "post.md"));
+    assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
+    assert.equal(ctx.fake.requests.some((r) => r.stage === "fold"), false);
+    assert.equal(read(v.root, OWNER), before, "the explanation is untouched");
+    assert.ok(read(v.root, "30-resources/baking/hydrating-a-dough.md").includes("- [[bread-crumb]]"));
+    assert.equal(ctx.ledger.itemRecords("post.md")[0]?.scopes?.[0]?.decision, "standalone");
+    assert.deepEqual(problems(v.root), []);
+  } finally { v.done(); }
+});
+
+test("a fold that adds another type's section is refused by code, and a corrected one lands (#73)", async () => {
+  const v = vault({ "00-inbox/capture/post.md": POST });
+  try {
+    const ctx = await makeContext(v.root, staged({
+      topics: [{ title: "Crumb and hydration" }], places: [FOLD_PLACE],
+      fold: (note, attempt) => (attempt === 0 ? { body: `${splitBody(note)}\n## Steps\n\n1. Add water.\n` } : {}),
+    }));
+    const out = await processItem(ctx, await only(v.root, "post.md"));
+    assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
+    assert.ok(ctx.fake.requests.filter((r) => r.stage === "fold")[1]?.userPrompt.includes("not an explanation section"));
+    assert.equal(read(v.root, OWNER).includes("## Steps"), false);
   } finally { v.done(); }
 });
 
@@ -402,7 +452,7 @@ test("the review is a separate call that sees the source, the draft and neighbou
     assert.ok(review);
     assert.ok(review.userPrompt.includes('source="capture"'));
     assert.ok(review.userPrompt.includes("## What it is"));
-    assert.ok(review.userPrompt.includes("bread-crumb | baking | how crumb structure forms in loaves | scope: Covers crumb. Leaves out shaping."));
+    assert.ok(review.userPrompt.includes("bread-crumb | baking | explanation | how crumb structure forms in loaves | scope: Covers crumb. Leaves out shaping."));
     assert.notEqual(review.systemPrompt, ctx.fake.requests.find((r) => r.stage === "draft")?.systemPrompt);
   } finally { v.done(); }
 });
@@ -641,7 +691,7 @@ test("fold: a long addition is folded in on its merits; there is no token budget
   try {
     const ctx = await makeContext(v.root, staged({
       topics: [{ title: "Crumb and hydration" }], places: [FOLD_PLACE],
-      fold: (note) => ({ body: `${splitBody(note)}\n## Added\n\n${prose("a very long addition", 10_400)}\n` }),
+      fold: (note) => ({ body: splitBody(note).replace("## Sources", `### Added\n\n${prose("a very long addition", 10_400)}\n\n## Sources`) }),
     }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested");
@@ -772,20 +822,15 @@ test("research: hostile page text stays data (defanged, wrapped) and can't write
   } finally { v.done(); }
 });
 
-test("research fails: the note is written from the source and marked background, with the open questions listed", async () => {
+test("thin with no research pages: a short note from the capture alone, no background and no open questions (#73)", async () => {
   const v = vault({ "00-inbox/capture/post.md": "Toast the bun.\n" });
   try {
     const research = new FakeResearch(null);
-    const ctx = await makeContext(v.root, staged({
-      thin: true, topics: [{ title: "Toasting a bun" }], places: [{ branch: "baking" }],
-      draft: () => ({ background: ["Toasting browns the cut face of a bun."], open_questions: ["How long should a bun toast?"] }),
-    }), { research });
+    const ctx = await makeContext(v.root, staged({ thin: true, topics: [{ title: "Toasting a bun" }], places: [{ branch: "baking" }] }), { research });
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
     const note = read(v.root, "30-resources/baking/toasting-a-bun.md");
-    assert.ok(note.includes("- Added background, not from the source: Toasting browns the cut face of a bun."));
-    assert.ok(note.includes("## Open questions\n\n- How long should a bun toast?\n"));
-    assert.ok(ctx.fake.requests.find((r) => r.stage === "draft")?.userPrompt.includes("Research found nothing usable"));
+    assert.equal(/Added background|Open questions/.test(note), false);
     assert.equal(ctx.ledger.itemRecords("post.md")[0]?.research?.pages, 0);
     assert.deepEqual(problems(v.root), []);
   } finally { v.done(); }

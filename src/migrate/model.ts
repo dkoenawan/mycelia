@@ -41,6 +41,8 @@ export interface PlanEntry {
    * Delete one to stop it being sent; an empty list means no search at all.
    */
   questions?: string[];
+  /** `questions` is empty only because research was off when the plan was made. */
+  research_off?: boolean;
   /** How many proposed questions the screen dropped (email, path, address, blocked term). */
   questions_dropped?: number;
 }
@@ -156,6 +158,7 @@ export function parsePlan(text: string, existingFolders: ReadonlySet<string>): P
       else problems.push(`${label}: \`questions\` must be a list of at most 12 strings`);
     }
     if (typeof e["questions_dropped"] === "number") entry.questions_dropped = e["questions_dropped"];
+    if (e["research_off"] === true) entry.research_off = true;
     if (needsQuestions(entry) && entry.questions === undefined) problems.push(`${label}: \`questions\` is missing; the note itself is the source, so say what may be searched (an empty list sends nothing). Re-run \`plan\` to fill it`);
     entries.push(entry);
   }

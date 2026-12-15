@@ -2,7 +2,7 @@
 // index and a link resolver, returns findings. Report only, it changes nothing.
 import { parseWikilinks, stripCode } from "../../ingest/vault.ts";
 import {
-  HUB_END, HUB_SECTIONS, HUB_START, MAX_L2_NOTES, NOTE_KINDS, NOTE_TYPES, OPTIONAL_SECTIONS, OVERLAP_THRESHOLD, REQUIRED_FIELDS, RESOURCE_SECTIONS,
+  asKind, CODE_SECTIONS, HUB_END, HUB_SECTIONS, HUB_START, KIND_SECTIONS, MAX_L2_NOTES, NOTE_KINDS, NOTE_TYPES, OVERLAP_THRESHOLD, principlesOf, REQUIRED_FIELDS,
   type Finding, type FindingCode, type KnowIndex, type KnowNote,
 } from "../domain/model.ts";
 
@@ -22,7 +22,7 @@ function aliasesOf(n: KnowNote): string[] {
 function headings(body: string): Set<string> {
   const out = new Set<string>();
   for (const line of stripCode(body).split("\n")) {
-    const m = /^#{2,6}\s+(.+?)\s*#*\s*$/.exec(line);
+    const m = /^##\s+(.+?)\s*#*\s*$/.exec(line);
     if (m?.[1]) out.add(m[1].toLowerCase());
   }
   return out;
@@ -41,11 +41,42 @@ export function words(n: KnowNote): Set<string> {
   return new Set(text.split(/[^a-z0-9]+/).filter((w) => w.length >= 3 && !STOP.has(w)));
 }
 
+/** Two notes of different types on one subject (the how-to and its explanation) are not one topic (#73). */
+export function typesDiffer(a: KnowNote, b: KnowNote): boolean {
+  // `concept` is what `explanation` was called before the types.
+  const typeOf = (n: KnowNote): string | null => (n.fm?.["kind"] === "concept" ? "explanation" : asKind(n.fm?.["kind"]));
+  const x = typeOf(a);
+  const y = typeOf(b);
+  return x !== null && y !== null && x !== y;
+}
+
 export function similarity(a: ReadonlySet<string>, b: ReadonlySet<string>): number {
   if (a.size === 0 || b.size === 0) return 0;
   let shared = 0;
   for (const w of a) if (b.has(w)) shared++;
   return shared / (a.size + b.size - shared);
+}
+
+const quoted = (items: readonly string[]): string => items.map((s) => `"${s}"`).join(", ");
+
+/** A hub's sections and markers; a resource note's own type's sections and no others. An untyped note has only the frontmatter finding. */
+function checkSections(n: KnowNote, add: (code: FindingCode, p: string, msg: string) => void): void {
+  const have = headings(n.body);
+  const missingFrom = (required: readonly string[]): void => {
+    const missing = required.map((s) => s.toLowerCase()).filter((s) => !have.has(s));
+    if (missing.length > 0) add("sections", n.path, `missing section${missing.length === 1 ? "" : "s"}: ${quoted(missing)}`);
+  };
+  if (isHub(n)) {
+    missingFrom(HUB_SECTIONS);
+    if (!(n.body.includes(HUB_START) && n.body.indexOf(HUB_END) > n.body.indexOf(HUB_START))) add("sections", n.path, `hub is missing its generated-children markers (${HUB_START} … ${HUB_END})`);
+    return;
+  }
+  const kind = asKind(n.fm?.["kind"]);
+  if (str(n.fm?.["type"]) !== "resource" || !kind) return;
+  missingFrom([...KIND_SECTIONS[kind].required, ...CODE_SECTIONS.required]);
+  const allowed = new Set([...KIND_SECTIONS[kind].order, ...CODE_SECTIONS.required, ...CODE_SECTIONS.optional].map((s) => s.toLowerCase()));
+  const foreign = [...have].filter((s) => !allowed.has(s));
+  if (foreign.length > 0) add("sections", n.path, `not ${kind === "explanation" ? "an" : "a"} ${kind} section: ${quoted(foreign)} (another type's content belongs in its own note)`);
 }
 
 function checkNote(n: KnowNote, deps: CheckDeps, byName: Map<string, KnowNote[]>, add: (code: FindingCode, p: string, msg: string) => void): void {
@@ -65,27 +96,23 @@ function checkNote(n: KnowNote, deps: CheckDeps, byName: Map<string, KnowNote[]>
       else if (!deps.resolves(r)) add("related", n.path, `related slug "${r}" doesn't resolve to a note`);
     }
     const kind = str(fm["kind"]);
-    if (kind !== "" && !(NOTE_KINDS as readonly string[]).includes(kind)) add("frontmatter", n.path, `unknown kind "${kind}" (use ${NOTE_KINDS.join(", ")})`);
+    if (kind !== "" && !asKind(kind)) add("frontmatter", n.path, `unknown kind "${kind}" (use ${NOTE_KINDS.join(", ")})`);
+    else if (kind === "" && type === "resource") add("frontmatter", n.path, `missing field \`kind\` (${NOTE_KINDS.join(", ")})`);
     const al = fm["aliases"];
     if (al !== undefined && !(Array.isArray(al) && al.every((r) => typeof r === "string"))) add("frontmatter", n.path, "`aliases` must be a list of strings");
   }
 
-  const hub = isHub(n);
-  const have = headings(n.body);
-  const kind = str(fm?.["kind"]) as (typeof NOTE_KINDS)[number];
-  const optional: readonly string[] = (NOTE_KINDS as readonly string[]).includes(kind) ? OPTIONAL_SECTIONS[kind] : [];
-  const required = hub ? HUB_SECTIONS : str(fm?.["type"]) === "resource" ? RESOURCE_SECTIONS.filter((s) => !optional.includes(s)) : [];
-  const missing = required.filter((s) => !have.has(s));
-  if (missing.length > 0) add("sections", n.path, `missing section${missing.length === 1 ? "" : "s"}: ${missing.map((s) => `"${s}"`).join(", ")}`);
-  if (hub && !(n.body.includes(HUB_START) && n.body.indexOf(HUB_END) > n.body.indexOf(HUB_START))) add("sections", n.path, `hub is missing its generated-children markers (${HUB_START} … ${HUB_END})`);
+  checkSections(n, add);
 
   const l1 = n.folders[0];
   const seen = new Set<string>();
+  // A declared principle's note may not be written yet: that link marks something worth writing (#73).
+  const open = new Set(principlesOf(fm).map((p) => p.toLowerCase()));
   for (const l of parseWikilinks(n.body)) {
     if (l.embed || seen.has(l.target.toLowerCase())) continue;
     seen.add(l.target.toLowerCase());
     if (!deps.resolves(l.target)) {
-      add("link", n.path, `[[${l.target}]] doesn't resolve to a note`);
+      if (!open.has(l.target.toLowerCase())) add("link", n.path, `[[${l.target}]] doesn't resolve to a note`);
       continue;
     }
     const slug = (l.target.split("/").pop() ?? l.target).replace(/\.md$/i, "").toLowerCase();
@@ -124,8 +151,11 @@ export function checkIndex(index: KnowIndex, deps: CheckDeps): Finding[] {
   const sets = cands.map(words);
   for (let i = 0; i < cands.length; i++) {
     for (let j = i + 1; j < cands.length; j++) {
+      const a = cands[i];
+      const b = cands[j];
+      if (!a || !b || typesDiffer(a, b)) continue;
       const s = similarity(sets[i] ?? new Set(), sets[j] ?? new Set());
-      if (s >= OVERLAP_THRESHOLD) add("overlap", cands[i]?.path ?? "", `likely overlaps ${cands[j]?.path ?? ""} (similarity ${s.toFixed(2)} ≥ ${OVERLAP_THRESHOLD}); one of them should own the topic`);
+      if (s >= OVERLAP_THRESHOLD) add("overlap", a.path, `likely overlaps ${b.path} (similarity ${s.toFixed(2)} ≥ ${OVERLAP_THRESHOLD}); one of them should own the topic`);
     }
   }
 

@@ -13,20 +13,21 @@ code before it is used (`src/ingest/stages.ts`). The orchestration is `src/inges
 
 | # | Step | Who | Sees | Output |
 |---|---|---|---|---|
-| 1 | **Plan** | model, no tools | the capture and fetched pages only | One to five topics, each with a title, a scope and the questions a coherent note must answer. Says whether the material is too thin |
-| 2 | **Research** (thin only) | code, with a **search** call that has only web search | screened questions, nothing else | Page URLs; the guarded fetcher reads them. Falls back to the source and marked background |
+| 1 | **Plan** | model, no tools | the capture and fetched pages only | One to five notes, each one topic of one **type** (tutorial, how-to, reference, explanation), with a title, a scope and the questions it answers. Says whether the material is thin |
+| 2 | **Research** (thin only, **off by default**) | code, with a **search** call that has only web search | screened questions, nothing else | Page URLs; the guarded fetcher reads them |
 | 3 | **Overlap** | code | the vault index | For each topic, the closest existing notes (the `know find` ranking) |
 | 3b | **Read** | model, only the know reader's tools, its own context | the vault, one question per topic | A cited answer of at most 1,200 characters per topic: what the vault says, and which notes own the topic and its neighbours ([know-reader](know-reader.md)) |
-| 4 | **Place** | model, **no tools** | the reader's answers, the branch list, the closest notes | Per topic: **standalone, fold or widen** with a one-line reason, a kind, an existing branch (or none), up to three areas or projects, up to five neighbouring notes |
-| 5a | **Draft** (standalone, widen) | model, **no tools** | the capture, the reader's answer on its topic, the neighbours' and siblings' scopes, the branch, research pages | A full note: description, scope, six sections, aliases, every claim added beyond the source, open questions |
+| 4 | **Place** | model, **no tools** | the reader's answers, the branch list, the closest notes | Per topic: **standalone, fold or widen** with a one-line reason, an existing branch (or none), up to three areas or projects, up to five neighbouring notes |
+| 4b | **Principles** | code, research, draft, review | per principle the how-tos rest on | Explanation reused, written, or left as an open link ([below](#shared-principles)) |
+| 5a | **Draft** (standalone, widen) | model, **no tools** | the capture, the reader's answer on its topic, the neighbours' and siblings' scopes, the branch, research pages | A note of its type: description, scope, that type's sections only, aliases |
 | 5b | **Fold** (fold) | model, **no tools** | the owner note whole (read by code), the capture, research pages | The owner's whole body with the new lines added, contradictions, a scope and `related` |
-| 6 | **Gate** | code | the rendered note, or the folded note | `know check` (for a fold, only what it adds), plus a substance floor for new notes; the additive check for folds |
-| 7 | **Review** | model, **no tools**, a separate call | the source, the draft or the added lines, neighbours' scopes | Findings against the standard: unsupported claims, missing content, reliance on the source, overlap, contradiction, scope |
+| 6 | **Gate** | code | the rendered note, or the folded note | `know check`, which holds each note to its type's sections (for a fold, only what it adds); the additive check for folds. No length floor |
+| 7 | **Review** | model, **no tools**, a separate call | the source, the draft or the added lines, neighbours' scopes | Findings against the standard: unsupported claims, missing content, mixed types, reliance on the source, overlap, contradiction, scope |
 | 8 | **Revise** | model | the draft and its findings | A new full draft or body. At most twice |
 
 A capture's new notes are drafted and checked **as one set** (#66): each draft is gated on its own
 against the vault, then the set is checked together. When two siblings overlap (`know check`'s
-overlap rule), the broader one is revised with the other's scope as its boundary, and both if the
+overlap rule, which never pairs two different types), the broader one is revised with the other's scope as its boundary, and both if the
 same pair overlaps again. A note that passed review stays passed unless the set check reopens it.
 Nothing is accepted until every note of the set passes, and the two revisions are the set's.
 Folds run per owner after the set.
@@ -34,6 +35,29 @@ Folds run per owner after the set.
 Only the read stage sees the vault, and only through the know tools; only the search stage sees
 the web (ADR-0006 amendment, ADR-0011 amendment). Each call's access is one value checked against
 a stage table, so no call can have both. Every other call has no tools.
+
+## Shared principles
+
+The plan step names up to two first principles the capture's how-tos or tutorials rest on, apart
+from its topics. Each gets one explanation note, handled before the how-tos are drafted so they
+leave the reasons to it (#73).
+
+1. **Reuse first.** The reader is asked which explanation covers it, and place may name that
+   note, or an open link another note already declares. Code also reuses an explanation whose
+   slug is the principle's name. Only what the capture newly says is folded in, by the fold rules.
+2. **Otherwise write it**, from the capture, then from research when research is on (thin or
+   not; one topic's limits). A capture that says nothing about it, with no pages, gets no note.
+3. **Otherwise an open link.** The how-to still declares and links the slug. A later capture that
+   writes the note lists every how-to that waited for it; a how-to in another L1 branch has its
+   open `[[slug]]` moved to `related:`.
+
+The explanation is drafted, gated and reviewed on its own, so it never holds or fails the capture.
+If it doesn't pass, the link stays open, and when the capture had something to say a
+`principle` ask carries the findings. Links are written by code (`src/ingest/principles.ts`). An
+existing note that only gains a link is not archived; the post-apply check verifies its exact text.
+Research pages for a principle are listed only on its explanation. The ledger records each
+principle's `outcome` and the `linked` notes. A migration writes no links into other notes: a
+principle the old note explains becomes its own explanation note.
 
 ## Rules the code enforces
 
@@ -45,6 +69,8 @@ a stage table, so no call can have both. Every other call has no tools.
   fragment as part of it, one level up only ("toasting a bun" becomes "toasting and finishing
   bread", never "cooking"). The widened title may not be an existing note's; code refuses it, and
   the reviewer fails a note that is wider than one level or drops the fragment.
+- **A fold stays within one type (#73).** A `fold` into a note of another type is turned by code
+  into its own note beside that one, linked to it.
 - **A fold is additive.** The model returns the owner's body; **code builds the frontmatter**
   (only `updated`, `scope` and `related` change), checks that every existing line survives
   unchanged and in order (blank lines aside), sanitises each added line (no links, HTML or
@@ -56,13 +82,18 @@ a stage table, so no call can have both. Every other call has no tools.
   a **contradiction** (from the fold call or the reviewer), a feedback owner, a second fold into the same owner, or a fold that failed
   the check or review after two revisions (**overlap**). Each is
   `00-inbox/<date>-ask-<kind>-<owner>.md` and holds what to decide.
-- **Never a lite note.** The gate fails a note whose sections hold fewer than 1,200 characters
-  in all, or any section under 60. After the first draft and two revisions still failing, the
-  capture is held with an ask carrying the last findings and the last draft of each note that
-  didn't pass, and the ledger record carries the findings. The reason is `check-failed` when only
-  the code gate failed (`know check`, the substance floor, a sibling overlap) and `review-failed`
-  when a review did. A note is as long as its topic needs: there is no token budget.
-- **Too thin: research.** If the plan says the material can't carry a coherent note, code
+- **A note says what its capture says (#73).** The drafter and fold add no background, inferred
+  step or invented example, and keep the capture's own context. A short capture makes a short
+  note: there is no length floor and no token budget. After the first draft and two revisions
+  still failing, the capture is held with an ask carrying the last findings and the last draft of
+  each note that didn't pass, and the ledger record carries the findings. The reason is
+  `check-failed` when only the code gate failed (`know check`, a sibling overlap) and
+  `review-failed` when a review did.
+- **Atomic, without over-splitting.** Material that mixes types makes one note per type, where
+  each can be looked up on its own. A small variation is a line in one note
+  ([note-format.md](note-format.md#atomic-notes)).
+- **Research is off by default (#73).** With `enabled: true` in the config, a capture the plan
+  marks thin is researched (as is a new [principle explanation](#shared-principles)): code
   researches it (`src/ingest/research.ts`), per topic:
   1. Each question is **screened** first. One with an email address, an IP address, a URL with
      credentials, a filesystem path or a term of the block list is dropped and logged by reason
@@ -75,12 +106,11 @@ a stage table, so no call can have both. Every other call has no tools.
      `## Sources`. Anything contested needs two reliable sources, and disagreement between
      sources is stated (draft and review prompts).
   Limits and the block list are in `control/research.local.yaml`
-  ([example](../../control/research.example.yaml)); absent means the defaults, and
-  `enabled: false` turns research off.
-- **Research fails.** If nothing usable comes back (no search tool, nothing found, switched off),
-  the note is written from the source and marked background, with the plan's open questions
-  listed in `## Open questions`. The capture is **held** (`ingest_reason: thin`, listing the
-  questions) only when even that note fails review after two revisions.
+  ([example](../../control/research.example.yaml)); absent means the defaults, with
+  research off.
+- **Thin, with no research pages** (the default). The note is written from the capture alone and
+  is short. The capture is **held** (`ingest_reason: thin`, listing the plan's questions) only
+  when even that note fails review after two revisions.
 - **Placement.** The model picks an existing L1 or L2 branch that has a hub with its markers;
   code validates it. It never creates a folder. Nothing suitable: the note is filed unfiled in
   `30-resources/` and one ask proposes a branch (`00-inbox/<date>-ask-branch-<slug>.md`).
@@ -89,12 +119,13 @@ a stage table, so no call can have both. Every other call has no tools.
   `related:`. Model text can't add a live wikilink, heading or URL (the sanitiser).
 - **Areas and projects** are linked as before, but a capture with none is still written when it
   has a place in the resource tree.
-- **Traceable.** Claims the source doesn't carry are listed by the draft as background and
-  rendered in `## Sources` as "Added background, not from the source".
+- **Traceable.** `## Sources` lists the capture and any research pages the note was written
+  from.
 - **Hubs.** `know hubs` runs for the touched branch in the same transaction: only the generated
   list between the markers changes.
-- **Kinds.** The model picks `concept`, `how-to` or `reference`. The kind decides which sections
-  may be dropped (note-format.md, Kinds).
+- **Types.** The plan step picks each note's `kind`. The draft schema holds only that type's
+  sections, so another type's section can't be written
+  ([note-format.md](note-format.md#types-and-their-sections)).
 
 ## One transaction
 
@@ -146,8 +177,8 @@ The web-search route is the Claude Code provider's `WebSearch` tool, offered alo
 call (`WEB_TOOLS` in `src/ingest/agent/claude-code.ts`) and capped at one search per call by the
 tool-policy hook. It has **not** been run against a live model: this was built unattended with no
 model access, so tests use the fake provider. If the search call can't run (the tool is missing or
-refused), it fails as an item error, research returns nothing, and the capture falls back to the
-URLs it already carries plus marked background. The guard that no call has both tool sets is a
+refused), it fails as an item error, research returns nothing, and the note is written from the
+capture alone. The guard that no call has both tool sets is a
 code check, not a provider setting, so it holds either way.
 
-Origin: #52, #53, #54, #61
+Origin: #52, #53, #54, #61, #73

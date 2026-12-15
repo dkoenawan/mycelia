@@ -15,8 +15,8 @@ const CAPTURE = "Pasted text about planning agent workflows in small verified st
 export function fullNote(name: string, desc: string, scope: string, o: { area?: boolean } = {}): string {
   const sec = (h: string): string => `## ${h}\n\n${prose(`${name} ${h}`, 260)}\n`;
   return [
-    "---", `name: ${name}`, `description: ${desc}`, "type: resource", "kind: concept", "created: 2026-09-01", "updated: 2026-09-01", `scope: ${scope}`, "---", "",
-    ...["What it is", "Why it matters", "How it works", "Worked example", "Limits"].map(sec), ...(o.area === false ? [] : ["## Related\n\n- [[career]]\n"]), "## Sources\n\n- Pasted by hand.\n",
+    "---", `name: ${name}`, `description: ${desc}`, "type: resource", "kind: explanation", "created: 2026-09-01", "updated: 2026-09-01", `scope: ${scope}`, "---", "",
+    ...["What it is", "Why it matters", "How it works", "Limits"].map(sec), ...(o.area === false ? [] : ["## Related\n\n- [[career]]\n"]), "## Sources\n\n- Pasted by hand.\n",
   ].join("\n");
 }
 
@@ -30,6 +30,7 @@ export function flatVault(): TempVault {
   return tempVault({
     "20-areas/career.md": BOOTSTRAP_AREA("career", "Work and career"),
     "20-areas/README.md": "readme",
+    "control/research.local.yaml": "enabled: true\n", // off by default (#73); the question tests need it on
     "30-resources/baking/baking.md": "---\nname: baking\ndescription: Hub for baking.\ntype: hub\ncreated: 2026-09-01\nupdated: 2026-09-01\nscope: Covers baking. Leaves out cooking.\n---\n\n## Scope\n\nCovers baking.\n\n## Children\n\n<!-- know:children:start -->\n<!-- know:children:end -->\n\n## Known gaps\n\nNone.\n",
     "30-resources/baking/loaf-shaping.md": fullNote("loaf-shaping", "how a loaf is shaped before baking", "Covers loaf shaping. Leaves out crumb.", { area: false }),
     "40-archive/capture/agentic-post.md": CAPTURE,

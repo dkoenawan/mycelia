@@ -3,8 +3,11 @@
 // hand-written validator that decides (DES-012). Any violation fails the call.
 // Model text is data until a validator has accepted it; the renderer sanitises
 // it again before it reaches a note.
+import { KIND_SECTIONS, NOTE_KINDS, type Kind } from "../know/domain/model.ts";
 
 export const MAX_TOPICS = 5;
+/** First principles one capture's how-tos may rest on (#73). */
+export const MAX_PRINCIPLES = 2;
 export const MAX_REVISIONS = 2;
 /**
  * A guard on one section's length in the model's output, not a size rule: a note is as long as its
@@ -13,26 +16,10 @@ export const MAX_REVISIONS = 2;
 export const SECTION_MAX = 8000;
 export const ADDITION_MAX = 2000;
 
-export type Kind = "concept" | "how-to" | "reference";
-export const KINDS: readonly Kind[] = ["concept", "how-to", "reference"];
+export type { Kind };
 
-/** Section fields of a draft, in note order, with the heading each renders under. */
-export const SECTION_FIELDS = [
-  ["what_it_is", "What it is"],
-  ["why_it_matters", "Why it matters"],
-  ["how_it_works", "How it works"],
-  ["how_to_apply", "How to apply"],
-  ["worked_example", "Worked example"],
-  ["limits", "Limits"],
-] as const;
-export type SectionField = (typeof SECTION_FIELDS)[number][0];
-
-/** Fields a kind may leave out (the same table `know check` applies; src/know/domain/model.ts). */
-export const OPTIONAL_FIELDS: Record<Kind, readonly SectionField[]> = {
-  "how-to": [],
-  concept: ["how_to_apply"],
-  reference: ["how_it_works", "how_to_apply"],
-};
+/** The draft field that fills a section: "What it is" is `what_it_is`. */
+export const fieldOf = (heading: string): string => heading.toLowerCase().replace(/ /g, "_");
 
 export interface Nonces {
   canary: string;
@@ -56,8 +43,16 @@ export const PLAN_SCHEMA = {
       type: "array", minItems: 1, maxItems: MAX_TOPICS,
       items: {
         type: "object",
-        properties: { title: str(120), covers: str(300), questions: strs(6, 200) },
-        required: ["title", "covers", "questions"],
+        properties: { title: str(120), kind: { type: "string", enum: [...NOTE_KINDS] }, covers: str(300), questions: strs(6, 200) },
+        required: ["title", "kind", "covers", "questions"],
+      },
+    },
+    principles: {
+      type: "array", maxItems: MAX_PRINCIPLES,
+      items: {
+        type: "object",
+        properties: { title: str(120), covers: str(300), questions: strs(6, 200), stated: { type: "boolean" }, used_by: { type: "array", maxItems: MAX_TOPICS, items: { type: "integer", minimum: 0, maximum: MAX_TOPICS - 1 } } },
+        required: ["title", "covers", "questions", "stated", "used_by"],
       },
     },
     thin: { type: "boolean" },
@@ -69,12 +64,25 @@ export const PLAN_SCHEMA = {
 
 export interface Topic {
   title: string;
+  /** The one Diátaxis type of this topic's note (#73). */
+  kind: Kind;
   covers: string;
   /** What a coherent note on this topic must answer. */
   questions: string[];
 }
+/** A first principle one or more of the capture's how-tos rest on (#73): one shared explanation note. */
+export interface Principle {
+  title: string;
+  covers: string;
+  questions: string[];
+  /** The capture itself says something about how or why it works. */
+  stated: boolean;
+  /** Indexes of the how-to and tutorial topics that rest on it. */
+  usedBy: number[];
+}
 export interface Plan {
   topics: Topic[];
+  principles: Principle[];
   /** The material can't carry a coherent note without more (#53 researches it). */
   thin: boolean;
   openQuestions: string[];
@@ -133,13 +141,24 @@ export const PLACE_SCHEMA = {
           addition: str(ADDITION_MAX, 0),
           widened_title: str(120, 0),
           widened_covers: str(300, 0),
-          kind: { type: "string", enum: [...KINDS] },
           branch: str(200, 0),
           proposed_branch: str(120, 0),
           targets: strs(3, 200),
           neighbours: strs(5, 200),
+          fills: str(200, 0),
         },
-        required: ["topic", "decision", "reason", "kind", "targets", "neighbours"],
+        required: ["topic", "decision", "reason", "targets", "neighbours"],
+      },
+    },
+    principles: {
+      type: "array", maxItems: MAX_PRINCIPLES,
+      items: {
+        type: "object",
+        properties: {
+          principle: { type: "integer", minimum: 0, maximum: MAX_PRINCIPLES - 1 },
+          reason: str(300), owner: str(200, 0), addition: str(ADDITION_MAX, 0), branch: str(200, 0), proposed_branch: str(120, 0),
+        },
+        required: ["principle", "reason"],
       },
     },
     injection_suspected: { type: "boolean" },
@@ -160,7 +179,6 @@ export interface Placement {
   widenedTitle: string;
   /** widen: what the broader note covers. */
   widenedCovers: string;
-  kind: Kind;
   /** standalone and widen: an existing branch ("subject" or "subject/topic"), or "" when none fits. */
   branch: string;
   /** No branch: a name for the branch the operator might create. */
@@ -169,9 +187,23 @@ export interface Placement {
   targets: string[];
   /** Existing resource slugs the draft should keep in view (links and scope). */
   neighbours: string[];
+  /** An explanation topic that is the note an open principle link waits for: that slug, or "". */
+  fills: string;
+}
+/** Where one planned principle's explanation is, or goes (#73). */
+export interface PrinciplePlacement {
+  principle: number;
+  reason: string;
+  /** The existing explanation that covers it, or the open principle it is, or "" for a new note. */
+  owner: string;
+  /** What the capture adds to an existing explanation, or "". */
+  addition: string;
+  branch: string;
+  proposedBranch: string;
 }
 export interface Placed {
   placements: Placement[];
+  principles: PrinciplePlacement[];
   injectionSuspected: boolean;
 }
 
@@ -185,41 +217,43 @@ export interface PlaceContext extends Nonces {
   resourceSlugs: readonly string[];
   /** Branches that exist and have a hub: "subject" and "subject/topic". */
   branches: readonly string[];
+  /** How many principles the plan named, the explanation notes that can own one, and the open principle links. */
+  principles?: number;
+  explanationSlugs?: readonly string[];
+  openPrinciples?: readonly string[];
 }
 
 // --- draft ---------------------------------------------------------------------
 
-const sectionProps = Object.fromEntries(SECTION_FIELDS.map(([f]) => [f, str(SECTION_MAX, 0)]));
-
-export const DRAFT_SCHEMA = {
-  type: "object",
-  properties: {
-    canary: CANARY,
-    description: str(200),
-    covers: str(300),
-    leaves_out: {
-      type: "array", maxItems: 5,
-      items: { type: "object", properties: { slug: str(200), what: str(150) }, required: ["slug", "what"] },
-    },
-    aliases: strs(3, 80),
-    ...sectionProps,
-    /** Claims the note adds that its sources don't carry, each one line. */
-    background: strs(6, 300),
-    /** What the sources leave unanswered, when research failed or the capture is thin. */
-    open_questions: strs(6, 200),
-    injection_suspected: { type: "boolean" },
+const DRAFT_FIELDS = {
+  canary: CANARY,
+  description: str(200),
+  covers: str(300),
+  leaves_out: {
+    type: "array", maxItems: 5,
+    items: { type: "object", properties: { slug: str(200), what: str(150) }, required: ["slug", "what"] },
   },
-  required: ["canary", "description", "covers", "leaves_out", "aliases", "background", "open_questions", ...SECTION_FIELDS.map(([f]) => f)],
+  aliases: strs(3, 80),
+  injection_suspected: { type: "boolean" },
 } as const;
+
+/** A draft's schema holds its type's sections and no others, so another type's section can't be written (#73). */
+export function draftSchema(kind: Kind): Record<string, unknown> {
+  const fields = KIND_SECTIONS[kind].order.map(fieldOf);
+  return {
+    type: "object",
+    properties: { ...DRAFT_FIELDS, ...Object.fromEntries(fields.map((f) => [f, str(SECTION_MAX, 0)])) },
+    required: ["canary", "description", "covers", "leaves_out", "aliases", ...fields],
+  };
+}
 
 export interface Draft {
   description: string;
   covers: string;
   leavesOut: { slug: string; what: string }[];
   aliases: string[];
-  sections: Partial<Record<SectionField, string>>;
-  background: string[];
-  openQuestions: string[];
+  /** By heading, only the sections that have text. */
+  sections: Partial<Record<string, string>>;
   injectionSuspected: boolean;
 }
 
@@ -231,7 +265,7 @@ export interface DraftContext extends Nonces {
 
 // --- review: a separate call --------------------------------------------------
 
-export const FINDING_TYPES = ["unsupported-claim", "missing-content", "relies-on-source", "overlap", "contradiction", "scope", "other"] as const;
+export const FINDING_TYPES = ["unsupported-claim", "missing-content", "mixed-type", "relies-on-source", "overlap", "contradiction", "scope", "other"] as const;
 export type FindingType = (typeof FINDING_TYPES)[number];
 
 export const REVIEW_SCHEMA = {
@@ -278,11 +312,9 @@ export const FOLD_SCHEMA = {
     scope: str(500, 0),
     /** Slugs of other notes to add to `related` (cross-branch neighbours). */
     related: strs(5, 200),
-    /** Claims the fold adds that the sources don't carry, one line each. */
-    background: strs(6, 300),
     injection_suspected: { type: "boolean" },
   },
-  required: ["canary", "contradictions", "body", "scope", "related", "background"],
+  required: ["canary", "contradictions", "body", "scope", "related"],
 } as const;
 
 export interface Fold {
@@ -290,7 +322,6 @@ export interface Fold {
   body: string;
   scope: string;
   related: string[];
-  background: string[];
   injectionSuspected: boolean;
 }
 
@@ -334,9 +365,8 @@ export function validateFold(x: unknown, c: FoldContext): Validation<Fold> {
     if (!k) r.bad("related", `${JSON.stringify(s)} is not an existing resource note`);
     else if (!related.includes(k)) related.push(k);
   }
-  const background = r.list("background", 6, 300);
   const inj = r.flag();
-  return done(r, () => ({ contradictions, body, scope, related, background, injectionSuspected: inj }));
+  return done(r, () => ({ contradictions, body, scope, related, injectionSuspected: inj }));
 }
 
 // --- validators ----------------------------------------------------------------
@@ -444,8 +474,11 @@ export function validatePlan(x: unknown, n: Nonces): Validation<Plan> {
       const q = o["questions"];
       const sub = new Reader(o, n);
       const questions = Array.isArray(q) && q.every((s) => typeof s === "string") ? sub.list("questions", 6, 200) : (sub.bad("questions", "must be a list of strings"), []);
+      const kind = o["kind"];
+      if (!NOTE_KINDS.includes(kind as Kind)) r.bad(`topics[${String(i)}].kind`, `must be one of ${NOTE_KINDS.join(", ")}`);
       topics.push({
         title: r.text(o, "title", `topics[${String(i)}].title`, 120, { required: true, singleLine: true }),
+        kind: NOTE_KINDS.includes(kind as Kind) ? (kind as Kind) : "explanation",
         covers: r.text(o, "covers", `topics[${String(i)}].covers`, 300, { required: true, singleLine: true }),
         questions,
       });
@@ -456,8 +489,32 @@ export function validatePlan(x: unknown, n: Nonces): Validation<Plan> {
   }
   if (typeof r.o["thin"] !== "boolean") r.bad("thin", "must be a boolean");
   const openQuestions = r.list("open_questions", 8, 200, true);
+  const principles = readPrinciples(r, n, topics);
   const inj = r.flag();
-  return done(r, () => ({ topics, thin: r.o["thin"] === true, openQuestions, injectionSuspected: inj }));
+  return done(r, () => ({ topics, principles, thin: r.o["thin"] === true, openQuestions, injectionSuspected: inj }));
+}
+
+/** A principle is extra: a flaw in one drops it, never the capture. A nonce in its text still fails the call. */
+const leaked = (problems: readonly string[]): string[] => problems.filter((x) => x.endsWith("contains a nonce"));
+
+/** Kept: those a how-to or tutorial rests on and no planned topic already is. */
+function readPrinciples(r: Reader, n: Nonces, topics: readonly Topic[]): Principle[] {
+  const raw = r.o["principles"];
+  const out: Principle[] = [];
+  for (const p of (Array.isArray(raw) ? raw : []).slice(0, MAX_PRINCIPLES) as unknown[]) {
+    if (!p || typeof p !== "object" || Array.isArray(p)) continue;
+    const o = p as Record<string, unknown>;
+    const sub = new Reader(o, n);
+    const title = sub.text(o, "title", "principles.title", 120, { required: true, singleLine: true });
+    const covers = sub.text(o, "covers", "principles.covers", 300, { required: true, singleLine: true });
+    const questions = sub.list("questions", 6, 200);
+    r.problems.push(...leaked(sub.problems));
+    const used = Array.isArray(o["used_by"]) ? (o["used_by"] as unknown[]) : [];
+    const usedBy = [...new Set(used)].filter((u): u is number => typeof u === "number" && (topics[u]?.kind === "how-to" || topics[u]?.kind === "tutorial"));
+    const taken = [...topics.map((t) => t.title), ...out.map((x) => x.title)].some((t) => slugKey(t) === slugKey(title));
+    if (sub.problems.length === 0 && usedBy.length > 0 && !taken) out.push({ title, covers, questions, stated: o["stated"] === true, usedBy });
+  }
+  return out;
 }
 
 export function validatePlace(x: unknown, c: PlaceContext): Validation<Placed> {
@@ -492,8 +549,6 @@ export function validatePlace(x: unknown, c: PlaceContext): Validation<Placed> {
       const reason = sub.text(o, "reason", `${label}.reason`, 300, { required: true, singleLine: true });
       const widenedTitle = sub.text(o, "widened_title", `${label}.widened_title`, 120, { required: false, singleLine: true });
       const widenedCovers = sub.text(o, "widened_covers", `${label}.widened_covers`, 300, { required: false, singleLine: true });
-      const kind = o["kind"];
-      if (!KINDS.includes(kind as Kind)) r.bad(`${label}.kind`, `must be one of ${KINDS.join(", ")}`);
       const owner = sub.text(o, "owner", `${label}.owner`, 200, { required: false, singleLine: true });
       const addition = sub.text(o, "addition", `${label}.addition`, ADDITION_MAX, { required: false, singleLine: false });
       const branch = sub.text(o, "branch", `${label}.branch`, 200, { required: false, singleLine: true });
@@ -527,20 +582,43 @@ export function validatePlace(x: unknown, c: PlaceContext): Validation<Placed> {
       placements.push({
         topic: typeof topic === "number" ? topic : -1,
         decision: DECISIONS.includes(decision as Decision) ? (decision as Decision) : "standalone", reason,
-        owner: ownerSlug, addition, widenedTitle: decision === "widen" ? widenedTitle : "", widenedCovers: decision === "widen" ? widenedCovers : "", kind: KINDS.includes(kind as Kind) ? (kind as Kind) : "concept",
+        owner: ownerSlug, addition, widenedTitle: decision === "widen" ? widenedTitle : "", widenedCovers: decision === "widen" ? widenedCovers : "",
         branch: branchName, proposedBranch: proposed, targets, neighbours,
+        fills: (c.openPrinciples ?? []).find((s) => s === o["fills"]) ?? "",
       });
       r.problems.push(...sub.problems);
     });
     const seen = placements.map((p) => p.topic).sort((a, b) => a - b);
     if (seen.length !== c.topics || seen.some((t, i) => t !== i)) r.bad("placements", `must place every topic exactly once (0 to ${String(c.topics - 1)})`);
   }
+  const principles = readPlacedPrinciples(r, c);
   const inj = r.flag();
   const fixed = c.fixedTargets;
   return done(r, () => ({
+    principles,
     placements: placements.sort((a, b) => a.topic - b.topic).map((p) => (fixed.length > 0 ? { ...p, targets: [...fixed] } : p)),
     injectionSuspected: inj,
   }));
+}
+
+/** One entry for every planned principle. What is missing or unknown is left blank, and code decides. */
+function readPlacedPrinciples(r: Reader, c: PlaceContext): PrinciplePlacement[] {
+  const raw = r.o["principles"];
+  const given = (Array.isArray(raw) ? raw : []).filter((p): p is Record<string, unknown> => !!p && typeof p === "object" && !Array.isArray(p));
+  const owners = [...(c.explanationSlugs ?? []), ...(c.openPrinciples ?? [])];
+  return Array.from({ length: c.principles ?? 0 }, (_, principle) => {
+    const o = given.find((p) => p["principle"] === principle) ?? {};
+    const sub = new Reader(o, c);
+    const read = (field: string, max: number, singleLine = true): string => sub.text(o, field, `principles.${field}`, max, { required: false, singleLine });
+    const reason = read("reason", 300);
+    const owner = read("owner", 200).toLowerCase();
+    const addition = read("addition", ADDITION_MAX, false);
+    const branch = read("branch", 200);
+    const proposed = read("proposed_branch", 120);
+    r.problems.push(...leaked(sub.problems));
+    const branchName = c.branches.find((b) => b.toLowerCase() === branch.toLowerCase()) ?? "";
+    return { principle, reason, owner: owners.find((s) => s.toLowerCase() === owner) ?? "", addition, branch: branchName, proposedBranch: proposed || (branchName ? "" : branch) };
+  });
 }
 
 export function validateDraft(x: unknown, c: DraftContext): Validation<Draft> {
@@ -567,16 +645,15 @@ export function validateDraft(x: unknown, c: DraftContext): Validation<Draft> {
   }
   const aliases = r.list("aliases", 3, 80);
   const sections: Draft["sections"] = {};
-  const optional = OPTIONAL_FIELDS[c.kind];
-  for (const [f, heading] of SECTION_FIELDS) {
+  const required = KIND_SECTIONS[c.kind].required;
+  for (const heading of KIND_SECTIONS[c.kind].order) {
+    const f = fieldOf(heading);
     const t = r.text(r.o, f, f, SECTION_MAX, { required: false, singleLine: false });
-    if (t !== "") sections[f] = t;
-    else if (!optional.includes(f)) r.bad(f, `"${heading}" is required for a ${c.kind} note`);
+    if (t !== "") sections[heading] = t;
+    else if (required.includes(heading)) r.bad(f, `"${heading}" is required for a ${c.kind} note`);
   }
-  const background = r.list("background", 6, 300);
-  const openQuestions = r.list("open_questions", 6, 200);
   const inj = r.flag();
-  return done(r, () => ({ description, covers, leavesOut, aliases, sections, background, openQuestions, injectionSuspected: inj }));
+  return done(r, () => ({ description, covers, leavesOut, aliases, sections, injectionSuspected: inj }));
 }
 
 export function validateReview(x: unknown, n: Nonces): Validation<Review> {

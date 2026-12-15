@@ -1,5 +1,9 @@
 # Note evaluation: old summary format vs new notes (#55)
 
+> These runs predate #73. Notes are now typed, research for thin captures is off by default
+> and the 1,200-character floor is gone, so the scores don't describe the current pipeline.
+> Origin: #73
+
 New notes answer **98% of questions on the four captures that bring their own material**, against
 75% for the old summary format (run 2). On the two **thin captures** (a one-line fragment and a fragment to
 fold) they answer **69% and 44%**. That beats the old format (0% and 13%) but **misses the 85% bar**.

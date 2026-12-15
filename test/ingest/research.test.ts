@@ -31,16 +31,16 @@ test("screening refuses an email, IP address, URL with credentials, filesystem p
   for (const q of fine) assert.equal(screenQuery(q, ["project heron"]), null, q);
 });
 
-test("config: absent gives the documented defaults with an empty block list; a local file sets limits and terms, and bad values fall back", () => {
+test("config: absent gives the documented defaults, research off (#73), with an empty block list; a local file sets limits and terms, and bad values fall back", () => {
   const v = tempVault();
   try {
-    assert.deepEqual(loadResearchConfig(v.root), { enabled: true, limits: { searches: 3, pages: 4, timeoutSeconds: 180 }, blocklist: [] });
+    assert.deepEqual(loadResearchConfig(v.root), { enabled: false, limits: { searches: 3, pages: 4, timeoutSeconds: 180 }, blocklist: [] });
     v.write("control/research.local.yaml", "enabled: true\nlimits:\n  searches: 2\n  pages: -1\n  timeout_seconds: 99999\nblocklist:\n  - Project Heron\n  - 7\n");
     assert.deepEqual(loadResearchConfig(v.root), { enabled: true, limits: { searches: 2, pages: 4, timeoutSeconds: 900 }, blocklist: ["Project Heron"] });
     v.write("control/research.local.yaml", "enabled: false\n");
     assert.equal(loadResearchConfig(v.root).enabled, false);
     v.write("control/research.local.yaml", ": : not yaml [");
-    assert.equal(loadResearchConfig(v.root).enabled, true, "an unreadable file means the defaults");
+    assert.equal(loadResearchConfig(v.root).enabled, false, "an unreadable file means the defaults");
   } finally { v.done(); }
 });
 

@@ -15,7 +15,7 @@ Reads every resource note (not hubs) and writes one file, `.state/know/migrate-p
 
 1. `type: feedback`: `move` into its branch if it has none, else `keep`. Never a model action.
 2. Its text overlaps an earlier note (`know check`'s overlap rule): `merge` into that note.
-3. It fails the content rules (frontmatter, scope, sections, substance): `rebuild` if its
+3. It fails the content rules (frontmatter, scope, sections; a note with no `kind` or `kind: concept` fails here): `rebuild` if its
    `Sources` link to an archived capture under `40-archive/capture/`, `retire` if it has fewer than
    15 words, no capture and nothing links to it, else `rewrite`.
 4. Otherwise `move` if it is unfiled and names an area or project, else `keep`.
@@ -26,7 +26,8 @@ hand to require that.
 
 A new branch for an area is `<area>-notes`, because a hub is named for its folder and must not
 share a name with the area note. Rewrite, merge and split-from-the-note entries carry
-`questions:`, the only text a model may send to a web search. They are proposed by one model call
+`questions:`, the only text a model may send to a web search. With research off (the default) the
+list is empty and no model call is made. They are proposed by one model call
 that sees the note and has no tools, screened by code (email, address, URL with credentials, path,
 the block list in `control/research.local.yaml`), and reused while the note's hash is unchanged,
 so a second `plan` on an unchanged vault is byte-identical and makes no model call.
@@ -52,6 +53,8 @@ ingester run. Each entry is one transaction:
 - The old version goes to `40-archive/notes/<slug>-<date>.md` (`-2`, `-3` if taken), byte for byte.
 - Checked before commit, rolled back on any failure: every planned write landed as planned, no link
   that resolved before is broken (wikilinks and `related:`), and the new notes pass `know check`.
+- No links are written into other notes: a [shared principle](ingest-pipeline.md#shared-principles) the old note
+  explains becomes its own explanation note, and one an existing note owns is only linked from the rewrite.
 - Recorded in the ingest ledger as item `migrate:<slug>` with the plan's hash; an entry already
   recorded is skipped, which is what makes a rerun safe.
 
@@ -60,4 +63,4 @@ model. `--only <slug>` applies one entry. Exit codes: 0 done, 1 an entry held, b
 usage, an invalid plan or the ingester can't start, 3 lock held, 4 stopped (model unavailable, or
 a file edited after an interrupted run).
 
-Origin: #54
+Origin: #54, #73

@@ -57,34 +57,43 @@ test("sanitiser: inside code `<` and `[[` stay as written, because there they ar
   assert.equal(parseWikilinks(s).length, 0);
 });
 
+test("sanitiser: a fence indented under a step keeps its placeholders; a line outdented from it is live text (#73)", () => {
+  const step = "1. Run:\n\n   ```\n   echo '<key>' >> ~/.ssh/authorized_keys\n   ```";
+  assert.equal(sanitize(step, []), step);
+  const broken = sanitize("   ```\n[[live]]\n   ```", []);
+  assert.ok(broken.includes("\\[\\[live]]"), broken);
+});
+
 test("note template: a section whose newlines came back as literal \\n gets real line breaks (#66)", () => {
   const out = renderNote({
-    slug: "x", date: "2026-10-01", kind: "concept", description: "d", covers: "c", leavesOut: [], aliases: [],
-    sections: { what_it_is: "First paragraph.\\n\\nSecond paragraph.", why_it_matters: "Has a real\nbreak and a literal \\n kept." },
-    background: [], links: [], related: [], targets: [], archivedLinkTarget: "a", urls: [],
+    slug: "x", date: "2026-10-01", kind: "explanation", description: "d", covers: "c", leavesOut: [], aliases: [],
+    sections: { "What it is": "First paragraph.\\n\\nSecond paragraph.", "Why it matters": "Has a real\nbreak and a literal \\n kept." },
+    links: [], related: [], targets: [], archivedLinkTarget: "a", urls: [],
   });
   assert.ok(out.includes("First paragraph.\n\nSecond paragraph."));
   assert.ok(out.includes("a literal \\n kept."));
 });
 
-test("note template: frontmatter, sections, links by branch, sources and marked background (#52)", () => {
+test("note template: frontmatter, sections, links by branch, sources; only its type's sections (#52, #73)", () => {
   const out = renderNote({
-    slug: "designing-agentic-workflows", date: "2026-10-01", kind: "concept", description: "A guide: agents", covers: "designing workflows for agents",
+    slug: "designing-agentic-workflows", date: "2026-10-01", kind: "explanation", description: "A guide: agents", covers: "designing workflows for agents",
     leavesOut: [{ slug: "gate-design", what: "how gates are built", sameBranch: true }, { slug: "ledger-basics", what: "ledgers", sameBranch: false }],
-    aliases: ["agent design"], sections: { what_it_is: "It explains [[things]].", why_it_matters: "Because.", limits: "# Fake heading\nNone." },
-    background: ["Gates are common in CI."], links: ["gate-design"], related: ["ledger-basics"], targets: ["career", "side-project"],
+    aliases: ["agent design"], sections: { "What it is": "It explains [[things]].", "Why it matters": "Because.", Limits: "# Fake heading\nNone.", Steps: "1. Not an explanation's section." },
+    links: ["gate-design"], related: ["ledger-basics"], targets: ["career", "side-project"],
     archivedLinkTarget: "agentic-post", urls: ["https://example.org/agentic-workflows"],
   });
   const fm = parseFrontmatter(splitFrontmatter(out).yaml).data ?? {};
   assert.deepEqual(fm, {
-    name: "designing-agentic-workflows", description: "A guide: agents", type: "resource", kind: "concept", created: "2026-10-01", updated: "2026-10-01",
+    name: "designing-agentic-workflows", description: "A guide: agents", type: "resource", kind: "explanation", created: "2026-10-01", updated: "2026-10-01",
     scope: "Covers designing workflows for agents. Leaves out how gates are built (see [[gate-design]]); ledgers (see ledger-basics).",
     related: ["ledger-basics"], aliases: ["agent design"],
   });
   assert.ok(out.includes("## What it is\n\nIt explains \\[\\[things]].\n\n## Why it matters"));
-  assert.equal(out.includes("## How to apply"), false, "an absent section isn't rendered");
+  assert.equal(out.includes("## Steps"), false, "another type's section isn't rendered");
+  assert.equal(out.includes("## How it works"), false, "an absent section isn't rendered");
+  assert.ok(out.indexOf("## What it is") < out.indexOf("## Why it matters") && out.indexOf("## Why it matters") < out.indexOf("## Limits"), "in the type's reading order");
   assert.ok(out.includes("\\# Fake heading"), "model text can't add a heading");
-  assert.ok(out.includes("## Related\n\n- [[gate-design]]\n- [[career]]\n- [[side-project]]\n\n## Sources\n\n- Original capture: [[agentic-post]]\n- <https://example.org/agentic-workflows>\n- Added background, not from the source: Gates are common in CI.\n"));
+  assert.ok(out.includes("## Related\n\n- [[gate-design]]\n- [[career]]\n- [[side-project]]\n\n## Sources\n\n- Original capture: [[agentic-post]]\n- <https://example.org/agentic-workflows>\n"));
   assert.deepEqual(parseWikilinks(splitFrontmatter(out).body).map((l) => l.target), ["gate-design", "career", "side-project", "agentic-post"]);
   assert.equal(out.includes("\n# "), false, "no H1");
 });

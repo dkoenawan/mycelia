@@ -2,10 +2,15 @@
 
 > Built by `skills/close/scripts/findings-index.sh`. Don't edit by hand.
 
-**5** decision · **9** risk · **1** learning · **0** trellis
+**7** decision · **12** risk · **1** learning · **0** trellis
 
 | Date | Type | Finding | PR |
 |---|---|---|---|
+| 2026-12-14 | risk | [The same mixed material can split into different types from run to run](2026-12-14-73-type-choice-varies.md) | "#80" |
+| 2026-12-14 | risk | [Reusing a principle's explanation has one live run behind it](2026-12-14-73-principle-reuse-little-live-evidence.md) | "#80" |
+| 2026-12-14 | risk | [Research for thin captures is now off, on an unconfirmed reading of the issue](2026-12-14-73-research-off-by-default.md) | "#80" |
+| 2026-12-14 | decision | [Old-template notes fail know check until migrated](2026-12-14-73-old-notes-fail-until-migrated.md) | "#80" |
+| 2026-12-14 | decision | [A how-to's reasons live in one shared explanation note per first principle](2026-12-14-73-one-explanation-per-principle.md) | "#80" |
 | 2026-12-08 | risk | [The bare alias "sonnet" as options.model is unverified against a live SDK call](2026-12-08-61-sonnet-alias-live-unverified.md) | "#71" |
 | 2026-12-07 | risk | [Focus draft is a carry-over, not a judgment, until the retro exists](2026-12-07-38-draft-is-deterministic.md) | "#70" |
 | 2026-12-07 | decision | [Confirmed quarterly focus lives in 01-vision beside the year goals](2026-12-07-38-focus-record-location.md) | "#70" |

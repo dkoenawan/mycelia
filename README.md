@@ -172,18 +172,16 @@ format](docs/reference/note-format.md) and
 ## Inbox ingestion
 
 Drop pasted text, a note, or a bare link into `00-inbox/capture/` (Obsidian's new-note
-folder). The ingester turns each item into one to five complete `30-resources/` notes, one
-per topic, that meet the note standard: planned, checked for overlap, drafted, then reviewed
-by a separate call and revised at most twice. It links each from the areas and projects it
-serves, lists it in its branch hub, and moves the original to `40-archive/capture/`. It
-never files a short summary: a note that can't pass review, or a capture too thin to carry
-one, is first researched on the web (screened questions, three searches and four pages per
-topic, in code); if that finds nothing it is written from the source and marked background.
+folder). The ingester turns each item into one to five atomic `30-resources/` notes, each one
+topic of one type (tutorial, how-to, reference or explanation), planned, checked for overlap,
+drafted, then reviewed by a separate call and revised at most twice. It links each from the areas
+and projects it serves, lists it in its branch hub, and moves the original to
+`40-archive/capture/`. A note says what its capture says: no added background, so a short capture
+makes a short note. Web research for thin captures is off unless
+`control/research.local.yaml` ([example](control/research.example.yaml)) switches it on.
 A fragment of a topic an existing note owns is folded into that note without changing a line
 of it, and the earlier version is kept in `40-archive/notes/`; a contradiction or a
-`type: feedback` note raises one ask instead. Research limits
-and a block list of terms that must never be searched live in
-`control/research.local.yaml` ([example](control/research.example.yaml)). How it works:
+`type: feedback` note raises one ask instead. How it works:
 [`docs/reference/ingest-pipeline.md`](docs/reference/ingest-pipeline.md). The rest of `00-inbox/` is never ingested. See
 [`00-inbox/capture/README.md`](00-inbox/capture/README.md) and
 [ADR-0006](docs/adr/0006-inbox-capture-ingestion.md).

@@ -51,7 +51,7 @@ const folderOf = (n: KnowNote): string => n.folders.join("/");
 /** Why a note fails the standard's content rules, ignoring links and overlap (those are other notes' business). */
 function shallowReasons(n: KnowNote, index: ReturnType<typeof readIndex>, vault: VaultIndex): string[] {
   return gate(n.path, n.text, n.folders, { index: { notes: index.notes.filter((x) => x.path !== n.path), folders: index.folders }, accepted: [], vault })
-    .filter((m) => /^standard \((frontmatter|scope|sections|size|substance)\)/.test(m))
+    .filter((m) => /^standard \((frontmatter|scope|sections)\)/.test(m))
     .map((m) => /^standard \(([a-z]+)\)/.exec(m)?.[1] ?? "");
 }
 
@@ -127,11 +127,14 @@ export async function buildPlan(i: PlanInput): Promise<MigrationPlan> {
   for (const e of entries) {
     if (!needsQuestions(e)) continue;
     const cached = prev.get(`${e.slug}:${e.sha256}`);
-    if (cached?.questions !== undefined) {
+    // A list left empty because research was off isn't the operator's choice: ask again once it is on.
+    if (cached?.questions !== undefined && !(cached.research_off && config.enabled)) {
       e.questions = cached.questions;
       if (cached.questions_dropped !== undefined) e.questions_dropped = cached.questions_dropped;
+      if (cached.research_off) e.research_off = true;
       continue;
     }
+    if (!config.enabled) { e.questions = []; e.research_off = true; continue; }
     const note = bySlug.get(e.path);
     if (!note) continue;
     if (!i.provider) throw new Error(`${e.slug} needs research questions, and no model is available to propose them`);

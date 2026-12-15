@@ -371,3 +371,18 @@ test("the dry run says a merge writes into the owner's folder, wherever the merg
   assert.match(lines, /create 30-resources\/a\/owner\.md/);
   assert.match(describeEntry(entry, "2026-12-03", { ...owner, action: "keep", path: "30-resources/c/owner.md", to: undefined } as never).join("\n"), /create 30-resources\/c\/owner\.md/);
 });
+
+test("questions left empty because research was off are asked for once it is on (#73)", async () => {
+  const v = flatVault();
+  try {
+    v.write("control/research.local.yaml", "enabled: false\n");
+    const h = harness(v.root);
+    assert.equal(await run(["migrate", "plan"], h), 0);
+    assert.equal(h.fake.requests.length, 0, "research off: no question call");
+    v.write("control/research.local.yaml", "enabled: true\n");
+    assert.equal(await run(["migrate", "plan"], h), 0);
+    assert.ok(h.fake.requests.length > 0);
+    assert.match(readFileSync(path.join(v.root, ".state/know/migrate-plan.yaml"), "utf8"), /questions:\n {6}- What is /);
+    assert.equal(readFileSync(path.join(v.root, ".state/know/migrate-plan.yaml"), "utf8").includes("research_off"), false);
+  } finally { v.done(); }
+});

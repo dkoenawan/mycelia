@@ -80,13 +80,13 @@ function replaceOutsideCode(body: string, wiki: RegExp, replacement: string): st
   return body.split("\n").map((line, n) => line.replace(wiki, (m: string, at: number) => (plain[n]?.startsWith("[[", at) ? replacement : m))).join("\n");
 }
 
-/** The `related:` value, inline or as a list, with `from` replaced. Other keys (tags, aliases) aren't links. */
+/** The `related:` and `principles:` values, inline or as a list, with `from` replaced. Other keys (tags, aliases) aren't links. */
 function retargetRelated(yaml: string, from: string, to: string): string {
   const item = new RegExp(`^(\\s*-\\s+["']?)${esc(from)}(["']?\\s*)$`, "i");
   let inRelated = false;
   return yaml.split("\n").map((line) => {
     const key = /^([A-Za-z_][\w-]*)\s*:/.exec(line)?.[1];
-    if (key !== undefined) inRelated = key === "related";
+    if (key !== undefined) inRelated = key === "related" || key === "principles";
     if (!inRelated) return line;
     if (key === undefined) return line.replace(item, (_m, a: string, b: string) => `${a}${to}${b}`);
     return line.replace(/\[([^\]]*)\]/, (_m, list: string) => `[${list.split(",").map((x) => (x.trim().toLowerCase() === from.toLowerCase() ? x.replace(x.trim(), () => to) : x)).join(",")}]`);

@@ -11,16 +11,19 @@ import { know } from "./fixtures.ts";
 const doc = readFileSync(path.join(REPO_ROOT, "docs/reference/note-format.md"), "utf8");
 const blocks = [...doc.matchAll(/````markdown\n([\s\S]*?)\n````/g)].map((m) => `${m[1] ?? ""}\n`);
 
-test("the reference holds one example note and one hub", () => {
-  assert.equal(blocks.length, 2);
-  assert.match(blocks[0] ?? "", /type: resource/);
-  assert.match(blocks[1] ?? "", /type: hub/);
+const [explanation = "", howTo = "", hubBlock = ""] = blocks;
+const NOTES = { "30-resources/baking/sourdough-starter.md": explanation, "30-resources/baking/feeding-a-sourdough-starter.md": howTo, "30-resources/baking/baking.md": hubBlock };
+
+test("the reference holds two example notes of different types and one hub", () => {
+  assert.equal(blocks.length, 3);
+  assert.match(explanation, /kind: explanation/);
+  assert.match(howTo, /kind: how-to/);
+  assert.match(hubBlock, /type: hub/);
 });
 
-test("the example note and hub pass `know check` apart from links to notes the example doesn't ship", async () => {
-  const v = tempVault({ "30-resources/baking/sourdough-starter.md": blocks[0] ?? "", "30-resources/baking/baking.md": blocks[1] ?? "",
-    "30-resources/baking/loaf-shaping.md": "---\nname: loaf-shaping\ndescription: x\ntype: reference\ncreated: 2026-12-01\nupdated: 2026-12-01\nscope: y\n---\n",
-    "30-resources/flour/flour-basics.md": "---\nname: flour-basics\ndescription: z\ntype: reference\ncreated: 2026-12-01\nupdated: 2026-12-01\nscope: y\n---\n" });
+test("the example notes and hub pass `know check` apart from links to notes the example doesn't ship", async () => {
+  const v = tempVault({ ...NOTES,
+    "30-resources/flour/flour-basics.md": "---\nname: flour-basics\ndescription: z\ntype: resource\nkind: reference\ncreated: 2026-12-01\nupdated: 2026-12-01\nscope: y\n---\n\n## Facts\n\nz\n\n## Sources\n\nz\n" });
   try {
     const r = await know(v.root, "check");
     assert.deepEqual(r.lines, ["know check: 4 resource notes, 0 problems"]);
@@ -28,9 +31,9 @@ test("the example note and hub pass `know check` apart from links to notes the e
 });
 
 test("`know hubs` leaves the example hub's bytes unchanged", async () => {
-  const v = tempVault({ "30-resources/baking/sourdough-starter.md": blocks[0] ?? "", "30-resources/baking/baking.md": blocks[1] ?? "" });
+  const v = tempVault(NOTES);
   try {
     await know(v.root, "hubs");
-    assert.equal(readFileSync(path.join(v.root, "30-resources/baking/baking.md"), "utf8"), blocks[1]);
+    assert.equal(readFileSync(path.join(v.root, "30-resources/baking/baking.md"), "utf8"), hubBlock);
   } finally { v.done(); }
 });

@@ -42,23 +42,47 @@ test("scope: a note without one fails, one with it passes", () => {
 });
 
 test("sections: a resource note missing a required section fails; hubs need markers and sections", () => {
-  assert.deepEqual(findings({ [`${R}/a/x.md`]: resource("x", { sections: SECTIONS_WITHOUT_LIMITS }) }), [`sections:${R}/a/x.md`]);
+  assert.deepEqual(findings({ [`${R}/a/x.md`]: resource("x", { sections: SECTIONS.filter((x) => x !== "How it works") }) }), [`sections:${R}/a/x.md`]);
   assert.deepEqual(findings({ [`${R}/a/a.md`]: hub("a").replace("## Known gaps", "## Other").replace("<!-- know:children:end -->", "") }), [`sections:${R}/a/a.md`, `sections:${R}/a/a.md`].slice(0, 2));
   assert.deepEqual(findings({ [`${R}/a/a.md`]: hub("a") }), []);
 });
-test("kind: a kind may drop the sections that don't suit it; no kind needs all seven (#52)", () => {
-  const without = (...drop: string[]): string[] => SECTIONS.filter((x) => !drop.includes(x));
-  const f = (name: string, kind: string | undefined, sections: string[]): string[] =>
-    findings({ [`${R}/a/${name}.md`]: resource(name, { sections, ...(kind ? { kind } : {}) }) });
-  assert.deepEqual(f("c", "concept", without("How to apply")), []);
-  assert.deepEqual(f("r", "reference", without("How it works", "How to apply")), []);
-  assert.deepEqual(f("h", "how-to", without("How to apply")), [`sections:${R}/a/h.md`]);
-  assert.deepEqual(f("n", undefined, without("How to apply")), [`sections:${R}/a/n.md`]);
-  assert.deepEqual(f("c2", "concept", without("Worked example")), [`sections:${R}/a/c2.md`]);
-  assert.deepEqual(f("bad", "essay", [...SECTIONS]), [`frontmatter:${R}/a/bad.md`]);
+test("types: each type has its own required sections (#73)", () => {
+  const f = (kind: string, ...sections: string[]): string[] => findings({ [`${R}/a/x.md`]: resource("x", { kind, sections: [...sections, "Sources"] }) });
+  const bad = [`sections:${R}/a/x.md`];
+  assert.deepEqual(f("tutorial", "What you will learn", "Steps"), []);
+  assert.deepEqual(f("tutorial", "Steps"), bad);
+  assert.deepEqual(f("how-to", "Goal", "Steps"), []);
+  assert.deepEqual(f("how-to", "Goal", "Steps", "Before you start", "Variations", "If it goes wrong", "Related"), []);
+  assert.deepEqual(f("how-to", "Goal"), bad);
+  assert.deepEqual(f("reference", "Facts"), []);
+  assert.deepEqual(f("reference", "Examples"), bad);
+  assert.deepEqual(f("explanation", "What it is", "How it works"), []);
+  assert.deepEqual(f("explanation", "What it is"), bad);
 });
 
-const SECTIONS_WITHOUT_LIMITS = ["What it is", "Why it matters", "How it works", "How to apply", "Worked example", "Sources"];
+test("types: a note carrying another type's section, or one of no type, fails (#73)", () => {
+  const f = (kind: string, ...sections: string[]): string[] => findings({ [`${R}/a/x.md`]: resource("x", { kind, sections: [...sections, "Sources"] }) });
+  const bad = [`sections:${R}/a/x.md`];
+  assert.deepEqual(f("how-to", "Goal", "Steps", "How it works"), bad);
+  assert.deepEqual(f("explanation", "What it is", "How it works", "Steps"), bad);
+  assert.deepEqual(f("reference", "Facts", "Why it matters"), bad);
+  assert.deepEqual(f("explanation", "What it is", "How it works", "Worked example"), bad);
+  // A sub-heading inside a section is part of that section, not a section of its own.
+  assert.deepEqual(findings({ [`${R}/a/x.md`]: resource("x", { extra: "\n### A closer look\n\nMore.\n" }) }), []);
+});
+
+test("types: a missing or unknown kind is one frontmatter problem, with no section findings on top (#73)", () => {
+  for (const kind of [null, "concept", "essay"]) assert.deepEqual(findings({ [`${R}/a/x.md`]: resource("x", { kind, sections: ["Anything", "Sources"] }) }), [`frontmatter:${R}/a/x.md`], String(kind));
+  assert.deepEqual(findings({ [`${R}/a/x.md`]: resource("x", { kind: null, type: "feedback" }) }), [], "a correction has no type");
+});
+
+test("types: an explanation and a how-to on one subject don't overlap; two of one type do (#73)", () => {
+  const d = "steam and hydration in sourdough oven spring";
+  const howTo = resource("two", { desc: d, scope: d, kind: "how-to", sections: ["Goal", "Steps", "Sources"] });
+  assert.deepEqual(findings({ [`${R}/a/one.md`]: resource("one", { desc: d, scope: d }), [`${R}/a/two.md`]: howTo }), []);
+  const old = resource("one", { desc: d, scope: d, kind: "concept" });
+  assert.deepEqual(findings({ [`${R}/a/one.md`]: old, [`${R}/a/two.md`]: howTo }), [`frontmatter:${R}/a/one.md`], "an old concept note is an explanation");
+});
 
 test("size: a long single-topic note passes; there is no token budget (#66)", () => {
   const big = resource("big", { extra: `${"A long, single-topic paragraph that keeps going. ".repeat(1000)}\n` });
