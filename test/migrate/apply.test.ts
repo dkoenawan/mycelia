@@ -299,6 +299,24 @@ test("retire points links at its redirect, or is blocked while notes link to it"
   } finally { v.done(); }
 });
 
+test("retire with a redirect writes its folder's hub once, when the hub also links to the note (#82)", async () => {
+  const v = flatVault();
+  try {
+    const hub = path.join(v.root, "30-resources/baking/baking.md");
+    writeFileSync(hub, readFileSync(hub, "utf8").replace("Covers baking.\n\n## Children", "Covers baking. Start with [[loaf-shaping]].\n\n## Children"));
+    await planned(v.root);
+    editPlan(v.root, (t) => t.replace(/(slug: loaf-shaping\n[\s\S]*?action: )keep/, "$1retire").replace(/(slug: loaf-shaping\n)/, "$1    redirect: pantry-notes\n"));
+    const h = harness(v.root, THIN);
+    assert.equal(await run(["migrate", "apply", "--only", "loaf-shaping"], h), 0, `${h.stdout.join("\n")}\n${h.stderr.join("\n")}`);
+    assert.match(h.stdout.join("\n"), /1 applied/);
+    assert.equal(existsSync(path.join(v.root, ".state/ingest-inbox/journal.json")), false);
+    assert.ok(!existsSync(path.join(v.root, "30-resources/baking/loaf-shaping.md")));
+    const after = readFileSync(hub, "utf8");
+    assert.match(after, /Start with \[\[pantry-notes\]\]/, "the link rewrite survives the hub rebuild");
+    assert.ok(!after.includes("[[loaf-shaping]]"), "nothing links to the retired note");
+  } finally { v.done(); }
+});
+
 test("a note an earlier run only moved is still rebuilt or rewritten later, not skipped as done (#81)", async () => {
   const v = flatVault();
   try {
