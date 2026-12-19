@@ -331,7 +331,9 @@ export async function applyEntry(env: EntryEnv, e: PlanEntry): Promise<EntryResu
   const { ctx } = env;
   const done = (status: EntryStatus, reason: string): EntryResult => ({ slug: e.slug, action: e.action, status, reason });
   if (e.action === "keep") return done("kept", e.why);
-  if (ctx.ledger.itemRecords(itemOf(e)).some((r) => r.outcome === "ingested" && r.sha256 === e.sha256)) return done("already", "applied by an earlier run");
+  // Done only if an earlier run applied this same action to these bytes (#81): a move leaves a
+  // note's bytes as they were, so a later rebuild or rewrite of that note is still to do.
+  if (ctx.ledger.itemRecords(itemOf(e)).some((r) => r.outcome === "ingested" && r.sha256 === e.sha256 && (r.migrated === undefined || r.migrated === e.action))) return done("already", "applied by an earlier run");
   const abs = path.join(ctx.root, e.path);
   const sha = await sha256File(abs);
   if (sha === null) return done("blocked", `${e.path} is gone and no earlier run applied it; run \`plan\` again`);
