@@ -143,12 +143,18 @@ export class Journal {
     await mkdir(this.txnDir, { recursive: true });
     const ops: JournalOp[] = [];
     const pre = new Map<string, Buffer>();
+    // What each path will hold after the ops so far: a second write to a path starts from the
+    // first one's result, so the journal chains (#83) instead of giving both the same pre-image.
+    const planned = new Map<string, Buffer>();
     for (const p of plan) {
-      if (p.op === "create") ops.push({ op: "create", path: p.path, sha: sha256(p.content) });
-      else if (p.op === "modify") {
-        const before = await readFile(this.abs(p.path));
+      if (p.op === "create") {
+        ops.push({ op: "create", path: p.path, sha: sha256(p.content) });
+        planned.set(p.path, Buffer.from(p.content));
+      } else if (p.op === "modify") {
+        const before = planned.get(p.path) ?? await readFile(this.abs(p.path));
         const preSha = sha256(before);
-        pre.set(p.path, before);
+        if (!pre.has(p.path)) pre.set(p.path, before);
+        planned.set(p.path, Buffer.from(p.content));
         await createExclusive(path.join(this.txnDir, `${preSha}.bak`), before).catch((e: unknown) => {
           if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
         });
@@ -184,41 +190,54 @@ export class Journal {
     await fsyncDir(this.stateDir);
   }
 
-  private async classify(o: JournalOp): Promise<Step> {
+  /**
+   * Classify one op against `state`: the hash each path will have once the undos already
+   * classified have run (null: absent). Steps that undo update it, so an op is checked against
+   * what the later ops' undos leave, not against the disk as it is now (#83).
+   */
+  private async classify(o: JournalOp, state: Map<string, string | null>): Promise<Step> {
+    const hashOf = async (rel: string): Promise<string | null> => (state.has(rel) ? state.get(rel) ?? null : sha256File(this.abs(rel)));
     if (o.op === "create") {
-      const cur = await sha256File(this.abs(o.path));
+      const cur = await hashOf(o.path);
       if (cur === null) return { kind: "skip" };
       if (cur !== o.sha) return { kind: "conflict", file: o.path };
+      state.set(o.path, null);
       return { kind: "undo", run: async () => { await unlink(this.abs(o.path)); } };
     }
     if (o.op === "modify") {
-      const cur = await sha256File(this.abs(o.path));
+      const cur = await hashOf(o.path);
       if (cur === o.preSha) return { kind: "skip" };
       if (cur !== o.postSha) return { kind: "conflict", file: o.path };
       const bak = path.join(this.txnDir, `${o.preSha}.bak`);
       if ((await sha256File(bak)) !== o.preSha) return { kind: "conflict", file: o.path };
+      state.set(o.path, o.preSha);
       return { kind: "undo", run: async () => { await atomicWrite(this.abs(o.path), await readFile(bak)); } };
     }
-    const src = await sha256File(this.abs(o.src));
-    const dst = await sha256File(this.abs(o.dst));
+    const src = await hashOf(o.src);
+    const dst = await hashOf(o.dst);
     if (dst === null && src === o.sha) return { kind: "skip" };
     if (dst === o.sha && src === null) {
+      state.set(o.src, o.sha);
+      state.set(o.dst, null);
       return { kind: "undo", run: () => moveNoClobber(this.abs(o.dst), this.abs(o.src)) };
     }
     if (dst === o.sha && src === o.sha) {
       // Crashed between link and unlink: the source is still in place.
+      state.set(o.dst, null);
       return { kind: "undo", run: async () => { await unlink(this.abs(o.dst)); } };
     }
     return { kind: "conflict", file: dst !== null && dst !== o.sha ? o.dst : o.src };
   }
 
   /**
-   * Undo every operation in reverse order. Checks every file first: on any
-   * conflict nothing is touched, the journal is kept, and RollbackConflict is thrown.
+   * Undo every operation in reverse order. Checks every file first, each against the state the
+   * undos before it leave: on any conflict nothing is touched, the journal is kept, and
+   * RollbackConflict is thrown.
    */
   async rollback(journal: JournalFile): Promise<void> {
     const steps: Step[] = [];
-    for (const o of [...journal.ops].reverse()) steps.push(await this.classify(o));
+    const state = new Map<string, string | null>();
+    for (const o of [...journal.ops].reverse()) steps.push(await this.classify(o, state));
     const conflicts = steps.flatMap((s) => (s.kind === "conflict" ? [s.file] : []));
     if (conflicts.length > 0) throw new RollbackConflict(conflicts);
     for (const s of steps) if (s.kind === "undo") await s.run();

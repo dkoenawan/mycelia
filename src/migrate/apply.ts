@@ -95,10 +95,13 @@ export function hubOps(root: string, removed: readonly string[], added: readonly
   return ops.sort((a, b) => (("path" in a ? a.path : "") < ("path" in b ? b.path : "") ? -1 : 1));
 }
 
-/** Check that every journaled operation left the file the journal says it should. */
+/** Check that every journaled operation left the file the journal says it should (for a path written twice, its last write). */
 async function verifyOps(root: string, ops: readonly JournalOp[]): Promise<string[]> {
   const problems: string[] = [];
-  for (const o of ops) {
+  const last = new Map<string, number>();
+  ops.forEach((o, i) => { if (o.op !== "move") last.set(o.path, i); });
+  for (const [i, o] of ops.entries()) {
+    if (o.op !== "move" && last.get(o.path) !== i) continue;
     if (o.op === "create" && (await sha256File(path.join(root, o.path))) !== o.sha) problems.push(`${o.path} isn't what was planned`);
     else if (o.op === "modify" && (await sha256File(path.join(root, o.path))) !== o.postSha) problems.push(`${o.path} isn't what was planned`);
     else if (o.op === "move" && ((await sha256File(path.join(root, o.dst))) !== o.sha || existsSync(path.join(root, o.src)))) problems.push(`${o.src} didn't move to ${o.dst}`);
