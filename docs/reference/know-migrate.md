@@ -55,8 +55,13 @@ ingester run. Each entry is one transaction:
   that resolved before is broken (wikilinks and `related:`), and the new notes pass `know check`.
 - No links are written into other notes: a [shared principle](ingest-pipeline.md#shared-principles) the old note
   explains becomes its own explanation note, and one an existing note owns is only linked from the rewrite.
-- Recorded in the ingest ledger as item `migrate:<slug>` with the plan's hash; an entry already
-  recorded is skipped, which is what makes a rerun safe.
+- Recorded in the ingest ledger as item `migrate:<slug>` with the plan's hash and its action; an
+  entry already recorded with the same hash and action is skipped, which is what makes a rerun
+  safe. A note an earlier run only moved keeps its bytes, so a later rebuild or rewrite of it still
+  runs (#81).
+- A path is written once per entry: a redirect's link rewrite is folded into the hub or backlink
+  write the entry already makes to that file (#82). A rollback checks each write against what the
+  undos after it leave, so a journal that writes one file twice still rolls back (#83).
 
 `--dry-run` prints each entry's writes and each rewrite's questions, takes no lock, and calls no
 model. `--only <slug>` applies one entry. Exit codes: 0 done, 1 an entry held, blocked or failed, 2

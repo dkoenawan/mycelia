@@ -95,10 +95,13 @@ export function hubOps(root: string, removed: readonly string[], added: readonly
   return ops.sort((a, b) => (("path" in a ? a.path : "") < ("path" in b ? b.path : "") ? -1 : 1));
 }
 
-/** Check that every journaled operation left the file the journal says it should. */
+/** Check that every journaled operation left the file the journal says it should (for a path written twice, its last write). */
 async function verifyOps(root: string, ops: readonly JournalOp[]): Promise<string[]> {
   const problems: string[] = [];
-  for (const o of ops) {
+  const last = new Map<string, number>();
+  ops.forEach((o, i) => { if (o.op !== "move") last.set(o.path, i); });
+  for (const [i, o] of ops.entries()) {
+    if (o.op !== "move" && last.get(o.path) !== i) continue;
     if (o.op === "create" && (await sha256File(path.join(root, o.path))) !== o.sha) problems.push(`${o.path} isn't what was planned`);
     else if (o.op === "modify" && (await sha256File(path.join(root, o.path))) !== o.postSha) problems.push(`${o.path} isn't what was planned`);
     else if (o.op === "move" && ((await sha256File(path.join(root, o.dst))) !== o.sha || existsSync(path.join(root, o.src)))) problems.push(`${o.src} didn't move to ${o.dst}`);
@@ -158,28 +161,51 @@ function planMove(env: EntryEnv, e: PlanEntry): Outcome {
   return { kind: "ops", built: { ops: [{ op: "move", src: e.path, dst }, ...hubs], written: [], archived: dst, kept: dst }, undo: () => { ctx.vault.remove(dst); ctx.vault.add(e.path); } };
 }
 
-/** The plan ops that point every inbound link of `slug` at `to`, or null when some exist and there's nowhere to point them. */
-function redirectOps(ctx: ItemContext, slug: string, selfPaths: readonly string[], to: string | undefined): PlanOp[] | { blocked: string } {
+/**
+ * The notes that link to `slug`, to be pointed at `to`: blocked when some exist and there's nowhere
+ * to point them. The rewrite itself is `withRedirect`, applied once the entry's other ops are known.
+ */
+function redirectTargets(ctx: ItemContext, slug: string, selfPaths: readonly string[], to: string | undefined): { files: string[]; to: string } | { blocked: string } {
   const files = inboundFiles(ctx.root, slug, selfPaths);
-  if (files.length === 0) return [];
+  if (files.length === 0) return { files, to: to ?? "" };
   if (to === undefined) return { blocked: `${files.length === 1 ? "1 note links" : `${String(files.length)} notes link`} to [[${slug}]] (${files.slice(0, 3).join(", ")}); set \`redirect\` to a slug to point them at, or change the action` };
   if (!ctx.vault.resolves(to)) return { blocked: `[[${to}]] doesn't resolve to a note, so links can't be pointed at it` };
-  return files.flatMap((f): PlanOp[] => {
-    const before = readFileSync(path.join(ctx.root, f), "utf8");
+  return { files, to };
+}
+
+/**
+ * Point every link to `slug` in `files` at `to`, on top of `ops` (#82). A file the entry already
+ * writes (a hub it regenerates, an area it backlinks) has the rewrite folded into that write, so a
+ * path is written once per entry; any other file gets its own modify.
+ */
+export function withRedirect(root: string, ops: PlanOp[], files: readonly string[], slug: string, to: string): PlanOp[] {
+  const out = [...ops];
+  for (const f of files) {
+    const i = out.findLastIndex((o) => o.op !== "move" && o.path === f);
+    const o = out[i];
+    if (o !== undefined && o.op !== "move") {
+      const before = o.content.toString();
+      const after = retarget(before, slug, to);
+      if (after !== before) out[i] = { ...o, content: after };
+      continue;
+    }
+    const before = readFileSync(path.join(root, f), "utf8");
     const after = retarget(before, slug, to);
-    return after === before ? [] : [{ op: "modify", path: f, content: after }];
-  });
+    if (after !== before) out.push({ op: "modify", path: f, content: after });
+  }
+  return out;
 }
 
 function planRetire(env: EntryEnv, e: PlanEntry): Outcome {
   const { ctx, plan } = env;
-  const links = redirectOps(ctx, e.slug, [e.path], e.redirect);
+  const links = redirectTargets(ctx, e.slug, [e.path], e.redirect);
   if ("blocked" in links) return blocked(links.blocked);
   const arch = archiveFor(ctx, e.slug);
   ctx.vault.add(arch.rel);
+  const ops = withRedirect(ctx.root, [{ op: "move", src: e.path, dst: arch.rel }, ...hubOps(ctx.root, [e.path], [], plan.branches, today(ctx))], links.files, e.slug, links.to);
   return {
     kind: "ops",
-    built: { ops: [{ op: "move", src: e.path, dst: arch.rel }, ...links, ...hubOps(ctx.root, [e.path], [], plan.branches, today(ctx))], written: [], archived: arch.rel },
+    built: { ops, written: [], archived: arch.rel },
     undo: () => { ctx.vault.remove(arch.rel); },
   };
 }
@@ -193,16 +219,16 @@ async function planCompose(env: EntryEnv, e: PlanEntry, research: ResearchPort):
   // The notes that leave 30-resources/, each with the archive name it gets. A merge retires two.
   let ownerNote = note;
   const sources: Source[] = [];
-  const redirects: PlanOp[] = [];
+  let redirect: { files: string[]; slug: string; to: string } | null = null;
   if (e.action === "merge") {
     const owner = e.merge_into ?? "";
     const ownerPath = ctx.vault.stemPaths(owner).find((p) => p.startsWith(`${RESOURCES_DIR}/`));
     if (!ownerPath) return blocked(`merge target [[${owner}]] isn't a resource note`);
     ownerNote = readNote(ctx.root, ownerPath);
     if (ownerNote.fm?.["type"] === "feedback") return blocked(`[[${owner}]] is an operator correction; it is never rewritten`);
-    const links = redirectOps(ctx, e.slug, [e.path, ownerPath], owner);
+    const links = redirectTargets(ctx, e.slug, [e.path, ownerPath], owner);
     if ("blocked" in links) return blocked(links.blocked);
-    redirects.push(...links);
+    redirect = { files: links.files, slug: e.slug, to: links.to };
     sources.push({ url: e.slug, text: note.text });
   }
   const removed = e.action === "merge" ? [ownerNote.path, e.path] : [e.path];
@@ -271,7 +297,7 @@ async function planCompose(env: EntryEnv, e: PlanEntry, research: ResearchPort):
     ? { op: "create", path: archives.get(r)?.rel ?? "", content: readFileSync(path.join(ctx.root, r)) }
     : { op: "move", src: r, dst: archives.get(r)?.rel ?? "" }));
   for (const n of notes) ops.push(inPlace.has(n.rel) ? { op: "modify", path: n.rel, content: n.text } : { op: "create", path: n.rel, content: n.text });
-  ops.push(...redirects, ...hubOps(ctx.root, removed, notes, plan.branches, today(ctx)));
+  ops.push(...hubOps(ctx.root, removed, notes, plan.branches, today(ctx)));
   const chosen = new Map<string, string[]>();
   for (const n of notes) for (const slug of n.targets) {
     const t = ctx.targets.bySlug(slug);
@@ -283,6 +309,8 @@ async function planCompose(env: EntryEnv, e: PlanEntry, research: ResearchPort):
     for (const slug of slugs) after = addBacklink(after, slug).content;
     if (after !== before) ops.push({ op: "modify", path: relPath, content: after });
   }
+  // Before the asks and the archive moves below, so a linking file that is moved later is rewritten first.
+  if (redirect !== null) ops.splice(0, ops.length, ...withRedirect(ctx.root, ops, redirect.files, redirect.slug, redirect.to));
   for (const a of composed.asks) {
     const stem = ctx.vault.uniqueStem(`${ctx.runDate}-ask-${a.kind}-${a.note}`);
     const rel = `${INBOX_DIR}/${stem}.md`;
@@ -328,7 +356,9 @@ export async function applyEntry(env: EntryEnv, e: PlanEntry): Promise<EntryResu
   const { ctx } = env;
   const done = (status: EntryStatus, reason: string): EntryResult => ({ slug: e.slug, action: e.action, status, reason });
   if (e.action === "keep") return done("kept", e.why);
-  if (ctx.ledger.itemRecords(itemOf(e)).some((r) => r.outcome === "ingested" && r.sha256 === e.sha256)) return done("already", "applied by an earlier run");
+  // Done only if an earlier run applied this same action to these bytes (#81): a move leaves a
+  // note's bytes as they were, so a later rebuild or rewrite of that note is still to do.
+  if (ctx.ledger.itemRecords(itemOf(e)).some((r) => r.outcome === "ingested" && r.sha256 === e.sha256 && (r.migrated === undefined || r.migrated === e.action))) return done("already", "applied by an earlier run");
   const abs = path.join(ctx.root, e.path);
   const sha = await sha256File(abs);
   if (sha === null) return done("blocked", `${e.path} is gone and no earlier run applied it; run \`plan\` again`);

@@ -106,6 +106,37 @@ test("journal: apply then commit; rollback restores; write set lists every path"
   } finally { v.done(); }
 });
 
+test("journal: two writes to one file chain, verify and roll back to the first pre-image (#83)", async () => {
+  const { v, stateDir, snapshot } = fixture();
+  try {
+    const before = snapshot();
+    const j = new Journal(v.root, stateDir);
+    const txn = await j.begin({ run: "r", item: "post.md", itemSha: "x" }, [
+      { op: "modify", path: "20-areas/career.md", content: "first\n" },
+      { op: "create", path: "30-resources/post-summary.md", content: "r\n" },
+      { op: "modify", path: "20-areas/career.md", content: "second\n" },
+    ]);
+    const mods = txn.journal.ops.flatMap((o) => (o.op === "modify" ? [o] : []));
+    assert.equal(mods.length, 2);
+    assert.equal(mods[1]?.preSha, mods[0]?.postSha, "the second write starts from the first one's result");
+    assert.equal(txn.pre.get("20-areas/career.md")?.toString("utf8"), before["20-areas/career.md"], "the pre-image is the file as it was");
+    await j.apply(txn);
+    assert.equal(snapshot()["20-areas/career.md"], "second\n");
+    await j.rollback(txn.journal);
+    assert.deepEqual(snapshot(), before);
+    assert.equal(j.read(), null);
+    // Interrupted after the first write only: recovery undoes just that.
+    const txn2 = await j.begin({ run: "r", item: "post.md", itemSha: "x" }, [
+      { op: "modify", path: "20-areas/career.md", content: "first\n" },
+      { op: "modify", path: "20-areas/career.md", content: "second\n" },
+    ]);
+    await assert.rejects(j.apply(txn2, (i) => { if (i === 0) throw new Error("crash"); }));
+    assert.equal(snapshot()["20-areas/career.md"], "first\n");
+    assert.ok(await j.recover(() => false));
+    assert.deepEqual(snapshot(), before);
+  } finally { v.done(); }
+});
+
 test("journal: an operator edit after a crash is a conflict and nothing is touched", async () => {
   const { v, stateDir, snapshot } = fixture();
   try {
