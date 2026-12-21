@@ -1,0 +1,14 @@
+{
+  "role": "side",
+  "schedule": {
+    "timezone": "Pacific/Auckland",
+    "slots": [
+      "02:00",
+      "07:00"
+    ],
+    "runs_per_day": 2
+  },
+  "max_minutes": 90,
+  "model": "sonnet",
+  "label": "trellis:ready"
+}
