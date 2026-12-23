@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "F6. Choose the quarter's focus",
+    "locale": "en",
+    "output": "04-choose-the-quarters-focus.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "components": [
+    {
+      "id": "s0",
+      "type": "frontend",
+      "label": "Ask for a draft",
+      "icon": "none",
+      "pos": [
+        30,
+        50
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "for the quarter"
+    },
+    {
+      "id": "s1",
+      "type": "external",
+      "label": "Propose",
+      "icon": "none",
+      "pos": [
+        250,
+        220
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "from last quarter"
+    },
+    {
+      "id": "s2",
+      "type": "frontend",
+      "label": "Edit and confirm",
+      "icon": "none",
+      "pos": [
+        470,
+        50
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "each status"
+    },
+    {
+      "id": "s3",
+      "type": "external",
+      "label": "Make current",
+      "icon": "none",
+      "pos": [
+        690,
+        220
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "refused on errors"
+    }
+  ],
+  "connections": [
+    {
+      "id": "e0",
+      "from": "s0",
+      "to": "s1",
+      "fromSide": "right",
+      "toSide": "top"
+    },
+    {
+      "id": "e1",
+      "from": "s1",
+      "to": "s2",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "e2",
+      "from": "s2",
+      "to": "s3",
+      "fromSide": "right",
+      "toSide": "top"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Operator",
+      "wraps": [
+        "s0",
+        "s2"
+      ],
+      "pad": 20
+    },
+    {
+      "kind": "region",
+      "label": "Mycelia",
+      "wraps": [
+        "s1",
+        "s3"
+      ],
+      "pad": 20
+    }
+  ]
+}

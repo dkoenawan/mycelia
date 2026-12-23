@@ -1,0 +1,118 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "F2. Ask the vault",
+    "locale": "en",
+    "output": "04-ask-the-vault.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "components": [
+    {
+      "id": "s0",
+      "type": "frontend",
+      "label": "Ask",
+      "icon": "none",
+      "pos": [
+        30,
+        50
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "operator or agent"
+    },
+    {
+      "id": "s1",
+      "type": "external",
+      "label": "Search and open",
+      "icon": "none",
+      "pos": [
+        250,
+        220
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "in its own context"
+    },
+    {
+      "id": "s2",
+      "type": "external",
+      "label": "Check citations",
+      "icon": "none",
+      "pos": [
+        470,
+        220
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "or refuse"
+    },
+    {
+      "id": "s3",
+      "type": "frontend",
+      "label": "Read the answer",
+      "icon": "none",
+      "pos": [
+        690,
+        50
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "with its notes"
+    }
+  ],
+  "connections": [
+    {
+      "id": "e0",
+      "from": "s0",
+      "to": "s1",
+      "fromSide": "right",
+      "toSide": "top"
+    },
+    {
+      "id": "e1",
+      "from": "s1",
+      "to": "s2",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e2",
+      "from": "s2",
+      "to": "s3",
+      "fromSide": "right",
+      "toSide": "bottom"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "Operator",
+      "wraps": [
+        "s0",
+        "s3"
+      ],
+      "pad": 20
+    },
+    {
+      "kind": "region",
+      "label": "Mycelia",
+      "wraps": [
+        "s1",
+        "s2"
+      ],
+      "pad": 20
+    }
+  ]
+}

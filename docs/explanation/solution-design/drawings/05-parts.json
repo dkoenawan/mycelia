@@ -1,0 +1,322 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "The parts of Mycelia",
+    "locale": "en",
+    "output": "05-parts.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "auto",
+      "entries": {
+        "frontend": {
+          "label": "Operator"
+        },
+        "backend": {
+          "label": "Mycelia builds"
+        },
+        "external": {
+          "label": "Already there"
+        }
+      }
+    },
+    "repository": {
+      "url": "https://github.com/dkoenawan/mycelia",
+      "revision": "efaddbb6508457852560decd50c6be8f02dbab4d"
+    }
+  },
+  "components": [
+    {
+      "id": "op",
+      "type": "frontend",
+      "label": "Operator",
+      "icon": "none",
+      "pos": [
+        30,
+        300
+      ],
+      "size": [
+        180,
+        56
+      ]
+    },
+    {
+      "id": "cmd",
+      "type": "backend",
+      "label": "mycelia command",
+      "icon": "none",
+      "pos": [
+        30,
+        170
+      ],
+      "size": [
+        180,
+        56
+      ],
+      "sublabel": "T16",
+      "sources": [
+        {
+          "path": "src/mycelia.ts"
+        }
+      ]
+    },
+    {
+      "id": "tf",
+      "type": "backend",
+      "label": "Taskfile",
+      "icon": "none",
+      "pos": [
+        30,
+        430
+      ],
+      "size": [
+        180,
+        56
+      ],
+      "sublabel": "T12, setup and runs",
+      "sources": [
+        {
+          "path": "Taskfile.yml"
+        }
+      ]
+    },
+    {
+      "id": "kn",
+      "type": "backend",
+      "label": "Note model",
+      "icon": "none",
+      "pos": [
+        310,
+        170
+      ],
+      "size": [
+        180,
+        56
+      ],
+      "sublabel": "T6, T7, migration",
+      "sources": [
+        {
+          "path": "src/know/cli.ts"
+        },
+        {
+          "path": "src/migrate/cli.ts"
+        }
+      ]
+    },
+    {
+      "id": "ing",
+      "type": "backend",
+      "label": "Ingester",
+      "icon": "none",
+      "pos": [
+        310,
+        300
+      ],
+      "size": [
+        180,
+        56
+      ],
+      "sublabel": "T3, T4, T5, T15",
+      "sources": [
+        {
+          "path": "src/ingest/run.ts"
+        }
+      ]
+    },
+    {
+      "id": "no",
+      "type": "backend",
+      "label": "Notion connector",
+      "icon": "none",
+      "pos": [
+        310,
+        430
+      ],
+      "size": [
+        180,
+        56
+      ],
+      "sublabel": "T8",
+      "sources": [
+        {
+          "path": "integration/notion/src/cli.ts"
+        }
+      ]
+    },
+    {
+      "id": "gl",
+      "type": "backend",
+      "label": "Goals and focus",
+      "icon": "none",
+      "pos": [
+        600,
+        40
+      ],
+      "size": [
+        180,
+        56
+      ],
+      "sublabel": "T10, T11",
+      "sources": [
+        {
+          "path": "src/goals/cli.ts"
+        },
+        {
+          "path": "src/focus/cli.ts"
+        }
+      ]
+    },
+    {
+      "id": "ap",
+      "type": "backend",
+      "label": "Agent provider",
+      "icon": "none",
+      "pos": [
+        600,
+        170
+      ],
+      "size": [
+        180,
+        56
+      ],
+      "sublabel": "T2",
+      "sources": [
+        {
+          "path": "src/ingest/agent/provider.ts"
+        }
+      ]
+    },
+    {
+      "id": "cl",
+      "type": "external",
+      "label": "Claude",
+      "icon": "none",
+      "pos": [
+        880,
+        170
+      ],
+      "size": [
+        180,
+        56
+      ]
+    },
+    {
+      "id": "nt",
+      "type": "external",
+      "label": "Notion",
+      "icon": "none",
+      "pos": [
+        600,
+        430
+      ],
+      "size": [
+        180,
+        56
+      ]
+    }
+  ],
+  "connections": [
+    {
+      "id": "e0",
+      "from": "op",
+      "to": "cmd",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "runs"
+    },
+    {
+      "id": "e1",
+      "from": "op",
+      "to": "tf",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "runs"
+    },
+    {
+      "id": "e2",
+      "from": "cmd",
+      "to": "kn",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e3",
+      "from": "cmd",
+      "to": "gl",
+      "fromSide": "top",
+      "toSide": "left"
+    },
+    {
+      "id": "e4",
+      "from": "kn",
+      "to": "ing",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "use each other"
+    },
+    {
+      "id": "e5",
+      "from": "tf",
+      "to": "ing",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e6",
+      "from": "tf",
+      "to": "no",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e7",
+      "from": "no",
+      "to": "ing",
+      "fromSide": "top",
+      "toSide": "bottom"
+    },
+    {
+      "id": "e8",
+      "from": "gl",
+      "to": "ap",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "e9",
+      "from": "gl",
+      "to": "cl",
+      "fromSide": "right",
+      "toSide": "top",
+      "label": "goal setting"
+    },
+    {
+      "id": "e10",
+      "from": "kn",
+      "to": "ap",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e11",
+      "from": "ing",
+      "to": "ap",
+      "fromSide": "right",
+      "toSide": "bottom"
+    },
+    {
+      "id": "e12",
+      "from": "ap",
+      "to": "cl",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e13",
+      "from": "no",
+      "to": "nt",
+      "fromSide": "right",
+      "toSide": "left"
+    }
+  ]
+}

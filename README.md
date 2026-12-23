@@ -11,6 +11,8 @@ it stays yours, portable, and readable without this tool.
 > **Status: early.** Layers 0 and 1 are usable. Circulation and growth are specified but
 > not built. See [Roadmap](#roadmap).
 
+The [docs map](docs/index.md) leads to the design: the goals, the capabilities and the decisions.
+
 ## The idea
 
 A mycelial network connects separate organisms, routes nutrients between them, and grows.

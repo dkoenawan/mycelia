@@ -1,0 +1,20 @@
+# 6. Technical capabilities
+
+| Part | | Capability | Provided by | Supports | Status |
+|---|---|---|---|---|---|
+| Vault | **T1** | Keep notes as plain files that git ignores | Folders, `.gitignore` | F1 to F7 | live |
+| Agent provider | **T2** | Make a model call with only the tools that step allows | Claude Agent SDK | F1 to F3, F5 | live |
+| Ingester | **T3** | Fetch a named page without reaching private addresses | `src/ingest` | F1, F3 | live |
+| | **T4** | One run at a time, journalled, with rollback | `src/ingest` | F1, F3 | live |
+| | **T5** | Plan, draft and separately review a note | `src/ingest` | F1, F3 | live |
+| | **T15** | Research a thin capture on the web, off by default | `src/ingest` | F1, F3 | partly |
+| Note model | **T6** | Check notes and rebuild hubs | `src/know` | F1, F3 | live |
+| | **T7** | Search and read the vault in a separate context | `src/know` | F1 to F3 | live |
+| Notion connector | **T8** | Pull phone captures and write the outcome back | `integration/notion` | F1 | live |
+| Goals | **T10** | Hold a conversation that can only save a draft | `src/goals`, Claude Code | F5 | live |
+| | **T11** | Parse, check, link and sign off goals and focus | `src/goals`, `src/focus` | F5, F6 | live |
+| Command | **T16** | One command for runtime features | `src/mycelia.ts` | F2, F3, F5, F6 | partly |
+| Install and registry | **T12** | Install, and check that an install works | Taskfile, `scripts/` | F1 to F7 | live |
+| | **T13** | Know every scheduled job and say when one fails | `control/` registry | F1, F4 | partly |
+| Capture skill | **T9** | Turn a session brief into notes | [#75](https://github.com/dkoenawan/mycelia/issues/75) | F1 | planned |
+| Growth loop | **T14** | Find a project's gaps, research and plan | [#27](https://github.com/dkoenawan/mycelia/issues/27) | F4 | planned |
