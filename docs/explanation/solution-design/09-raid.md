@@ -20,9 +20,9 @@ Risks, assumptions, issues and dependencies. Decisions are in [08-decisions.md](
 - No health check yet, so failures are not pushed and G4 is not met.
 - The note model and the ingester import each other ([#86](https://github.com/dkoenawan/mycelia/issues/86)).
 - The Notion ingester is still live although it is to be retired ([#78](https://github.com/dkoenawan/mycelia/issues/78)).
-- If D15 and D16 are accepted, the README's scope and roadmap need changing (proposed).
-- The README's roadmap has a daily digest and model routing, which no capability covers, and the job registry has none of its own.
-- The README says notes are plain Markdown in git, with history. `.gitignore` keeps them out of git.
+- D15 and D16, if accepted, change the README (proposed).
+- No capability covers the roadmap's daily digest or model routing, or the job registry.
+- The README says notes are kept in git, but `.gitignore` leaves them out.
 - [Pull request #87](https://github.com/dkoenawan/mycelia/pull/87) adds settings for an earlier Trellis runner. Closing it is suggested (proposed).
 - Old records and working notes stay outside the four folders until [the second onboarding step](https://github.com/dkoenawan/trellis/issues/12).
 

@@ -3,10 +3,10 @@
 | Part | | Capability | Provided by | Supports | Status |
 |---|---|---|---|---|---|
 | Vault | **T1** | Keep notes as plain files that git ignores | Folders, `.gitignore` | F1 to F7 | live |
-| Agent provider | **T2** | Make a model call with only the tools that step allows | Claude Agent SDK | F1 to F3, F5 | live |
-| Ingester | **T3** | Fetch a named page without reaching private addresses | `src/ingest` | F1, F3 | live |
+| Agent provider | **T2** | Run a model with only that step's tools | Claude Agent SDK | F1 to F3, F5 | live |
+| Ingester | **T3** | Fetch a page, never a private address | `src/ingest` | F1, F3 | live |
 | | **T4** | One run at a time, journalled, with rollback | `src/ingest` | F1, F3 | live |
-| | **T5** | Plan, draft and separately review a note | `src/ingest` | F1, F3 | live |
+| | **T5** | Plan, draft and review notes | `src/ingest` | F1, F3 | live |
 | | **T15** | Research a thin capture on the web, off by default | `src/ingest` | F1, F3 | partly |
 | Note model | **T6** | Check notes and rebuild hubs | `src/know` | F1, F3 | live |
 | | **T7** | Search and read the vault in a separate context | `src/know` | F1 to F3 | live |

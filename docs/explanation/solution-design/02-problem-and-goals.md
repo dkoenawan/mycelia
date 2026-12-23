@@ -23,7 +23,7 @@ It will not:
 
 ## Constraints
 
-**The design cannot change these, and every capability works within them.**
+**The design cannot change these.**
 
 | | Constraint |
 |---|---|

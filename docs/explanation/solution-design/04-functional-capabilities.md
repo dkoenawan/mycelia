@@ -1,6 +1,6 @@
 # 4. Functional capabilities
 
-This is the target, within the [constraints](02-problem-and-goals.md#constraints). [File 06](06-technical-capabilities.md) says what exists today. The split into two [domains](https://github.com/dkoenawan/trellis/blob/main/docs/reference/solution-design-standard.md#what-counts-as-a-domain) is a suggestion (proposed, [D12](08-decisions.md)).
+The target, within the [constraints](02-problem-and-goals.md#constraints). [File 06](06-technical-capabilities.md) says what exists. The split into two [domains](https://github.com/dkoenawan/trellis/blob/main/docs/reference/solution-design-standard.md#what-counts-as-a-domain) is a suggestion (proposed, [D12](08-decisions.md)).
 
 | Domain | Looks after | Someone can | Goal it serves |
 |---|---|---|---|
@@ -12,7 +12,7 @@ This is the target, within the [constraints](02-problem-and-goals.md#constraints
 | | | **F6** Choose the quarter's focus | G2 |
 | | | **F7** Look back and adjust | G2 |
 
-No capability serves G4 alone: see [N5](07-non-functional-requirements.md).
+G4 is [N5](07-non-functional-requirements.md).
 
 ## Knowledge (proposed)
 
@@ -73,7 +73,7 @@ No capability serves G4 alone: see [N5](07-non-functional-requirements.md).
 
 ### F4. Grow an area toward a project
 
-**What it can do:** find what a project still needs, research it, plan, and propose new areas ([#33](https://github.com/dkoenawan/mycelia/issues/33)).
+**What it can do:** find a project's gaps, research, plan and propose areas ([#33](https://github.com/dkoenawan/mycelia/issues/33)).
 
 Not designed yet ([#27](https://github.com/dkoenawan/mycelia/issues/27)). **Also meets:** N1, N4, N5.
 
@@ -116,6 +116,6 @@ Not designed yet ([#27](https://github.com/dkoenawan/mycelia/issues/27)). **Also
 
 ### F7. Look back and adjust
 
-**What it can do:** review a quarter or year, hear when a goal stalls, and let goals set priority.
+**What it can do:** review progress, flag stalls and set priority.
 
 Not designed yet ([#39](https://github.com/dkoenawan/mycelia/issues/39), [#40](https://github.com/dkoenawan/mycelia/issues/40), [#41](https://github.com/dkoenawan/mycelia/issues/41), [#42](https://github.com/dkoenawan/mycelia/issues/42)). **Also meets:** N1, N4, N5.
