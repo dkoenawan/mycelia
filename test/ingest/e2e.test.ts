@@ -11,6 +11,7 @@ import { Journal } from "../../src/ingest/journal.ts";
 import { Ledger } from "../../src/ingest/ledger.ts";
 import { runIngest, EXIT, LEDGER_REL } from "../../src/ingest/run.ts";
 import { REPO_ROOT } from "../../src/lib/paths.ts";
+import { approveAll } from "../helpers/review.ts";
 import { tempVault, type TempVault } from "../helpers/vault.ts";
 import { BOOTSTRAP_AREA, placing, thinCapture } from "../helpers/pipeline.ts";
 import { canaryOf, staged } from "../helpers/staged.ts";
@@ -71,8 +72,11 @@ test("full run: ingest, hold, unsupported; daily summary; ledger; git untouched 
     assert.deepEqual(readFileSync(path.join(v.root, "00-inbox/2026-10-01-renew-cert.md")), decision);
     const daily = readFileSync(path.join(v.root, "daily/2026-10-01.md"), "utf8");
     assert.ok(daily.startsWith("---\nname: 2026-10-01\n"));
-    assert.ok(daily.includes("## Inbox ingestion (06:00 UTC)\n\n- 1 ingested, 2 held, 0 failed\n- Resources: [[designing-agentic-workflows]]\n- Asks: "));
+    assert.ok(daily.includes("## Inbox ingestion (06:00 UTC)\n\n- 1 ready for review, 0 ingested, 2 held, 0 failed\n- Asks: "));
     assert.ok(daily.includes("[[2026-10-01-ingest-sourdough]]") && daily.includes("[[2026-10-01-ingest-slides]]"));
+    // Nothing lands before it's approved (#96): no resource note exists, and the capture is still in its folder.
+    assert.deepEqual(readdirSync(path.join(v.root, "30-resources")), ["README.md"]);
+    assert.ok(existsSync(path.join(v.root, "00-inbox/capture/agentic-post.md")));
     const recs = Ledger.readAll(path.join(v.root, LEDGER_REL));
     assert.deepEqual(recs.map((r) => r.event), ["run-start", "item", "item", "item", "run-end"]);
     assert.equal(existsSync(path.join(v.root, ".state/ingest-inbox/lock")), false);
@@ -82,6 +86,10 @@ test("full run: ingest, hold, unsupported; daily summary; ledger; git untouched 
     const code2 = await runIngest({ root: v.root, provider: provider(byItem), now: () => new Date("2026-10-02T06:00:00Z"), env: {} });
     assert.equal(code2, EXIT.ok);
     assert.deepEqual(noLedger(snapshot(v.root)), before);
+    // Approved, it lands, and git still sees nothing.
+    assert.deepEqual((await approveAll(v.root, () => NOW)).map((r) => r.result), ["landed"]);
+    assert.ok(existsSync(path.join(v.root, "30-resources/designing-agentic-workflows.md")));
+    assert.equal(v.git("status", "--porcelain"), "");
   } finally { v.done(); }
 });
 
@@ -98,7 +106,7 @@ test("REQ-031: one failing item among three gives a non-zero exit after the othe
     };
     assert.equal(await runIngest({ root: v.root, provider: provider(responder), now: () => NOW, env: {} }), EXIT.itemFailed);
     const items = Ledger.readAll(path.join(v.root, LEDGER_REL)).filter((r) => r.event === "item");
-    assert.deepEqual(items.map((r) => r.event === "item" ? [r.item, r.outcome] : []), [["a.md", "ingested"], ["b.md", "failed"], ["c.md", "ingested"]]);
+    assert.deepEqual(items.map((r) => r.event === "item" ? [r.item, r.outcome] : []), [["a.md", "drafted"], ["b.md", "failed"], ["c.md", "drafted"]]);
   } finally { v.done(); }
 });
 
@@ -209,7 +217,7 @@ test("REQ-027: an interrupted item is rolled back and processed again; operator 
     assert.equal(await runIngest({ root: v.root, provider: provider(byItem), now: () => NOW, env: {} }), EXIT.ok);
     assert.equal(existsSync(path.join(v.root, "30-resources/half.md")), false);
     const outcomes = Ledger.readAll(path.join(v.root, LEDGER_REL)).flatMap((r) => (r.event === "item" ? [r.outcome] : []));
-    assert.deepEqual(outcomes, ["recovered", "ingested"]);
+    assert.deepEqual(outcomes, ["recovered", "drafted"]);
     // Conflict: the half-written file was edited after the crash.
     v.write("00-inbox/capture/other.md", POST);
     const txn2 = await j.begin({ run: "2026-09-30T07:00:00Z", item: "other.md", itemSha: "y" }, [{ op: "create", path: "30-resources/half2.md", content: "half\n" }]);
@@ -240,7 +248,7 @@ test("injected material: denied reads and the injection flag reach the daily not
     };
     assert.equal(await runIngest({ root: v.root, provider: provider(responder), now: () => NOW, env: {} }), EXIT.ok);
     const daily = readFileSync(path.join(v.root, "daily/2026-10-01.md"), "utf8");
-    assert.ok(daily.includes("- Needs a look: [[agentic-workflows]] (blocked tool calls: 1; possible injection)"));
+    assert.ok(daily.includes("- Needs a look: [[a]] (blocked tool calls: 1; possible injection)"));
     const rec = Ledger.readAll(path.join(v.root, LEDGER_REL)).find((r) => r.event === "item");
     assert.deepEqual(rec?.event === "item" ? [rec.reads, rec.denied, rec.injectionSuspected] : [], [1, 1, true]);
   } finally { v.done(); }

@@ -1,11 +1,9 @@
 // In-memory fakes of the application ports (D8 test layout).
-import { createHash } from "node:crypto";
 import { JsonlPullLedger } from "../../src/adapters/ledger/jsonl-ledger.ts";
-import type { Capture, SourceRow, Status } from "../../src/domain/capture.ts";
+import { bodyWithOmissions, type Capture, type SavedState, type SourceRow, type Status } from "../../src/domain/capture.ts";
 import {
-  ConfigUnsafe, IngestAborted, IngestNotReady, RunLocked, SourceItemError, SourceUnavailable,
-  type Clock, type ConfigStore, type ConnectorConfig, type IngestResult, type IngestRun, type Ingester, type KeyPrompt,
-  type RunLock, type SourceInbox, type VaultWriter,
+  ConfigUnsafe, RunLocked, SourceItemError, SourceUnavailable,
+  type CaptureCore, type Clock, type ConfigStore, type ConnectorConfig, type KeyPrompt, type PullLock, type RunLock, type SourceInbox, type VaultWriter,
 } from "../../src/application/ports.ts";
 
 export class MemoryConfig implements ConfigStore {
@@ -123,36 +121,12 @@ export class MemorySourceInbox implements SourceInbox {
 }
 
 export class MemoryVault implements VaultWriter {
-  readonly captures = new Map<string, string>();
   readonly asks = new Map<string, string>();
   readonly daily: { date: string; block: string }[] = [];
-  readonly targets = new Set<string>();
   unignored: string[] = [];
-  /** Names whose write fails (simulated disk error). */
-  readonly failingWrites = new Set<string>();
 
   unignoredPaths(): Promise<string[]> {
     return Promise.resolve(this.unignored);
-  }
-
-  captureExists(name: string): Promise<boolean> {
-    return Promise.resolve(this.captures.has(name));
-  }
-
-  captureSourceId(name: string): Promise<string | null> {
-    const m = /^source_id: (".*")$/m.exec(this.captures.get(name) ?? "");
-    return Promise.resolve(m?.[1] ? (JSON.parse(m[1]) as string) : null);
-  }
-
-  writeCapture(name: string, content: string): Promise<string> {
-    if (this.failingWrites.has(name)) return Promise.reject(new Error("EIO: i/o error"));
-    if (this.captures.has(name)) return Promise.reject(Object.assign(new Error("EEXIST"), { code: "EEXIST" }));
-    this.captures.set(name, content);
-    return Promise.resolve(createHash("sha256").update(content).digest("hex"));
-  }
-
-  hintTargetExists(slug: string): Promise<boolean> {
-    return Promise.resolve(this.targets.has(slug));
   }
 
   uniqueAskStem(base: string): Promise<string> {
@@ -173,62 +147,35 @@ export class MemoryVault implements VaultWriter {
   }
 }
 
-export type Decide = (capture: string, content: string) => IngestResult;
+/** The capture core behind the port: remembers what was saved, and what the test says became of it. */
+export class FakeCore implements CaptureCore {
+  readonly saved = new Map<string, { row: string; body: string; hint: string | null }>();
+  readonly states = new Map<string, SavedState | null>();
+  /** Row IDs whose save fails. */
+  readonly failing = new Set<string>();
+  saves = 0;
 
-/** The ingester behind the port: decides each capture's outcome with `decide`. */
-export class FakeIngester implements Ingester {
-  readonly processed: string[] = [];
-  readonly ingested = new Set<string>();
+  save(row: SourceRow, c: Capture): Promise<string> {
+    if (this.failing.has(row.id)) return Promise.reject(new Error("EIO: i/o error"));
+    this.saves++;
+    const name = `notion-${row.id}.md`;
+    if (!this.saved.has(name)) this.saved.set(name, { row: row.id, body: bodyWithOmissions(c), hint: c.hint });
+    return Promise.resolve(name);
+  }
+
+  stateOf(capture: string): Promise<SavedState | null> {
+    const s = this.states.get(capture);
+    return Promise.resolve(s === undefined ? (this.saved.has(capture) ? { state: "open" } : null) : s);
+  }
+}
+
+export class FakeLock implements PullLock {
   locked = false;
-  notReady: string | null = null;
-  opens = 0;
-  closes = 0;
-  /** Capture names whose processOne aborts the run. */
-  readonly aborting = new Set<string>();
-  private readonly vault: MemoryVault;
-  private readonly decide: Decide;
 
-  constructor(vault: MemoryVault, decide: Decide) {
-    this.vault = vault;
-    this.decide = decide;
-  }
-
-  preflight(): Promise<void> {
-    return this.notReady ? Promise.reject(new IngestNotReady(this.notReady)) : Promise.resolve();
-  }
-
-  lock(): Promise<RunLock> {
+  take(): Promise<RunLock> {
     if (this.locked) return Promise.reject(new RunLocked("a run is already in progress"));
     this.locked = true;
     return Promise.resolve({ release: () => { this.locked = false; } });
-  }
-
-  open(): Promise<IngestRun> {
-    this.opens++;
-    const late: { capture: string; result: IngestResult }[] = [];
-    return Promise.resolve({
-      processOne: (capture: string): Promise<IngestResult> => {
-        if (this.aborting.has(capture)) return Promise.reject(new IngestAborted("Claude Code is unavailable"));
-        const content = this.vault.captures.get(capture);
-        if (content === undefined) return Promise.resolve({ kind: "not-found" });
-        this.processed.push(capture);
-        const r = this.decide(capture, content);
-        if (r.kind === "ingested") {
-          this.ingested.add(capture);
-          this.vault.captures.delete(capture);
-        }
-        if (r.kind === "deferred") late.push({ capture, result: { kind: "held", reason: "fetch-failed", ask: `00-inbox/2026-10-12-ingest-${capture}` } });
-        return Promise.resolve(r);
-      },
-      close: () => {
-        this.closes++;
-        return Promise.resolve(late);
-      },
-    });
-  }
-
-  wasIngested(capture: string): boolean {
-    return this.ingested.has(capture);
   }
 }
 

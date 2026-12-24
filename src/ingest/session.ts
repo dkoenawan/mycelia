@@ -1,7 +1,7 @@
-// Ingest session seam (#21 DES-001, D1): open / processOne / close around the
-// unchanged per-item pipeline in run.ts. `runIngest` drives it over the
-// capture folder; the Notion connector drives it one pulled item at a time,
-// under the same lock.
+// Ingest session seam (#21 DES-001, D1): open / process, land, drop / close
+// around the per-item pipeline in run.ts. `runIngest` drives it over the capture
+// folder to write drafts; `src/capture` drives it to land or drop what the
+// operator decided, under the same lock (#96).
 //
 // run.ts and this module import each other. That's safe because neither
 // touches the other's bindings at module top level, only inside functions.
@@ -13,13 +13,14 @@ import { appendDaily } from "../lib/daily.ts";
 import { utcDate, utcStamp, utcTime } from "../lib/dates.ts";
 import { ProviderNotReady, type AgentProvider } from "./agent/provider.ts";
 import { INBOX_DIR, itemLink, itemStem, ownedAsks, renderAsk, scanAsks } from "./asks.ts";
-import { CAPTURE_DIR, isHeld, listCapture, type CaptureItem } from "./capture.ts";
+import { CAPTURE_DIR, type CaptureItem } from "./capture.ts";
 import { isThin } from "./fetch.ts";
 import { Journal, RollbackConflict } from "./journal.ts";
 import { Ledger } from "./ledger.ts";
 import { createResearch } from "./research.ts";
+import { DraftStore, type Draft } from "./review.ts";
 import { acquireLock, type Lock } from "./lock.ts";
-import { EXIT, IGNORE_PROBES, LEDGER_REL, RunAbort, STATE_DIR, holdItem, processItem, type ItemContext, type ItemOutcome } from "./run.ts";
+import { EXIT, IGNORE_PROBES, LEDGER_REL, RunAbort, STATE_DIR, dropItem, holdItem, landDraft, processItem, type ItemContext, type ItemOutcome } from "./run.ts";
 import { FlatTargetIndex } from "./targets.ts";
 import { VaultIndex } from "./vault.ts";
 
@@ -38,7 +39,7 @@ async function isDir(p: string): Promise<boolean> {
   }
 }
 
-async function gitIgnoreProbes(root: string): Promise<void> {
+export async function gitIgnoreProbes(root: string): Promise<void> {
   try {
     const { stdout } = await execFileP("git", ["rev-parse", "--is-inside-work-tree"], { cwd: root });
     if (stdout.trim() !== "true") return;
@@ -86,7 +87,8 @@ export async function ingestPreflight(root: string, provider: AgentProvider): Pr
 function summaryBlock(time: string, outcomes: ItemOutcome[]): string {
   const done = outcomes.filter((x): x is Exclude<ItemOutcome, { kind: "network-deferred" }> => x.kind !== "network-deferred");
   const n = (k: string): number => done.filter((x) => x.kind === k).length;
-  const lines = [`## Inbox ingestion (${time} UTC)`, "", `- ${String(n("ingested"))} ingested, ${String(n("held"))} held, ${String(n("failed"))} failed`];
+  const counts = (["drafted", "dropped"] as const).filter((k) => n(k) > 0).map((k) => (k === "drafted" ? `${String(n(k))} ready for review, ` : `${String(n(k))} dropped, `)).join("") + `${String(n("ingested"))} ingested, `;
+  const lines = [`## Inbox ingestion (${time} UTC)`, "", `- ${counts}${String(n("held"))} held, ${String(n("failed"))} failed`];
   const resources = done.flatMap((x) => (x.kind === "ingested" ? x.resources.map((r) => `[[${path.posix.basename(r, ".md")}]]`) : []));
   const asks = done.flatMap((x) => (x.kind === "held" ? [x.ask] : x.kind === "failed" && x.ask ? [x.ask] : [])).map((a) => `[[${path.posix.basename(a, ".md")}]]`);
   if (resources.length > 0) lines.push(`- Resources: ${resources.join(", ")}`);
@@ -132,8 +134,6 @@ export interface SessionOptions {
   signals?: boolean;
 }
 
-export type ProcessResult = ItemOutcome | { kind: "not-found"; item: string } | { kind: "already-held"; item: string };
-
 export interface CloseResult {
   /** Outcomes decided at close: deferred network holds (D12). */
   late: ItemOutcome[];
@@ -150,6 +150,8 @@ export class IngestSession {
   private thin = 0;
   private closed = false;
 
+  /** Drafts waiting for review. */
+  readonly drafts: DraftStore;
   private readonly ctx: ItemContext;
   private readonly lock: Lock;
   private readonly ownsLock: boolean;
@@ -159,8 +161,9 @@ export class IngestSession {
   private readonly root: string;
   private readonly onSignal: ((sig: NodeJS.Signals) => void) | null;
 
-  constructor(o: { ctx: ItemContext; lock: Lock; ownsLock: boolean; preflightMs: number; excluded: number; onSignal: ((sig: NodeJS.Signals) => void) | null; started: Date; now: () => Date }) {
+  constructor(o: { ctx: ItemContext; drafts: DraftStore; lock: Lock; ownsLock: boolean; preflightMs: number; excluded: number; onSignal: ((sig: NodeJS.Signals) => void) | null; started: Date; now: () => Date }) {
     this.ctx = o.ctx;
+    this.drafts = o.drafts;
     this.lock = o.lock;
     this.ownsLock = o.ownsLock;
     this.preflightMs = o.preflightMs;
@@ -195,13 +198,20 @@ export class IngestSession {
     this.lock.refresh(this.now());
   }
 
-  /** Process exactly the named capture item; no other item is touched. */
-  async processOne(name: string): Promise<ProcessResult> {
-    const item = (await listCapture(this.root)).find((i) => i.name === name);
-    if (!item) return { kind: "not-found", item: name };
-    if (isHeld(item, this.ctx.asks)) return { kind: "already-held", item: name };
-    this.ctx.vault.add(item.rel); // written after the session's index was built
-    return this.process(item);
+  /** Land a draft the operator approved. Throws RunAbort to stop the run. */
+  async land(item: CaptureItem, draft: Draft): Promise<ItemOutcome> {
+    this.heartbeat();
+    const out = await landDraft(this.ctx, item, draft);
+    this.outcomes.push(out);
+    return out;
+  }
+
+  /** Archive a capture the operator dropped. Throws RunAbort to stop the run. */
+  async drop(item: CaptureItem, reason: string): Promise<ItemOutcome> {
+    this.heartbeat();
+    const out = await dropItem(this.ctx, item, reason);
+    this.outcomes.push(out);
+    return out;
   }
 
   /** Record that the run was stopped (ProviderUnavailable, RunAbort): exit 4, deferred items stay eligible. */
@@ -283,13 +293,14 @@ export async function openIngestSession(o: SessionOptions): Promise<IngestSessio
   }
   const ledger = new Ledger(path.join(o.root, LEDGER_REL));
   const journal = new Journal(o.root, stateDir);
-  const ctx: ItemContext = { root: o.root, run, runDate, vault: pre.vault, targets: pre.targets, asks: [], ledger, journal, provider: o.provider, env, log, research: createResearch(o.root, o.provider, env, log) };
-  const session = new IngestSession({ ctx, lock, ownsLock, preflightMs, excluded: pre.targets.excluded, onSignal, started, now });
+  const drafts = new DraftStore(o.root);
+  const ctx: ItemContext = { review: drafts, root: o.root, run, runDate, vault: pre.vault, targets: pre.targets, asks: [], ledger, journal, provider: o.provider, env, log, research: createResearch(o.root, o.provider, env, log) };
+  const session = new IngestSession({ ctx, drafts, lock, ownsLock, preflightMs, excluded: pre.targets.excluded, onSignal, started, now });
   try {
     await ledger.append({ event: "run-start", run, provider: o.provider.name });
     // Recover (REQ-027).
     try {
-      const recovered = await journal.recover((j) => ledger.itemRecords(j.item).some((r) => r.run === j.run && r.sha256 === j.itemSha));
+      const recovered = await journal.recover((j) => ledger.itemRecords(j.item).some((r) => r.run === j.run && r.sha256 === j.itemSha && r.outcome !== "drafted"));
       if (recovered) {
         await ledger.append({ event: "item", run, item: recovered.item, sha256: recovered.itemSha, outcome: "recovered", reason: `rolled back an interrupted run (${recovered.run})` });
         log(`recovered ${recovered.item}: rolled back the interrupted run ${recovered.run}`);

@@ -1,8 +1,8 @@
 // Ports (DES-018, D8): the interfaces the two use cases need, shaped by them.
-// Notion-only in practice (D7: no generic CaptureSource). Adapters implement
+// Notion-only in practice (D7); the shared one is src/capture (#97). Adapters implement
 // these; the use cases import nothing else from outside application/ and
 // domain/. Errors are part of a port's contract, so they live here too.
-import type { Capture, ItemEvent, SourceRow, Status } from "../domain/capture.ts";
+import type { Capture, ItemEvent, SavedState, SourceRow, Status } from "../domain/capture.ts";
 
 // --- Errors ----------------------------------------------------------------
 
@@ -36,19 +36,9 @@ export class ConfigUnsafe extends Error {
   override name = "ConfigUnsafe";
 }
 
-/** The ingester can't start (its preflight failed). */
-export class IngestNotReady extends Error {
-  override name = "IngestNotReady";
-}
-
-/** Another pull run or ingester run holds the shared lock (REQ-030). */
+/** Another pull run is in progress (REQ-030). */
 export class RunLocked extends Error {
   override name = "RunLocked";
-}
-
-/** The ingester stopped the run (provider unavailable, rollback conflict). */
-export class IngestAborted extends Error {
-  override name = "IngestAborted";
 }
 
 // --- Capture source --------------------------------------------------------
@@ -106,7 +96,7 @@ export interface ConfigStore {
 
 export interface RunEnd {
   counts: Record<string, number>;
-  /** Run time outside ingestion (REQ-043). */
+  /** How long the run took (REQ-043). */
   pullMs: number;
   exit: number;
 }
@@ -115,8 +105,7 @@ export interface RunEnd {
 export interface PullLedger {
   /** Remember the run; its run-start record is written before the first other record. */
   startRun(run: string): void;
-  intent(id: string, capture: string): Promise<void>;
-  pulled(id: string, capture: string, sha256: string): Promise<void>;
+  pulled(id: string, capture: string): Promise<void>;
   item(event: ItemEvent): Promise<void>;
   /** Written only if this run wrote anything else. */
   runEnd(end: RunEnd): Promise<void>;
@@ -124,12 +113,6 @@ export interface PullLedger {
   /** The capture name recorded for a pulled item. */
   captureOf(id: string): string | null;
   events(id: string): ItemEvent[];
-  /** Intents with no pulled record (a crash between the two). */
-  openIntents(): { id: string; capture: string }[];
-  /** Pulled items not yet ingested or held, oldest pull first. */
-  pending(): { id: string; capture: string }[];
-  /** Every pulled item. */
-  allPulled(): { id: string; capture: string }[];
 }
 
 // --- Vault ----------------------------------------------------------------
@@ -137,14 +120,6 @@ export interface PullLedger {
 export interface VaultWriter {
   /** Paths the connector writes that aren't gitignored (an empty list means safe). */
   unignoredPaths(): Promise<string[]>;
-  /** True if `00-inbox/capture/<name>` exists. */
-  captureExists(name: string): Promise<boolean>;
-  /** The `source_id` in that capture item's frontmatter, or null when it's missing, unreadable or has none. */
-  captureSourceId(name: string): Promise<string | null>;
-  /** Create `00-inbox/capture/<name>` exclusively; returns its SHA-256. Throws if it exists. */
-  writeCapture(name: string, content: string): Promise<string>;
-  /** True if `20-areas/<slug>.md` or `10-projects/<slug>.md` exists. */
-  hintTargetExists(slug: string): Promise<boolean>;
   /** A free ask filename stem in `00-inbox/` starting with `base`. */
   uniqueAskStem(base: string): Promise<string>;
   /** Create `00-inbox/<stem>.md` exclusively; returns its repo-relative path. */
@@ -153,39 +128,24 @@ export interface VaultWriter {
   appendDaily(date: string, block: string): Promise<void>;
 }
 
-// --- Ingester -------------------------------------------------------------
+// --- Capture core ----------------------------------------------------------
 
-export type IngestResult =
-  /** `resources` lists every note one capture produced (#52); `resource` is the first. */
-  | { kind: "ingested"; resource: string; resources?: string[] }
-  | { kind: "held"; reason: string; ask: string }
-  | { kind: "failed"; reason: string; ask?: string }
-  /** Waiting on the network; resolved when the session closes. */
-  | { kind: "deferred" }
-  | { kind: "not-found" }
-  | { kind: "already-held" };
+/** Mycelia's capture core, as this channel uses it (#97). A capture is named by its filename. */
+export interface CaptureCore {
+  /** Save a row as a capture and return its name. The same row again returns the same name. Throws with the reason when it can't. */
+  save(row: SourceRow, capture: Capture): Promise<string>;
+  /** What became of it, or null when the core doesn't have it any more. */
+  stateOf(capture: string): Promise<SavedState | null>;
+}
 
 export interface RunLock {
   release(): void;
 }
 
-/** One open ingest session (DES-001), driven item by item. */
-export interface IngestRun {
-  /** Throws IngestAborted to stop the run. */
-  processOne(capture: string): Promise<IngestResult>;
-  /** Resolves deferred items; returns their results by capture name. */
-  close(): Promise<{ capture: string; result: IngestResult }[]>;
-}
-
-export interface Ingester {
-  /** Throws IngestNotReady. Changes nothing. */
-  preflight(): Promise<void>;
-  /** Take the shared lock. Throws RunLocked. */
-  lock(): Promise<RunLock>;
-  /** Open a session under a lock the caller holds. */
-  open(lock: RunLock): Promise<IngestRun>;
-  /** True if the ingester's own ledger says this capture was ingested (REQ-020). */
-  wasIngested(capture: string): boolean;
+/** Keeps two pull runs apart. */
+export interface PullLock {
+  /** Throws RunLocked. */
+  take(): Promise<RunLock>;
 }
 
 // --- Process --------------------------------------------------------------

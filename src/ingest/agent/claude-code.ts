@@ -82,13 +82,13 @@ const DISALLOWED_TOOLS = [
 
 export const MSG_NOT_FOUND =
   "Claude Code CLI not found (checked $CLAUDE_BIN, PATH, ~/.local/bin, /usr/local/bin). " +
-  "Install Claude Code, then run `task ingest-inbox:preflight`. Nothing was changed.";
+  "Install Claude Code, then run `mycelia capture draft --preflight`. Nothing was changed.";
 export const MSG_NOT_LOGGED_IN =
   "Claude Code is installed but not logged in. Run `claude` and use /login to sign in with a " +
-  "Claude subscription, or set ANTHROPIC_API_KEY. Then run `task ingest-inbox:preflight`. Nothing was changed.";
+  "Claude subscription, or set ANTHROPIC_API_KEY. Then run `mycelia capture draft --preflight`. Nothing was changed.";
 export const MSG_LIMITED =
   "Claude Code is logged in but has hit a rate or usage limit. Wait for it to reset, then run " +
-  "`task ingest-inbox:preflight`. Nothing was changed.";
+  "`mycelia capture draft --preflight`. Nothing was changed.";
 
 const VERSION_TIMEOUT_MS = 10_000;
 const AUTH_TIMEOUT_MS = 60_000;
@@ -207,7 +207,7 @@ export class ClaudeCodeProvider implements AgentProvider {
       const msg = err instanceof Error ? err.message : String(err);
       if (err instanceof ProviderUnavailable && msg.startsWith("auth:")) throw new ProviderNotReady(MSG_NOT_LOGGED_IN);
       if (err instanceof ProviderUnavailable && msg.startsWith("limit:")) throw new ProviderNotReady(MSG_LIMITED);
-      throw new ProviderNotReady(`Claude Code authentication check failed (${msg}). Run \`task ingest-inbox:preflight\` for details. Nothing was changed.`);
+      throw new ProviderNotReady(`Claude Code authentication check failed (${msg}). Run \`mycelia capture draft --preflight\` for details. Nothing was changed.`);
     }
   }
 

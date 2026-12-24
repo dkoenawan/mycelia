@@ -1,10 +1,13 @@
-// Status lifecycle (DES-018, the design's state flow): New -> Ingested, or
-// Failed (pull failure, retried; held or check failure, resolved in the vault;
-// stopped after 3 consecutive pull failures, until the operator sets New).
-import type { ItemEvent, PullOutcome, Status } from "./capture.ts";
+// Status lifecycle (DES-018, #97): a saved row stays New, with a Reason, until
+// its capture lands or is dropped (Ingested) or gets stuck (Failed). A pull
+// failure is Failed and retried; after 3 in a row it's stopped, until the
+// operator sets New.
+import type { ItemEvent, PullOutcome, SavedState, SourceRow, Status } from "./capture.ts";
 
 /** Consecutive pull failures that stop an item and raise one ask (REQ-018). */
 export const STRIKES_TO_STOP = 3;
+
+export const SAVED_REASON = "saved in Mycelia, waiting for your review";
 
 export const STOPPED_REASON = "stopped: set Status to New to retry";
 
@@ -25,7 +28,7 @@ export function isStopped(events: readonly ItemEvent[]): boolean {
   for (let i = events.length - 1; i >= 0; i--) {
     const o = events[i]?.outcome;
     if (o === "stopped") return true;
-    if (o === "resumed" || o === "ingested") return false;
+    if (o === "resumed" || o === "saved" || o === "ingested") return false;
   }
   return false;
 }
@@ -49,6 +52,10 @@ export function stopsNow(events: readonly ItemEvent[]): boolean {
 export function nextStatus(e: Pick<ItemEvent, "outcome" | "reason" | "ask">): { status: Status; reason: string } | null {
   const outcome: PullOutcome = e.outcome;
   switch (outcome) {
+    case "saved":
+      return { status: "New", reason: SAVED_REASON };
+    case "dropped":
+      return { status: "Ingested", reason: `dropped in review${e.reason ? `: ${e.reason}` : ""}` };
     case "ingested":
     case "synced":
       return { status: "Ingested", reason: "" };
@@ -63,17 +70,30 @@ export function nextStatus(e: Pick<ItemEvent, "outcome" | "reason" | "ask">): { 
   }
 }
 
-/** The status the connector last wrote for an item, or null if it never wrote one. */
-export function lastStatusWritten(events: readonly ItemEvent[]): Status | null {
-  for (let i = events.length - 1; i >= 0; i--) {
-    const e = events[i];
-    if (!e) continue;
-    const s = nextStatus(e);
-    if (s) return s.status;
-  }
-  return null;
+type Written = Pick<ItemEvent, "outcome" | "reason" | "ask">;
+
+/** The record for what the capture core says became of a saved row, or null when Notion already says so. */
+export function outcomeToRecord(state: SavedState | null, row: Pick<SourceRow, "status">, events: readonly ItemEvent[]): Written | null {
+  const now = recordOf(state);
+  const want = nextStatus(now);
+  const last = events.findLast((e) => nextStatus(e) !== null);
+  const wrote = last ? nextStatus(last) : null;
+  // A settled row that still isn't Ingested in Notion: the last write didn't arrive.
+  if (want?.status === "Ingested" && row.status !== "Ingested") return now;
+  return want?.status === wrote?.status && want?.reason === wrote?.reason ? null : now;
 }
 
+function recordOf(state: SavedState | null): Written {
+  if (state === null) return { outcome: "held", reason: "its capture is no longer in the capture folder" };
+  switch (state.state) {
+    case "open": return { outcome: "saved" };
+    case "landed": return { outcome: "ingested" };
+    case "dropped": return { outcome: "dropped", reason: state.reason };
+    case "stuck": return { outcome: "held", reason: state.reason, ask: state.ask };
+  }
+}
+
+/** Causes as versions before #97 recorded them; the capture core gives them in words. */
 const HOLD_CAUSES: Readonly<Record<string, string>> = {
   "no-fit": "no area or project fitted",
   empty: "the capture is empty",

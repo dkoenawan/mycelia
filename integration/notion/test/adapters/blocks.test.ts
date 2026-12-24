@@ -5,7 +5,8 @@ import { extractUrls } from "../../../../src/ingest/fetch.ts";
 import { blocksToMarkdown } from "../../src/adapters/notion/blocks.ts";
 import { NotionSourceInbox } from "../../src/adapters/notion/source-inbox.ts";
 import { SourceItemError, SourceUnavailable } from "../../src/application/ports.ts";
-import { renderCaptureItem } from "../../src/domain/capture-item.ts";
+import { renderCapture } from "../../../../src/capture/domain/capture.ts";
+import { toCapture } from "../../src/adapters/core/capture-core.ts";
 import { FakeNotion, block, para, rich, unavailable } from "../fakes/fake-notion.ts";
 import { NotionItemError } from "../../src/adapters/notion/http-client.ts";
 
@@ -24,7 +25,7 @@ test("REQ-011 fixture: heading, bullet, to-do, link and URL all reach the captur
   const inbox = new NotionSourceInbox(api, { dataSourceId: ds, form: "select" });
   const [r] = await inbox.rowsNotIngested();
   assert.ok(r);
-  const item = renderCaptureItem(r, await inbox.read(r), false);
+  const item = renderCapture(toCapture(r, await inbox.read(r)), null);
   for (const s of ["Agentic workflows", "## Why", "- retries", "- [ ] read later", "[the paper](https://example.org/paper)", "https://example.org/agentic"]) {
     assert.ok(item.includes(s), `missing ${s} in:\n${item}`);
   }
@@ -39,7 +40,7 @@ test("REQ-012 fixture: an image is left out and counted", async () => {
   const row = api.addRow(ds, { title: "Pic", blocks: [para(rich("A paragraph.")), block("image", { type: "external", external: { url: "https://example.org/cat.png" } })] });
   const inbox = new NotionSourceInbox(api, { dataSourceId: ds, form: "select" });
   const cap = await inbox.read({ id: row.id, title: row.title, status: "New", createdTime: row.createdTime });
-  const item = renderCaptureItem({ id: row.id, title: row.title, status: "New", createdTime: row.createdTime }, cap, false);
+  const item = renderCapture(toCapture({ id: row.id, title: row.title, status: "New", createdTime: row.createdTime }, cap), null);
   assert.ok(item.includes("A paragraph."));
   assert.ok(!item.includes("cat.png"));
   assert.ok(item.includes("Left out: 1 image."));

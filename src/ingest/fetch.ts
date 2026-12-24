@@ -9,7 +9,7 @@ import { BlockList, isIP, type LookupFunction } from "node:net";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import type { Readable } from "node:stream";
 import { countWords } from "./capture.ts";
-import { splitFrontmatter } from "./frontmatter.ts";
+import { parseFrontmatter, splitFrontmatter } from "./frontmatter.ts";
 import { MAX_CHARS_TOTAL, capText, htmlToText, plainToText, sniffCharset } from "./html-text.ts";
 
 export const MAX_URLS_FETCHED = 3;
@@ -36,10 +36,17 @@ export function extractUrls(text: string): string[] {
   return seen;
 }
 
-/** Thin: at least one URL and fewer than 50 words once frontmatter and URLs are removed. */
+/** Links the capture says to keep but not open (`keep_links` in its frontmatter): a video or reel has no text to read. */
+export function keptUrls(text: string): string[] {
+  const v = parseFrontmatter(splitFrontmatter(text).yaml).data?.["keep_links"];
+  return Array.isArray(v) ? v.flatMap((u) => (typeof u === "string" ? extractUrls(u) : [])) : [];
+}
+
+/** Thin: at least one URL to open and fewer than 50 words once frontmatter and URLs are removed. */
 export function isThin(text: string): boolean {
   const body = splitFrontmatter(text).body;
-  return extractUrls(text).length > 0 && countWords(body.replace(URL_RE, " ")) < THIN_WORDS;
+  const kept = keptUrls(text);
+  return extractUrls(text).some((u) => !kept.includes(u)) && countWords(body.replace(URL_RE, " ")) < THIN_WORDS;
 }
 
 const blocked = new BlockList();

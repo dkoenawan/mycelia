@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { open } from "node:fs/promises";
 import type { ResearchStats } from "./research.ts";
 
-export type Outcome = "ingested" | "held" | "failed" | "recovered";
+export type Outcome = "drafted" | "ingested" | "stale" | "dropped" | "held" | "failed" | "recovered";
 
 export interface RunStartRecord {
   event: "run-start";
@@ -21,6 +21,8 @@ export interface ItemRecord {
   reason?: string;
   /** True for failures that count toward the 3-strike ask (DES-016). */
   strike?: boolean;
+  /** The draft this record is about (#96): written, landed, or refused as out of date. */
+  draft?: string;
   /** The first note written, kept for the Notion connector's one-resource view. */
   resource?: string;
   /** Every note this capture produced (one capture, one to five notes). */

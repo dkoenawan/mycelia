@@ -12,13 +12,11 @@ export const PULL_LEDGER_REL = `${PULL_STATE_DIR}/ledger.jsonl`;
 
 export type PullRecord =
   | { event: "run-start"; run: string }
+  /** Written by versions before #97; saving is now safe to repeat, so there is nothing to recover. */
   | { event: "intent"; run: string; id: string; capture: string }
-  | { event: "pulled"; run: string; id: string; capture: string; sha256: string }
+  | { event: "pulled"; run: string; id: string; capture: string; sha256?: string }
   | ({ event: "item" } & ItemEvent)
   | ({ event: "run-end"; run: string } & RunEnd);
-
-/** Outcomes after which a pulled item no longer waits for ingestion. */
-const SETTLED = new Set<ItemEvent["outcome"]>(["ingested", "held", "synced"]);
 
 export class JsonlPullLedger implements PullLedger {
   readonly file: string;
@@ -83,12 +81,8 @@ export class JsonlPullLedger implements PullLedger {
     this.started = false;
   }
 
-  intent(id: string, capture: string): Promise<void> {
-    return this.append({ event: "intent", run: this.run, id, capture });
-  }
-
-  pulled(id: string, capture: string, sha256: string): Promise<void> {
-    return this.append({ event: "pulled", run: this.run, id, capture, sha256 });
+  pulled(id: string, capture: string): Promise<void> {
+    return this.append({ event: "pulled", run: this.run, id, capture });
   }
 
   item(event: ItemEvent): Promise<void> {
@@ -104,16 +98,10 @@ export class JsonlPullLedger implements PullLedger {
     return this.cache.some((r) => r.event === "pulled" && r.id === id);
   }
 
-  /** The latest pulled name, else the latest intent's: a row re-pulled under a new name answers with the new one. */
+  /** The latest name this row was saved under. */
   captureOf(id: string): string | null {
-    let intent: string | null = null;
-    for (let k = this.cache.length - 1; k >= 0; k--) {
-      const r = this.cache[k];
-      if ((r?.event !== "pulled" && r?.event !== "intent") || r.id !== id) continue;
-      if (r.event === "pulled") return r.capture;
-      intent ??= r.capture;
-    }
-    return intent;
+    const r = this.cache.findLast((x) => x.event === "pulled" && x.id === id);
+    return r?.event === "pulled" ? r.capture : null;
   }
 
   events(id: string): ItemEvent[] {
@@ -125,20 +113,5 @@ export class JsonlPullLedger implements PullLedger {
       if (r.strike !== undefined) e.strike = r.strike;
       return [e];
     });
-  }
-
-  /** Each unpulled row's latest intent, in first-intent order. */
-  openIntents(): { id: string; capture: string }[] {
-    const out = new Map<string, string>();
-    for (const r of this.cache) if (r.event === "intent" && !this.isPulled(r.id)) out.set(r.id, r.capture);
-    return [...out].map(([id, capture]) => ({ id, capture }));
-  }
-
-  allPulled(): { id: string; capture: string }[] {
-    return this.cache.flatMap((r) => (r.event === "pulled" ? [{ id: r.id, capture: r.capture }] : []));
-  }
-
-  pending(): { id: string; capture: string }[] {
-    return this.allPulled().filter((p) => !this.events(p.id).some((e) => SETTLED.has(e.outcome) || e.ask !== undefined));
   }
 }

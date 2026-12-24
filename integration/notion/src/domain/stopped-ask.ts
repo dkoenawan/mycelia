@@ -2,8 +2,12 @@
 // episode, in the vault's note format. It never carries ingest_item
 // frontmatter, so the ingester's scanAsks ignores it. Pure.
 import type { SourceRow } from "./capture.ts";
-import { slugify } from "./capture-item.ts";
 import { STOPPED_REASON } from "./lifecycle.ts";
+
+function slugify(text: string, max: number): string {
+  const s = text.normalize("NFKD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  return s.slice(0, max).replace(/-+$/g, "");
+}
 
 export function stoppedAskBase(date: string, title: string): string {
   return `${date}-notion-stopped-${slugify(title, 40) || "capture"}`;
