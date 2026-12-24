@@ -1,0 +1,12 @@
+{
+  "name": "mycelia",
+  "description": "The Mycelia plugin, served from its own repository.",
+  "owner": { "name": "dkoenawan" },
+  "plugins": [
+    {
+      "name": "mycelia",
+      "source": "./plugin",
+      "description": "Capture what is worth keeping, review the drafts, and ask your notes, from a Claude project or on the machine that holds them."
+    }
+  ]
+}

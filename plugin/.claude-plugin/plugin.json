@@ -1,0 +1,7 @@
+{
+  "name": "mycelia",
+  "version": "0.1.0",
+  "description": "Capture what is worth keeping, review the drafts, and ask your notes, from a Claude project or on the machine that holds them.",
+  "author": { "name": "dkoenawan" },
+  "repository": "https://github.com/dkoenawan/mycelia"
+}
