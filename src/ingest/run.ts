@@ -448,7 +448,11 @@ export async function runIngest(o: RunOptions): Promise<number> {
         log("40 minutes have passed; leaving the remaining items for the next run");
         break;
       }
-      going = await guarded(async () => { await between(); await session.process(item); });
+      going = await guarded(async () => {
+        await between();
+        // It may have been dropped or changed since this run listed it.
+        if ((await currentSha(o.root, item)) === item.sha) await session.process(item);
+      });
       if (!going) break;
     }
     if (going) await guarded(between);

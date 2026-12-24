@@ -354,3 +354,20 @@ test("a command without its text, or without the capture folder, says so and cha
     }
   });
 });
+
+test("a capture dropped while a run is drafting another isn't drafted", async () => {
+  await world(async (w) => {
+    const first = await saved(w);
+    const second = await saved(w, "Another", `${TEXT}Again.`);
+    const respond = placing(["career"]);
+    let dropped = "";
+    w.setModel(async (req, call) => {
+      if (call === 1) dropped = (await w.mycelia(["decide", "--drop", second])).text;
+      assert.ok(!req.userPrompt.includes(second), "the dropped capture reached the model");
+      return respond(req, call);
+    });
+    assert.equal((await w.mycelia(["draft"])).code, 0);
+    assert.match(dropped, /recorded/);
+    assert.deepEqual([(await w.status(first)).state, (await w.status(second)).state], ["ready", "dropped"]);
+  });
+});
