@@ -1,7 +1,7 @@
 # mycelia
 
-A framework for a self-growing agent that helps you reach your goals. It runs a second brain
-that your agents feed, research and grow, instead of one you feed.
+A second brain, structured by PARA (projects, areas, resources, archives), that keeps what you
+learn easy to find again and puts it to work on your goals. You capture; your agents do the filing, and later the research and growing.
 
 Most personal knowledge systems fail the same way: they need constant input, the input is
 work, and the work is the thing you were trying to reduce. Mycelia inverts that. Scheduled
@@ -10,6 +10,8 @@ it stays yours, portable, and readable without this tool.
 
 > **Status: early.** Layers 0 and 1 are usable. Circulation and growth are specified but
 > not built. See [Roadmap](#roadmap).
+
+The [docs map](docs/index.md) leads to the design: the goals, the capabilities and the decisions.
 
 ## The idea
 
@@ -20,7 +22,7 @@ Mycelia does the same three things for the systems you already run:
 2. **Route** — move information to where it is needed, so you stop being the message bus.
 3. **Grow** — capture every correction once, so each cycle starts from a higher floor.
 
-## Why a registry comes before note-taking
+## Why there is a registry
 
 If you already run scheduled agents, you have probably met these failure modes:
 
@@ -34,8 +36,7 @@ If you already run scheduled agents, you have probably met these failure modes:
   progressively less valuable work — still reporting success the whole time.
 
 None of these are capability problems. The agents work. What is missing is something that
-knows what *should* be running and notices when it isn't. That is the estate registry, and
-it is why mycelia starts there.
+knows what *should* be running and notices when it isn't. That is the estate registry.
 
 ## Layout
 
@@ -316,7 +317,7 @@ MIT
 
 ### Vision
 
-A self-growing agent that supports one person in achieving their goals. It learns their life through the PARA structure, researches and plans on their behalf, and grows that structure to fit them. The operator sets direction and trims what grows, and stops being the message bus between their own systems.
+A second brain for one person: what they learn from books, videos and social media stays structured and easy to find again, and a self-growing agent puts it to work on their goals. It learns their life through the PARA structure, researches and plans on their behalf, and grows that structure to fit them. The operator sets direction and trims what grows, and stops being the message bus between their own systems.
 
 ### Mission
 
@@ -328,7 +329,6 @@ Mycelia is an installable framework: vault conventions, an estate registry and r
 - A structure that grows from evidence: areas hold the knowledge that accumulates over the year, and new areas, sub-areas and resource branches are proposed, then accepted or pruned by the operator. The operator's goals and direction live in the goal-pursuit layer, not in areas.
 - Proactive support: project → area linking, gap detection, web research into cited resources, and plan generation.
 - Goal pursuit: yearly goal setting, quarterly focus, in-quarter guidance, and agent-drafted quarterly retros and year reviews built from vault evidence.
-- Agents that advance the operator's code projects in their own repositories, landing work behind gates.
 - The estate registry and health checks for every scheduled job, with failures pushed to the operator rather than logged: the safety layer under all of the above.
 - Capture and delivery channels (inbox folder, phone capture, and later email).
 - Framework only: generic defaults, schemas and shareable area templates. Every operator's notes and estate stay local configuration.
@@ -340,4 +340,5 @@ Mycelia is an installable framework: vault conventions, an estate registry and r
 - Committing an operator's notes, estate or paths to the framework repository, or requiring an instance to be its own repo or fork.
 - A database or proprietary store; the vault stays plain Markdown in git.
 - Depending on Obsidian plugins.
+- Advancing the operator's code projects, which is left to [Trellis](https://github.com/dkoenawan/trellis).
 <!-- /compass:anchor -->

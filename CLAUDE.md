@@ -241,3 +241,7 @@ remote -v` and the branch name if genuinely unsure, decide once, and act.
 the committed `app.json`) is expected from normal use, not a git anomaly requiring
 explanation. If `.gitignore` isn't catching a new one, that's a framework-level `.gitignore`
 gap to fix (see the `.obsidian/` block above) — not something to narrate per session.
+
+## Docs
+
+Before you write or change docs, and before you open a pull request that changes behaviour, use the `trellis:document` skill. Without it, follow the [documentation standard](https://github.com/dkoenawan/trellis/blob/main/docs/reference/documentation-standard.md).

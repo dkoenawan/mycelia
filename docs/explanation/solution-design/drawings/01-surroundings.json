@@ -1,0 +1,177 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "What surrounds Mycelia",
+    "locale": "en",
+    "output": "01-surroundings.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "components": [
+    {
+      "id": "ed",
+      "type": "external",
+      "label": "Markdown editor",
+      "icon": "none",
+      "pos": [
+        40,
+        30
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sublabel": "such as Obsidian"
+    },
+    {
+      "id": "op",
+      "type": "frontend",
+      "label": "Operator",
+      "icon": "none",
+      "pos": [
+        40,
+        170
+      ],
+      "size": [
+        180,
+        60
+      ]
+    },
+    {
+      "id": "nt",
+      "type": "external",
+      "label": "Notion",
+      "icon": "none",
+      "pos": [
+        370,
+        310
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "phone captures"
+    },
+    {
+      "id": "sc",
+      "type": "external",
+      "label": "Scheduler",
+      "icon": "none",
+      "pos": [
+        370,
+        30
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "such as cron"
+    },
+    {
+      "id": "my",
+      "type": "backend",
+      "label": "Mycelia",
+      "icon": "none",
+      "pos": [
+        370,
+        170
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "runners and vault"
+    },
+    {
+      "id": "cl",
+      "type": "external",
+      "label": "Claude",
+      "icon": "none",
+      "pos": [
+        700,
+        100
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sublabel": "through Claude Code"
+    },
+    {
+      "id": "web",
+      "type": "external",
+      "label": "Web pages",
+      "icon": "none",
+      "pos": [
+        700,
+        240
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sublabel": "links in captures"
+    }
+  ],
+  "connections": [
+    {
+      "id": "e0",
+      "from": "op",
+      "to": "ed",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "writes notes"
+    },
+    {
+      "id": "e1",
+      "from": "op",
+      "to": "nt",
+      "fromSide": "bottom",
+      "toSide": "left",
+      "label": "captures"
+    },
+    {
+      "id": "e2",
+      "from": "op",
+      "to": "my",
+      "fromSide": "right",
+      "toSide": "left",
+      "label": "asks, confirms"
+    },
+    {
+      "id": "e3",
+      "from": "sc",
+      "to": "my",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "starts runs"
+    },
+    {
+      "id": "e4",
+      "from": "my",
+      "to": "cl",
+      "fromSide": "right",
+      "toSide": "left",
+      "label": "asks"
+    },
+    {
+      "id": "e5",
+      "from": "my",
+      "to": "web",
+      "fromSide": "right",
+      "toSide": "left",
+      "label": "fetches"
+    },
+    {
+      "id": "e6",
+      "from": "my",
+      "to": "nt",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "pulls rows"
+    }
+  ]
+}

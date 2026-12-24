@@ -1,0 +1,24 @@
+name: trellis
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - uses: dkoenawan/trellis/check@main
+        with:
+          exceptions: |
+            docs/adr/ https://github.com/dkoenawan/trellis/issues/12
+            docs/briefs/ https://github.com/dkoenawan/trellis/issues/12
+            docs/findings/ https://github.com/dkoenawan/trellis/issues/12
+            docs/research/ https://github.com/dkoenawan/trellis/issues/12
+            docs/sessions/ https://github.com/dkoenawan/trellis/issues/12
+            docs/trails/ https://github.com/dkoenawan/trellis/issues/12

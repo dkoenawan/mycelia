@@ -1,3 +1,15 @@
+# Docs map
+
+Start with [the solution design](explanation/solution-design/02-problem-and-goals.md): what Mycelia is for, what it can do and what was decided. Its nine files are in [explanation/solution-design](explanation/solution-design/).
+
+| Folder | Holds |
+|---|---|
+| [tutorials](tutorials/) | A first run: [phone capture](tutorials/notion-first-phone-capture.md) |
+| [how-to](how-to/) | One task |
+| [reference](reference/) | What is true now |
+| [explanation](explanation/) | Why it is this way |
+| [adr](adr/), briefs, findings, research, sessions, trails | Old records, until [the second onboarding step](https://github.com/dkoenawan/trellis/issues/12) |
+
 ## By layer
 
 | Layer | Docs | Last change | Date |
