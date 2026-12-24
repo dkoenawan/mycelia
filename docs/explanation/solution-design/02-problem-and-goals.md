@@ -1,16 +1,18 @@
 # 2. Problem, goals and constraints
 
-**The operator learns a lot from books, videos and social media, then forgets it, because it has no structure and is hard to reach.** Notes spread over several tools make it worse. A second brain that needs constant input is more work than it saves, and unwatched agents fail quietly.
+**What the operator learns is scattered over many tools and forgotten.** The same goes for their projects and responsibilities, because keeping it all in order is a job in itself (proposed). Mycelia takes that work off them.
 
-G5 comes first. G1 to G4 are suggestions.
+PARA (projects, areas, resources, archives) is the frame, with goals above it, an inbox in front and scheduled jobs beneath ([the picture](04-functional-capabilities.md)). G1 is agreed. The other rows are suggestions.
 
-| | Goal | How to check it |
-|---|---|---|
-| **G5** | What the operator learned is structured and easy to find again | Ask about something learned a month ago, and the answer cites its note (proposed) |
-| **G1** | A capture becomes a linked note without the operator filing it | A week of captures ends up as linked notes, with only questions left to answer (proposed) |
-| **G2** | The year's goals and the quarter's focus steer the work | Every plan or piece of research names a goal in focus (proposed) |
-| **G3** | The vault grows where a goal needs it, and the operator only trims | One project gets gaps, research and a plan without a prompt for each step (proposed) |
-| **G4** | Failures reach the operator | A broken scheduled job shows in the inbox within a day (proposed) |
+| Part | What is wrong today | | Goal | How to check it |
+|---|---|---|---|---|
+| **Resources** | What they learn from books, videos and social media has no structure and is forgotten | **G1** | What they learned is easy to find again | Ask about something learned a month ago, and the answer cites its note (proposed) |
+| **Projects** | Nothing links a project to the areas it serves, or notices what it lacks | **G2** | A project gets what it needs to finish | One gets gaps, research and a plan without a prompt for each step (proposed) |
+| **Areas** | An area note starts empty, and little builds up in it | **G3** | Each area gathers what is known about that part of life | Each area gained a linked note in the last quarter (proposed) |
+| **Archives** | A finished project leaves no record of what it achieved | **G4** | What is finished is out of the way with its history | Each finished project is archived with its outcome (proposed) |
+| **Direction** | The vault grows from what is captured, not from what matters | **G5** | The year's goals and the quarter's focus steer the work | Every plan names a goal in focus (proposed) |
+| **Inbox** | Filing is work | **G6** | The operator only decides and trims | A week of captures ends as linked notes, with only questions left (proposed) |
+| **Estate** | Unwatched scheduled jobs fail quietly or drift | **G7** | The install works, and failures reach the operator | A broken job shows in the inbox within a day (proposed) |
 
 It will not:
 
@@ -19,7 +21,7 @@ It will not:
 - commit an operator's notes, jobs or paths, or need a fork per instance
 - use a database or a proprietary store
 - depend on Obsidian plugins
-- run agents that advance the operator's code projects, which is left to [Trellis](https://github.com/dkoenawan/trellis), which builds software ([D15](08-decisions.md))
+- run agents that advance the operator's code projects, which is left to [Trellis](https://github.com/dkoenawan/trellis) ([D15](08-decisions.md))
 - ship a terminal app (proposed, [D16](08-decisions.md))
 
 ## Constraints

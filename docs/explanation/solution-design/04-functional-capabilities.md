@@ -1,22 +1,96 @@
 # 4. Functional capabilities
 
-What is built or planned today. The maintainer still has to work through which capabilities a second brain needs, so this list is open. [File 06](06-technical-capabilities.md) says what exists. Both domains work on one vault, structured by PARA ([D12](08-decisions.md)).
+**PARA is the frame. Projects, Areas, Resources and Archives are a domain each, Direction steers the projects, and Estate runs the jobs** (domains proposed, [D18 and D19](08-decisions.md)).
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="drawings/04-domains-dark.svg">
+  <img alt="Direction steers projects. A project serves areas, uses resources and ends in the archives. The inbox feeds resources. The estate reports failed jobs to the inbox, which is planned." src="drawings/04-domains-light.svg">
+</picture>
+
+This lists what is built or planned. Which capabilities a second brain needs is still to be worked through. [File 06](06-technical-capabilities.md) says what is live.
 
 | Domain | Looks after | Someone can | Goal it serves |
 |---|---|---|---|
-| **Knowledge** | A piece of knowledge, from capture to answer | **F1** Capture something as notes | G1, G5 |
-| | | **F2** Ask the vault | G5, G3 |
-| | | **F3** Bring notes up to the standard | G5 |
-| | | **F4** Grow an area toward a project | G3 |
-| **Goals** | A goal, from setting it to reviewing it | **F5** Set the year's goals | G2 |
-| | | **F6** Choose the quarter's focus | G2 |
-| | | **F7** Look back and adjust | G2 |
+| **Direction** (proposed) | A goal, from set to reviewed | **F5** Set the year's goals | G5 |
+| | | **F6** Choose the quarter's focus | G5 |
+| | | **F7** Look back and adjust | G5 |
+| **Projects** | Work that ends | **F8** Run a project | G2 |
+| | | **F4** Find what a project lacks | G2 |
+| **Areas** | A responsibility with no end | **F9** Keep an area | G3 |
+| **Resources** | Knowledge, from capture to answer | **F1** Capture something as notes | G1, G6 |
+| | | **F2** Ask the vault | G1 |
+| | | **F3** Bring notes up to the standard | G1 |
+| | | **F10** Correct something once | G1, G6 |
+| **Archives** | What is finished or dormant | **F11** Retire what is finished | G4 |
+| **Estate** (proposed) | An install, and every scheduled job the operator runs | **F12** Set up an install | G7 |
+| | | **F13** Know what the jobs did | G7 |
 
-G4 is [N5](07-non-functional-requirements.md).
+## Direction (proposed)
 
-## Knowledge
+### F5. Set the year's goals
 
-A first information architecture is live ([D11](08-decisions.md)). Whether it is right is open ([#86](https://github.com/dkoenawan/mycelia/issues/86)).
+**What it can do:** talk goals through, sign them off and trace them to notes.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="drawings/04-set-the-years-goals-dark.svg">
+  <img alt="Talk, save a draft, edit it, sign it off." src="drawings/04-set-the-years-goals-light.svg">
+</picture>
+
+| | It must | Also needs |
+|---|---|---|
+| **F5.1** | Draft goals in conversation, saving only a draft | T10, T11 |
+| **F5.2** | Count goals only after sign-off, and keep replaced ones | T11 |
+| **F5.3** | Show which notes serve a goal | T11, T16 |
+
+**Also meets:** N1, N4, N5. **Patterns:** P4. Details: [how year goals work](../year-goals/overview.md).
+
+### F6. Choose the quarter's focus
+
+**What it can do:** mark each goal as focus, maintain or paused.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="drawings/04-choose-the-quarters-focus-dark.svg">
+  <img alt="Propose a focus, edit it, confirm it." src="drawings/04-choose-the-quarters-focus-light.svg">
+</picture>
+
+| | It must | Also needs |
+|---|---|---|
+| **F6.1** | Propose a status for every goal, from the last quarter | T11, T16 |
+| **F6.2** | Count a focus only once confirmed | T11 |
+
+**Also meets:** N1, N4, N5. **Patterns:** P4. Details: [quarterly focus](../../reference/quarterly-focus.md).
+
+### F7. Look back and adjust
+
+**What it can do:** review progress, flag stalls and set priority.
+
+Not designed yet ([#39](https://github.com/dkoenawan/mycelia/issues/39), [#40](https://github.com/dkoenawan/mycelia/issues/40), [#41](https://github.com/dkoenawan/mycelia/issues/41), [#42](https://github.com/dkoenawan/mycelia/issues/42)). **Also meets:** N1, N4, N5.
+
+## Projects
+
+### F8. Run a project
+
+**What it can do:** keep a project's notes, areas and progress together.
+
+Today it is a hand-written note that agents write progress to, and that links to its captured notes. Linking it to areas is planned ([#29](https://github.com/dkoenawan/mycelia/issues/29)). No journey is designed yet. **Also meets:** N1.
+
+### F4. Find what a project lacks
+
+**What it can do:** find a project's gaps, research them and draft a plan.
+
+Not designed yet ([#27](https://github.com/dkoenawan/mycelia/issues/27)). **Also meets:** N1, N4, N5.
+
+## Areas
+
+### F9. Keep an area
+
+**What it can do:** gather what is known about one part of life.
+
+Today each area on the operator's list gets a note, which links to its captured notes. Proposing areas is planned ([#33](https://github.com/dkoenawan/mycelia/issues/33)). No journey is designed yet. **Also meets:** N1.
+
+## Resources
+
+A first information architecture is live ([D11](08-decisions.md)). Whether it is right is open ([issues](09-raid.md#issues)).
 
 ### F1. Capture something as notes
 
@@ -34,7 +108,7 @@ A first information architecture is live ([D11](08-decisions.md)). Whether it is
 | **F1.3** | Fold a fragment into its owning note without changing a line | T5, T6, T7 |
 | **F1.4** | Write all of one capture's changes, or none | T4 |
 | **F1.5** | Turn what it cannot decide into an ask | T4 |
-| **F1.6** | Turn a session brief from Claude Duet into notes (planned) | T9 |
+| **F1.6** | Turn the brief a Claude Duet session writes into notes (planned) | T9 |
 
 **Also meets:** N1 to N5. **Patterns:** P1, P2, P3. Details: [the ingest pipeline](../../reference/ingest-pipeline.md).
 
@@ -67,57 +141,46 @@ A first information architecture is live ([D11](08-decisions.md)). Whether it is
 | | It must | Also needs |
 |---|---|---|
 | **F3.1** | Report each note that fails | T6, T16 |
-| **F3.2** | Rebuild only the generated list in branch hubs | T6 |
-| **F3.3** | Change old notes only through an editable plan | T2, T4, T5 |
-| **F3.4** | Keep the earlier version, and refuse to break a link | T4 |
+| **F3.2** | Change old notes only through an editable plan | T2, T4, T5 |
+| **F3.3** | Keep the earlier version, and refuse to break a link | T4 |
 
 **Also meets:** N1, N2, N4, N5. **Patterns:** P1, P2. Details: [migration](../../reference/know-migrate.md).
 
-### F4. Grow an area toward a project
+### F10. Correct something once
 
-**What it can do:** find a project's gaps, research, plan and propose areas ([#33](https://github.com/dkoenawan/mycelia/issues/33)).
+**What it can do:** keep a correction, and why, so it is never made twice.
 
-Not designed yet ([#27](https://github.com/dkoenawan/mycelia/issues/27)). **Also meets:** N1, N4, N5.
+Today agents write it as a note, by rule. Learning from what the operator trims is planned ([#34](https://github.com/dkoenawan/mycelia/issues/34)). No journey is designed yet. **Also meets:** N1.
 
-## Goals
+## Archives
 
-### F5. Set the year's goals
+### F11. Retire what is finished
 
-**What it can do:** talk the goals through, sign them off and trace them to notes.
+**What it can do:** move finished work out of the way with its history.
+
+Today code archives replaced goals, earlier notes and used captures. Archiving a project with its outcome is not designed yet ([#14](https://github.com/dkoenawan/mycelia/issues/14)). **Also meets:** N1.
+
+## Estate (proposed)
+
+### F12. Set up an install
+
+**What it can do:** turn a clone into the operator's own second brain.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="drawings/04-set-the-years-goals-dark.svg">
-  <img alt="Talk, save a draft, edit it, sign it off." src="drawings/04-set-the-years-goals-light.svg">
+  <source media="(prefers-color-scheme: dark)" srcset="drawings/04-set-up-an-install-dark.svg">
+  <img alt="Run the install, get local settings, edit them, then check the install." src="drawings/04-set-up-an-install-light.svg">
 </picture>
 
 | | It must | Also needs |
 |---|---|---|
-| **F5.1** | Draft goals in a conversation that saves only a draft | T10, T11 |
-| **F5.2** | Count goals only after sign-off, and keep replaced ones | T11 |
-| **F5.3** | Block on errors, not on warnings | T11 |
-| **F5.4** | Check the links between goals and notes, and show the trace | T11, T16 |
+| **F12.1** | Create only the settings that are missing | T12 |
+| **F12.2** | Say what is wrong with an install | T12 |
+| **F12.3** | Keep settings and notes out of the repository | T1 |
 
-**Also meets:** N1, N4, N5. **Patterns:** P4. Details: [how year goals work](../year-goals/overview.md).
+**Also meets:** N1. Details: [the README](../../../README.md#install).
 
-### F6. Choose the quarter's focus
+### F13. Know what the jobs did
 
-**What it can do:** mark each pillar and secondary goal as focus, maintain or paused.
+**What it can do:** see what ran, and hear when a job fails.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="drawings/04-choose-the-quarters-focus-dark.svg">
-  <img alt="Propose a focus, edit it, confirm it." src="drawings/04-choose-the-quarters-focus-light.svg">
-</picture>
-
-| | It must | Also needs |
-|---|---|---|
-| **F6.1** | Propose a status for every goal, from the last quarter | T11, T16 |
-| **F6.2** | Count a focus only once confirmed | T11 |
-| **F6.3** | Treat a paused goal as a choice, never as behind | T11 |
-
-**Also meets:** N1, N4, N5. **Patterns:** P4. Details: [quarterly focus](../../reference/quarterly-focus.md).
-
-### F7. Look back and adjust
-
-**What it can do:** review progress, flag stalls and set priority.
-
-Not designed yet ([#39](https://github.com/dkoenawan/mycelia/issues/39), [#40](https://github.com/dkoenawan/mycelia/issues/40), [#41](https://github.com/dkoenawan/mycelia/issues/41), [#42](https://github.com/dkoenawan/mycelia/issues/42)). **Also meets:** N1, N4, N5.
+Today there is a hand-kept registry and a daily note. The health check and digest are on the [roadmap](../../../README.md#roadmap), not designed yet. **Also meets:** N1, N5. **Patterns:** P5.

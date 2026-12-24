@@ -1,0 +1,183 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "The whole second brain",
+    "locale": "en",
+    "output": "04-domains.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "components": [
+    {
+      "id": "dir",
+      "type": "frontend",
+      "label": "Direction",
+      "icon": "none",
+      "pos": [
+        580,
+        30
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sublabel": "goals and focus"
+    },
+    {
+      "id": "ar",
+      "type": "backend",
+      "label": "Areas",
+      "icon": "none",
+      "pos": [
+        310,
+        190
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sublabel": "no end"
+    },
+    {
+      "id": "pr",
+      "type": "backend",
+      "label": "Projects",
+      "icon": "none",
+      "pos": [
+        580,
+        190
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sublabel": "with a finish"
+    },
+    {
+      "id": "ac",
+      "type": "backend",
+      "label": "Archives",
+      "icon": "none",
+      "pos": [
+        850,
+        190
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sublabel": "finished"
+    },
+    {
+      "id": "re",
+      "type": "backend",
+      "label": "Resources",
+      "icon": "none",
+      "pos": [
+        580,
+        350
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sublabel": "what was learned"
+    },
+    {
+      "id": "inb",
+      "type": "external",
+      "label": "Inbox",
+      "icon": "none",
+      "pos": [
+        30,
+        350
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sublabel": "captures and asks"
+    },
+    {
+      "id": "es",
+      "type": "external",
+      "label": "Estate",
+      "icon": "none",
+      "pos": [
+        30,
+        510
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sublabel": "install and jobs"
+    }
+  ],
+  "connections": [
+    {
+      "id": "e0",
+      "from": "dir",
+      "to": "pr",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "steers"
+    },
+    {
+      "id": "e1",
+      "from": "pr",
+      "to": "ar",
+      "fromSide": "left",
+      "toSide": "right",
+      "label": "serves"
+    },
+    {
+      "id": "e2",
+      "from": "pr",
+      "to": "ac",
+      "fromSide": "right",
+      "toSide": "left",
+      "label": "ends in"
+    },
+    {
+      "id": "e3",
+      "from": "pr",
+      "to": "re",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "uses"
+    },
+    {
+      "id": "e4",
+      "from": "inb",
+      "to": "re",
+      "fromSide": "right",
+      "toSide": "left",
+      "label": "becomes notes"
+    },
+    {
+      "id": "e5",
+      "from": "es",
+      "to": "inb",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "failed jobs (planned)"
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "region",
+      "label": "PARA",
+      "wraps": [
+        "ar",
+        "pr",
+        "ac",
+        "re"
+      ],
+      "pad": 24
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 # mycelia
 
-A second brain that keeps what you learn easy to find again, and puts it to work on your
-goals. You capture; your agents do the filing, and later the research and growing.
+A second brain, structured by PARA (projects, areas, resources, archives), that keeps what you
+learn easy to find again and puts it to work on your goals. You capture; your agents do the filing, and later the research and growing.
 
 Most personal knowledge systems fail the same way: they need constant input, the input is
 work, and the work is the thing you were trying to reduce. Mycelia inverts that. Scheduled

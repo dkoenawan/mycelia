@@ -16,12 +16,14 @@
 ## Issues
 
 - Which capabilities a second brain needs is open. File 04 lists what exists or is planned.
-- The information architecture is open ([#86](https://github.com/dkoenawan/mycelia/issues/86)): whether today's structure is right, and whether to use Obsidian, Notion or both. D13 retires only Notion capture. Notion as the store would reopen C5.
-- No health check yet, so failures are not pushed and G4 is not met.
+- The information architecture is open: whether today's structure is right, and whether to use Obsidian, Notion or both. D13 retires only Notion capture. Notion as the store would reopen C5. How the structure then grows is [#86](https://github.com/dkoenawan/mycelia/issues/86).
+- How to keep building Mycelia apart from using it is open. Today it is two checkouts, one for each.
+- No capability covers the roadmap's model routing.
+- No health check yet, so failures are not pushed and G7 is not met.
 - The note model and the ingester import each other ([#86](https://github.com/dkoenawan/mycelia/issues/86)).
 - The Notion ingester is live but to be retired ([#78](https://github.com/dkoenawan/mycelia/issues/78)).
 - D16, if agreed, removes the terminal app from the README's roadmap (proposed).
-- No capability covers the roadmap's daily digest or model routing, or the job registry.
+- Projects, areas and archives have little built beyond folders and rules.
 - The README says notes are kept in git, but `.gitignore` leaves them out.
 - Old records stay outside the four folders until [the second onboarding step](https://github.com/dkoenawan/trellis/issues/12).
 

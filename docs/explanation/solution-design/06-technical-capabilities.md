@@ -2,7 +2,7 @@
 
 | Part | | Capability | Provided by | Supports | Status |
 |---|---|---|---|---|---|
-| Vault | **T1** | Keep notes as plain files that git ignores | Folders, `.gitignore` | F1 to F7 | live |
+| Vault | **T1** | Keep notes as plain files that git ignores | Folders, `.gitignore` | F1 to F13 | live |
 | Agent provider | **T2** | Run a model with only that step's tools | Claude Agent SDK | F1 to F3, F5 | live |
 | Ingester | **T3** | Fetch a page, never a private address | `src/ingest` | F1, F3 | live |
 | | **T4** | One run at a time, journalled, with rollback | `src/ingest` | F1, F3 | live |
@@ -14,7 +14,9 @@
 | Goals | **T10** | Hold a conversation that can only save a draft | `src/goals`, Claude Code | F5 | live |
 | | **T11** | Parse, check, link and sign off goals and focus | `src/goals`, `src/focus` | F5, F6 | live |
 | Command | **T16** | One command for runtime features | `src/mycelia.ts` | F2, F3, F5, F6 | partly |
-| Install and registry | **T12** | Install, and check that an install works | Taskfile, `scripts/` | F1 to F7 | live |
-| | **T13** | Know every scheduled job and say when one fails | `control/` registry | F1, F4 | partly |
+| Install and registry | **T12** | Install, and check that an install works | Taskfile, `scripts/` | F12 | live |
+| | **T17** | Create a note for each area on the operator's list | `scripts/` | F9 | live |
+| | **T18** | Append what a run did to the day's note | `src/lib`, `scripts/lib` | F1, F13 | live |
+| | **T13** | Know every scheduled job and say when one fails | `control/` registry | F13 | partly |
 | Capture skill | **T9** | Turn a session brief into notes | [#75](https://github.com/dkoenawan/mycelia/issues/75) | F1 | planned |
 | Growth loop | **T14** | Find a project's gaps, research and plan | [#27](https://github.com/dkoenawan/mycelia/issues/27) | F4 | planned |
