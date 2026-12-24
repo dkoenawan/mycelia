@@ -23,6 +23,6 @@
 | **P1** | [PARA](https://fortelabs.com/blog/para/) | File by use: projects, areas, resources, archives | The frame for everything kept. Inbox, goals and daily notes sit beside it ([D18](08-decisions.md)) |
 | **P2** | Knowledge graph | Notes are points and links are lines, as in Obsidian's graph | Notes link inside a branch, and more sparingly between branches. Agents read one step at a time |
 | **P3** | Information architecture | One planned structure decides where knowledge sits and how it is found | **Open.** The first version is a tree: one parent per note, and a hub page per branch ([D11](08-decisions.md)) |
-| **P4** | Atomic notes (proposed) | One note holds one topic | Each topic has one owning note |
-| **P5** | [Diátaxis](https://diataxis.fr) (proposed) | Tutorial, how-to, reference and explanation stay apart | Each resource note has one type |
-| **P6** | Mandala Chart (proposed) | One goal in the centre, with pillars and actions around it | Each main goal of the year |
+| **P4** | Atomic notes | One note holds one topic | Each topic has one owning note |
+| **P5** | [Diátaxis](https://diataxis.fr) | Tutorial, how-to, reference and explanation stay apart | Each resource note has one type |
+| **P6** | Mandala Chart | One goal in the centre, with pillars and actions around it | Each main goal of the year |

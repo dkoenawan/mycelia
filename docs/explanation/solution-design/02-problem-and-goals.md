@@ -2,7 +2,7 @@
 
 **What the operator learns is scattered over many tools and forgotten.** The same goes for their projects and responsibilities, because keeping it all in order is a job in itself (proposed). Mycelia takes that work off them.
 
-PARA (projects, areas, resources, archives) is the frame, with goals above it, an inbox in front and scheduled jobs beneath ([the picture](04-functional-capabilities.md)). G1 is agreed. The other rows are suggestions.
+PARA (projects, areas, resources, archives) is the frame, with a vision above it, an inbox in front and a harness beneath ([the picture](04-functional-capabilities.md)). G1 is agreed. The other rows are suggestions.
 
 | Part | What is wrong today | | Goal | How to check it |
 |---|---|---|---|---|
@@ -10,9 +10,9 @@ PARA (projects, areas, resources, archives) is the frame, with goals above it, a
 | **Projects** | Nothing links a project to the areas it serves, or notices what it lacks | **G2** | A project gets what it needs to finish | One gets gaps, research and a plan without a prompt for each step (proposed) |
 | **Areas** | An area note starts empty, and little builds up in it | **G3** | Each area gathers what is known about that part of life | Each area gained a linked note in the last quarter (proposed) |
 | **Archives** | A finished project leaves no record of what it achieved | **G4** | What is finished is out of the way with its history | Each finished project is archived with its outcome (proposed) |
-| **Direction** | The vault grows from what is captured, not from what matters | **G5** | The year's goals and the quarter's focus steer the work | Every plan names a goal in focus (proposed) |
+| **Vision** | The vault grows from what is captured, not from what matters | **G5** | The year's goals and the quarter's focus steer the work | Every plan names a goal in focus (proposed) |
 | **Inbox** | Filing is work | **G6** | The operator only decides and trims | A week of captures ends as linked notes, with only questions left (proposed) |
-| **Estate** | Unwatched scheduled jobs fail quietly or drift | **G7** | The install works, and failures reach the operator | A broken job shows in the inbox within a day (proposed) |
+| **Harness** | Unwatched agents fail quietly or drift | **G7** | The model helps the operator grow, under control, and failures reach them | A broken job shows in the inbox within a day (proposed) |
 
 It will not:
 

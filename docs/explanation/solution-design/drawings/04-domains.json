@@ -14,7 +14,7 @@
     {
       "id": "dir",
       "type": "frontend",
-      "label": "Direction",
+      "label": "Vision",
       "icon": "none",
       "pos": [
         580,
@@ -24,7 +24,7 @@
         180,
         60
       ],
-      "sublabel": "goals and focus"
+      "sublabel": "long and short term"
     },
     {
       "id": "ar",
@@ -104,17 +104,17 @@
     {
       "id": "es",
       "type": "external",
-      "label": "Estate",
+      "label": "Harness",
       "icon": "none",
       "pos": [
-        30,
+        580,
         510
       ],
       "size": [
         180,
         60
       ],
-      "sublabel": "install and jobs"
+      "sublabel": "controls the agents"
     }
   ],
   "connections": [
@@ -162,9 +162,17 @@
       "id": "e5",
       "from": "es",
       "to": "inb",
-      "fromSide": "top",
+      "fromSide": "left",
       "toSide": "bottom",
       "label": "failed jobs (planned)"
+    },
+    {
+      "id": "e6",
+      "from": "es",
+      "to": "re",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "files, will help grow"
     }
   ],
   "boundaries": [

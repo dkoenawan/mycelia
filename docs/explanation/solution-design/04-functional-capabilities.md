@@ -1,17 +1,17 @@
 # 4. Functional capabilities
 
-**PARA is the frame. Projects, Areas, Resources and Archives are a domain each, Direction steers the projects, and Estate runs the jobs** (domains proposed, [D18 and D19](08-decisions.md)).
+**PARA is the frame, with a domain each for Projects, Areas, Resources and Archives. Vision says where to go, and Harness controls how the model helps the operator get there** ([D18 to D20](08-decisions.md)).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="drawings/04-domains-dark.svg">
-  <img alt="Direction steers projects. A project serves areas, uses resources and ends in the archives. The inbox feeds resources. The estate reports failed jobs to the inbox, which is planned." src="drawings/04-domains-light.svg">
+  <img alt="Vision steers projects. A project serves areas, uses resources and ends in the archives. The inbox feeds resources. The harness runs the agents that file notes, and that will help the vault grow. It will report failed jobs to the inbox." src="drawings/04-domains-light.svg">
 </picture>
 
 This lists what is built or planned. Which capabilities a second brain needs is still to be worked through. [File 06](06-technical-capabilities.md) says what is live.
 
 | Domain | Looks after | Someone can | Goal it serves |
 |---|---|---|---|
-| **Direction** (proposed) | A goal, from set to reviewed | **F5** Set the year's goals | G5 |
+| **Vision** | Where the operator is heading, long term and short term | **F5** Set the year's goals | G5 |
 | | | **F6** Choose the quarter's focus | G5 |
 | | | **F7** Look back and adjust | G5 |
 | **Projects** | Work that ends | **F8** Run a project | G2 |
@@ -22,10 +22,12 @@ This lists what is built or planned. Which capabilities a second brain needs is 
 | | | **F3** Bring notes up to the standard | G1 |
 | | | **F10** Correct something once | G1, G6 |
 | **Archives** | What is finished or dormant | **F11** Retire what is finished | G4 |
-| **Estate** (proposed) | An install, and every scheduled job the operator runs | **F12** Set up an install | G7 |
+| **Harness** (proposed) | How the model works for the operator: the install, the limits on agents and every scheduled job | **F12** Set up an install | G7 |
 | | | **F13** Know what the jobs did | G7 |
 
-## Direction (proposed)
+## Vision
+
+Today it holds the year and the quarter. A longer view is not designed yet.
 
 ### F5. Set the year's goals
 
@@ -160,7 +162,9 @@ Today agents write it as a note, by rule. Learning from what the operator trims 
 
 Today code archives replaced goals, earlier notes and used captures. Archiving a project with its outcome is not designed yet ([#14](https://github.com/dkoenawan/mycelia/issues/14)). **Also meets:** N1. **Patterns:** P1.
 
-## Estate (proposed)
+## Harness (proposed)
+
+The controller for the model. Today it limits the agents that file notes, answer questions and talk goals through. Noticing failures, and helping the operator grow (F4, F7, F10), are planned.
 
 ### F12. Set up an install
 

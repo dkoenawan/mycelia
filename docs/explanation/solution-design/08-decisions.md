@@ -22,6 +22,7 @@ Rows D1 to D11 keep the number, status and date of the record they link to.
 | **D16** | No terminal app | Building the design in `handoff/` | Claude's own apps already give a place to work (proposed) | The design goes unused | Proposed 2026-12-23 (proposed) |
 | **D17** | Information architecture comes before capture, which comes before the loop | Capture first | It is the fundamental thing to solve | New capture work waits for the structure (proposed) | Agreed 2026-12-24 |
 | **D18** | PARA frames the whole design. A domain for each of its four parts is a suggestion (proposed) | Two domains, Knowledge and Goals (D12) | Those two are only a part of the second brain | More domains, some with little built (proposed) | Agreed 2026-12-24 |
-| **D19** | Two domains stand beside PARA: Direction for goals, Estate for the install and its jobs | Filing goals and jobs under a PARA domain | Neither is a project, area, resource or archive | Six domains to keep apart | Proposed 2026-12-24 (proposed) |
+| **D19** | A Vision domain stands above PARA, for the long and the short term | Calling it Direction, or filing goals under a PARA domain | Vision is the operator's word for it | Nothing holds a view longer than a year yet | Agreed 2026-12-24 |
+| **D20** | A Harness domain runs beneath PARA: the controller through which the model helps the operator grow | Calling it Estate, a list of jobs only | It controls how the model helps, and does not just list jobs | The registry's files keep the name estate | Proposed 2026-12-24 (proposed) |
 
 The rule that a note says only what its capture says, and the types of note, are amendments inside D11.
