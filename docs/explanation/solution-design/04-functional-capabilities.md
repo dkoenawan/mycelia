@@ -1,20 +1,22 @@
 # 4. Functional capabilities
 
-The target, within the [constraints](02-problem-and-goals.md#constraints). [File 06](06-technical-capabilities.md) says what exists. The split into two [domains](https://github.com/dkoenawan/trellis/blob/main/docs/reference/solution-design-standard.md#what-counts-as-a-domain) is a suggestion (proposed, [D12](08-decisions.md)).
+What is built or planned today. The maintainer still has to work through which capabilities a second brain needs, so this list is open. [File 06](06-technical-capabilities.md) says what exists. Both domains work on one vault, structured by PARA ([D12](08-decisions.md)).
 
 | Domain | Looks after | Someone can | Goal it serves |
 |---|---|---|---|
-| **Knowledge** (proposed) | A piece of knowledge, from capture to answer | **F1** Capture something as notes | G1 |
-| | | **F2** Ask the vault | G1, G3 |
-| | | **F3** Bring notes up to the standard | G1 |
+| **Knowledge** | A piece of knowledge, from capture to answer | **F1** Capture something as notes | G1, G5 |
+| | | **F2** Ask the vault | G5, G3 |
+| | | **F3** Bring notes up to the standard | G5 |
 | | | **F4** Grow an area toward a project | G3 |
-| **Goals** (proposed) | A goal, from setting it to reviewing it | **F5** Set the year's goals | G2 |
+| **Goals** | A goal, from setting it to reviewing it | **F5** Set the year's goals | G2 |
 | | | **F6** Choose the quarter's focus | G2 |
 | | | **F7** Look back and adjust | G2 |
 
 G4 is [N5](07-non-functional-requirements.md).
 
-## Knowledge (proposed)
+## Knowledge
+
+A first information architecture is live ([D11](08-decisions.md)). Whether it is right is open ([#86](https://github.com/dkoenawan/mycelia/issues/86)).
 
 ### F1. Capture something as notes
 
@@ -48,14 +50,14 @@ G4 is [N5](07-non-functional-requirements.md).
 | | It must | Also needs |
 |---|---|---|
 | **F2.1** | Answer in a few lines and cite the notes used | T2, T7, T16 |
-| **F2.2** | Read with no tool that writes or reaches the web | T2, T7 |
+| **F2.2** | Read with no write or web tool | T2, T7 |
 | **F2.3** | Refuse an answer that cites a note it could not see | T7 |
 
 **Also meets:** N1, N4, N5. Details: [the vault reader](../../reference/know-reader.md).
 
 ### F3. Bring notes up to the standard
 
-**What it can do:** find notes that break the [note standard](../../reference/note-format.md), and rebuild them.
+**What it can do:** find and rebuild notes that break the [note standard](../../reference/note-format.md).
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="drawings/04-bring-notes-up-to-the-standard-dark.svg">
@@ -64,10 +66,10 @@ G4 is [N5](07-non-functional-requirements.md).
 
 | | It must | Also needs |
 |---|---|---|
-| **F3.1** | Report each note that does not meet the standard | T6, T16 |
-| **F3.2** | Rebuild the branch hubs, changing only the generated list | T6 |
+| **F3.1** | Report each note that fails | T6, T16 |
+| **F3.2** | Rebuild only the generated list in branch hubs | T6 |
 | **F3.3** | Change old notes only through an editable plan | T2, T4, T5 |
-| **F3.4** | Keep the earlier version, and refuse a change that breaks a link | T4 |
+| **F3.4** | Keep the earlier version, and refuse to break a link | T4 |
 
 **Also meets:** N1, N2, N4, N5. **Patterns:** P1, P2. Details: [migration](../../reference/know-migrate.md).
 
@@ -77,7 +79,7 @@ G4 is [N5](07-non-functional-requirements.md).
 
 Not designed yet ([#27](https://github.com/dkoenawan/mycelia/issues/27)). **Also meets:** N1, N4, N5.
 
-## Goals (proposed)
+## Goals
 
 ### F5. Set the year's goals
 
@@ -91,8 +93,8 @@ Not designed yet ([#27](https://github.com/dkoenawan/mycelia/issues/27)). **Also
 | | It must | Also needs |
 |---|---|---|
 | **F5.1** | Draft goals in a conversation that saves only a draft | T10, T11 |
-| **F5.2** | Count goals only after sign-off, and keep the ones replaced | T11 |
-| **F5.3** | Tell errors, which block, from warnings, which do not | T11 |
+| **F5.2** | Count goals only after sign-off, and keep replaced ones | T11 |
+| **F5.3** | Block on errors, not on warnings | T11 |
 | **F5.4** | Check the links between goals and notes, and show the trace | T11, T16 |
 
 **Also meets:** N1, N4, N5. **Patterns:** P4. Details: [how year goals work](../year-goals/overview.md).
@@ -108,8 +110,8 @@ Not designed yet ([#27](https://github.com/dkoenawan/mycelia/issues/27)). **Also
 
 | | It must | Also needs |
 |---|---|---|
-| **F6.1** | Propose a status for every goal, carried over from the last quarter | T11, T16 |
-| **F6.2** | Count a focus only after the operator confirms it | T11 |
+| **F6.1** | Propose a status for every goal, from the last quarter | T11, T16 |
+| **F6.2** | Count a focus only once confirmed | T11 |
 | **F6.3** | Treat a paused goal as a choice, never as behind | T11 |
 
 **Also meets:** N1, N4, N5. **Patterns:** P4. Details: [quarterly focus](../../reference/quarterly-focus.md).

@@ -1,30 +1,29 @@
 # 9. RAID
 
-Risks, assumptions, issues and dependencies. Decisions are in [08-decisions.md](08-decisions.md).
-
 ## Risks
 
 - A hostile capture can still skew one note or its filing (accepted in D6).
 - Web research for thin captures has not been run against a live model.
-- The overlap threshold between notes is a guess, and any overlap fails the note check.
+- How alike two notes must be to count as overlapping is a guess.
 - A Claude Code release can change the flags goal setting relies on.
 
 ## Assumptions
 
 - One operator runs each install.
 - Claude Code is installed and logged in wherever a run happens.
-- Word matching is enough to search the vault, with no embeddings.
+- Word matching is enough to search the vault.
 
 ## Issues
 
+- Which capabilities a second brain needs is open. File 04 lists what exists or is planned.
+- The information architecture is open ([#86](https://github.com/dkoenawan/mycelia/issues/86)): whether today's structure is right, and whether to use Obsidian, Notion or both. D13 retires only Notion capture. Notion as the store would reopen C5.
 - No health check yet, so failures are not pushed and G4 is not met.
 - The note model and the ingester import each other ([#86](https://github.com/dkoenawan/mycelia/issues/86)).
-- The Notion ingester is still live although it is to be retired ([#78](https://github.com/dkoenawan/mycelia/issues/78)).
-- D15 and D16, if accepted, change the README (proposed).
+- The Notion ingester is live but to be retired ([#78](https://github.com/dkoenawan/mycelia/issues/78)).
+- D16, if agreed, removes the terminal app from the README's roadmap (proposed).
 - No capability covers the roadmap's daily digest or model routing, or the job registry.
 - The README says notes are kept in git, but `.gitignore` leaves them out.
-- [Pull request #87](https://github.com/dkoenawan/mycelia/pull/87) adds settings for an earlier Trellis runner. Closing it is suggested (proposed).
-- Old records and working notes stay outside the four folders until [the second onboarding step](https://github.com/dkoenawan/trellis/issues/12).
+- Old records stay outside the four folders until [the second onboarding step](https://github.com/dkoenawan/trellis/issues/12).
 
 ## Dependencies
 
