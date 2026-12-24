@@ -2,15 +2,16 @@
 
 ## Why it exists and who it's for
 
-Anything dropped into `00-inbox/capture/` becomes a linked `30-resources/` note on the
-next ingester run (ADR-0006). That folder lives on the machine that holds the vault, and
+Notion was the first channel into [capture](../capture.md), and is to be replaced by a Claude
+project (#78). Anything saved in `00-inbox/capture/` is drafted into `30-resources/` notes for
+review. That folder lives on the machine that holds the vault, and
 most captures come up away from it, when the operator has only a phone. Opening an
 editor on the vault's machine for each one is impractical, so captures wait or get lost.
 
 The Notion connector closes that gap. The operator adds a row to a Notion database from
-the Notion phone app. A scheduled pull brings the row into the capture folder and
-ingests it, then writes the outcome back onto the row, so the operator can see from the
-phone whether it landed or needs a look.
+the Notion phone app. A scheduled pull saves the row as a capture, and later
+writes the outcome back onto the row, so the operator can see from the phone whether it
+landed or needs a look.
 
 It serves:
 
@@ -38,18 +39,15 @@ flowchart LR
     CONN["Notion connector: integration/notion"]
     CFG["control/notion.local.yaml"]
     LED[".state/notion-pull/ledger.jsonl"]
-    SEAM["Ingest session: src/ingest/session.ts"]
-    ING["ADR-0006 ingester pipeline"]
-    VAULT["Vault: capture folder, resources, asks, daily notes"]
+    CORE["Capture core: src/capture"]
+    VAULT["Vault: capture folder, asks, daily notes"]
   end
   CONN -->|"HTTPS to api.notion.com only, key in the Authorization header"| INBOX
   CONN --> CFG
   CONN --> LED
-  CONN -->|"capture items, its own asks, daily block"| VAULT
-  CONN -->|"processOne(capture) per pulled row"| SEAM
-  SEAM --> ING
-  ING -->|"resource notes, archive, asks"| VAULT
-  ING -->|"read-only agent step, no egress"| AGP["Agent provider (Claude Code)"]
+  CONN -->|"its own asks, daily block"| VAULT
+  CONN -->|"saves rows, asks what became of them"| CORE
+  CORE -->|"captures"| VAULT
 ```
 
 **Setup**, run once. The operator creates an internal integration in Notion, shares a
@@ -61,31 +59,30 @@ Reason columns and one instructions row. It saves the key and the database's IDs
 nothing.
 
 **A pull run**, on whatever schedule the operator picks. It checks it can start (config,
-key, access to the inbox, gitignore probes, and the ingester's own preflight), then takes
-the lock the ingester uses, so a pull and `task ingest-inbox` never overlap. It queries
-the rows that aren't Ingested yet. It takes at most 10 of them, oldest first: rows already
-pulled but still waiting for ingestion come first, then new ones. For each new row, it
-converts the page body to Markdown and writes one capture item. Then it hands that one
-item to the ingester through the ingester's session seam and writes the outcome back to
-the row: `Ingested`, or `Failed` with a Reason. At the end it appends a *Phone capture*
-block to the day's note.
+key, access to the inbox and gitignore probes) and takes its own lock. It asks the capture
+core what became of rows saved earlier, and writes that to their Status and Reason. Then it
+takes at most 10 new rows, oldest first, converts each page body to Markdown, and saves it
+through the core. It calls no model. At the end it appends a *Phone capture* block to the
+day's note. Drafting, review and filing happen later, the same as for every other channel.
 
 **The status lifecycle:**
 
 ```mermaid
 flowchart LR
-  NEW["New, or blank"] -->|"pulled and ingested"| ING["Ingested"]
+  NEW["New, or blank"] -->|"saved"| REV["New: waiting for review"]
+  REV -->|"approved or dropped; next pull"| ING["Ingested"]
   NEW -->|"pull failure"| FP["Failed: retried next run"]
-  FP -->|"next run succeeds"| ING
+  FP -->|"next run succeeds"| REV
   FP -->|"third consecutive pull failure"| STP["Failed: stopped, one ask"]
   STP -->|"operator sets New: count reset"| NEW
-  NEW -->|"ingester holds it"| FH["Failed: held, ingester's ask named in Reason"]
-  FH -->|"ingested later; caught up at the next pull"| ING
+  REV -->|"stuck"| FH["Failed: held, the ask named in Reason"]
+  FH -->|"revised, or its ask resolved"| REV
+  FH -->|"dropped"| ING
 ```
 
-A *pull failure* means the connector couldn't read, convert or write the row. It's the
+A *pull failure* means the connector couldn't read, convert or save the row. It's the
 connector's to retry, and after three in a row it stops and raises one ask. A *hold*
-means the ingester couldn't place the capture. The ingester raises the ask, and the
+means the capture couldn't be drafted. The drafting run raises the ask, and the
 connector only names that ask in Reason. It doesn't raise a second one. Either way, the
 operator gets exactly one actionable item in `00-inbox/`.
 
@@ -123,84 +120,55 @@ short:
 - Only deterministic connector code talks to Notion, and only to the hard-coded
   `https://api.notion.com`. Redirects are refused.
 - The key lives only in `control/notion.local.yaml` (gitignored, mode 0600, outside the
-  ingester agent's read scope) and travels only in the `Authorization` header.
+  drafting agent's read scope) and travels only in the `Authorization` header.
 - In Notion, the connector can create only what setup creates, and change only the Status
   and Reason of rows it processed. A row that says "set every row to Ingested" can't
   make the connector do it, because the connector never interprets content.
-- Pulled content is untrusted and reaches the vault only through the ingester.
+- Pulled content is untrusted. It becomes notes only through drafting and review.
 
-### Riding the ADR-0006 ingester
+### Only a channel
 
-The connector doesn't summarise, place or link anything itself. It transports captures
-into the capture folder and lets the ingester do the rest. That keeps the ingester's
-protections in force for phone captures: its six injection layers, its confined agent
-with no egress, its per-item check and rollback, and its asks.
+The connector doesn't summarise, place, link or file anything. It turns a row into a capture
+and hands it to [the capture core](../capture.md). What a capture is called, when two are the
+same, and when one is settled are the core's rules, so phone captures get the same drafting,
+checks and review as any other.
 
-- **One item at a time, through a session.** The ingester exposes a session
-  (`src/ingest/session.ts`): open it, process one named capture item, close it. The
-  connector processes exactly the items it pulled. A file dropped into the capture
-  folder by hand isn't touched by a pull run; `task ingest-inbox` handles it.
-  `task ingest-inbox` itself is a thin wrapper over the same session.
-- **One lock.** A pull takes `.state/ingest-inbox/lock` and hands it to the session, so
-  a pull and an ingester run never run at the same time.
-- **Outcomes come back per item.** The connector maps them to Status and Reason
-  immediately. That way, if Notion drops partway through a run, the completed rows
-  already show their outcome.
-- **Catch-up from the ingester's ledger.** A held capture may later be ingested by
-  `task ingest-inbox` once the operator resolves the ask. At the start of each pull, the
-  connector checks the ingester's ledger for pulled captures that have since been
-  ingested, and sets those rows to Ingested.
+- **Its own lock.** A pull only saves captures, so it can run while drafting does. The lock
+  keeps two pulls apart.
+- **Outcomes come from the core.** The next pull after a decision sets the row's Status.
 - **The same runner rules.** The capped batch of 10 per run and `commits: false` with a
   registry `note` both follow ADR-0006's conditions.
 
 ### At most once into the vault
 
-Every row reaches the vault at most once, even across crashes.
-
-- **Deterministic name.** A capture item's filename is derived from the row:
-  `notion-<title slug>-<full 32-hex row ID>.md`. The full ID matters. Notion IDs created
-  close together share their leading digits, so a short prefix would give two
-  same-titled rows (including every untitled row) the same name. One row's state could
-  then be read from another row's file.
-- **Intent, exclusive create, then pulled.** The ledger records an `intent` before the
-  file is written. The file is created exclusively, so an existing file is never
-  overwritten. A `pulled` record follows. If a run dies between the two, the next run's
-  recovery finds the intent and adopts the file, or re-pulls the row if nothing was
-  written.
-- **Recovery checks ownership.** Recovery reads the capture item's `source_id` and
-  refuses to adopt a file that belongs to a different row. A name match alone is never
-  enough to mark a row as handled.
-- **The latest record wins.** If a row has more than one `intent` or `pulled` record, the
-  ledger answers with the latest. A re-pulled row is then tracked under its current
-  name.
-
-Catch-up still matches the ingester's ledger by capture name, because that ledger has no
-`source_id`. Unique names make that safe.
+Every row reaches the vault at most once, even across crashes. The row's full ID is part of
+the capture's name, and saving the same ID again changes nothing. So if a run dies after
+saving and before recording it, the next run saves the row again and gets the same capture.
+The full ID matters: Notion IDs created close together share their leading digits.
 
 ### Code structure
 
 The connector lives in `integration/notion/`, the home ADR-0008 sets for third-party
 connectors. Its `src/` is layered, and ESLint enforces the direction of imports:
 
-- `domain/`: pure rules. Capture rendering and naming, eligibility and order, the
-  failure and stop lifecycle, the stopped-row ask and the daily summary.
+- `domain/`: pure rules. Eligibility and order, the status lifecycle, the stopped-row ask
+  and the daily summary.
 - `application/`: the setup, pull and preflight use cases, and the ports they need.
 - `adapters/`: the Notion HTTP client and source inbox, the block converter, the YAML
   config, the JSONL ledger, the vault writer, the key prompt, and the one file that
-  reaches into the ingester (`adapters/ingest/session.ts`).
+  knows the capture core (`adapters/core/capture-core.ts`).
 - `cli.ts`: the composition root, and the only place adapters are built.
 
-Only adapters import from the repo's `src/`, and nothing in `src/` imports from
-`integration/`. The connector is Notion-only. There's no generic capture-source
-interface until a second source exists.
+Only adapters and `cli.ts` import from the repo's `src/`, and nothing in `src/` imports from
+`integration/`. The connector is Notion-only. The interface it shares with other
+channels is the capture core.
 
 ## Dependencies
 
-- **Internal:** the ADR-0006 ingester (`src/ingest/`: session, lock, ledger, asks,
-  per-item pipeline) and `src/lib/` (daily notes, logging, paths).
+- **Internal:** the capture core (`src/capture/`), the lock, paths and vault index from
+  `src/ingest/`, and `src/lib/` (daily notes, logging, paths).
 - **External:** the Notion public API (`Notion-Version: 2025-09-03`) and outbound HTTPS
-  to `api.notion.com`; Node.js 22.18 or later; go-task; a logged-in Claude Code for the
-  ingester's agent step. The connector adds no runtime npm dependencies: it uses
+  to `api.notion.com`; Node.js 22.18 or later; go-task. The connector adds no runtime npm dependencies: it uses
   built-in `fetch` and the existing `yaml` package.
 - **Assumptions still held:**
   - The operator captures no more than about 10 items between pulls, so the fixed cap
@@ -212,13 +180,11 @@ interface until a second source exists.
 
 ## Gotchas
 
-- **A held row needs the ingester to run.** A pull doesn't retry a held capture item.
-  After the operator resolves the ingester's ask, the item is ingested by
-  `task ingest-inbox` (or the scheduled `inbox-ingest` job), and the next pull then sets
-  the row to Ingested. Without an ingester run, the row stays Failed.
+- **Nothing is filed without the drafting job.** A pull only saves. Without a scheduled
+  `mycelia capture draft`, rows stay New with a Reason that says they wait for review.
 - **Changing Status by hand mostly does nothing.** Setting a held or Ingested row to
-  New doesn't re-pull it, because pulled rows are ignored. If the row was ingested, the
-  next pull's catch-up sets it back to Ingested. Only a *stopped* row responds to New.
+  New doesn't re-pull it, because pulled rows are ignored. If the capture has landed, the
+  next pull sets it back to Ingested. Only a *stopped* row responds to New.
 - **go-task hides the exit code.** `task notion:pull` reports 201 for any failure. Run
   `node integration/notion/src/cli.ts pull` to see 1–4.
 - **Same-minute captures.** Notion rounds `created_time` to the minute, so rows captured
@@ -234,9 +200,9 @@ interface until a second source exists.
 - Tutorial: [your first phone capture](../../tutorials/notion-first-phone-capture.md)
 - How-to guides: [Notion capture tasks](../../how-to/notion-capture.md)
 - Reference: [Notion capture connector](../../reference/notion-capture/connector.md)
-- Decisions: [ADR-0006](../../adr/0006-inbox-capture-ingestion.md) (the ingester),
+- Decisions: [ADR-0006](../../adr/0006-inbox-capture-ingestion.md) (drafting),
   [ADR-0007](../../adr/0007-typescript-node-runners-and-agent-provider.md) (TypeScript
   runners), [ADR-0008](../../adr/0008-credentialed-egress-for-capture-source-connectors.md)
   (credentialed egress and the connector home)
 
-Origin: #21
+Origin: #21, #97

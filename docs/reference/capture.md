@@ -1,0 +1,80 @@
+# Capture
+
+What `mycelia capture` does, and what becomes of a capture. Why it works this way is in [how capture works](../explanation/capture.md). To set it up, see [capture from a Claude project](../how-to/capture-from-a-claude-project.md).
+
+Code: `src/capture/`. The drafting itself is [the ingest pipeline](ingest-pipeline.md).
+
+## Commands
+
+Run from the top folder of the vault, as `npx mycelia capture <command>`.
+
+| Command | Does |
+|---|---|
+| `save --title T [--link URL] [--keep-link URL] [--area SLUG] [--channel C] [--id ID]` | Saves a capture. Its text comes from standard input |
+| `status [<id>] [--json]` | Lists what is waiting, ready for review or stuck, or shows one capture in full |
+| `revise <id> --title T [--link URL] [--keep-link URL] [--area SLUG]` | Replaces the whole capture with the text on standard input, and drafts it again. Links and the area must be given again, or they are lost |
+| `revise <id> --as-is` | Drafts it again without a change |
+| `decide [--approve <id>@<draft>] [--drop <id>] [--reason R]` | Files the exact drafts named, or drops captures. Both can be repeated |
+| `draft [--preflight]` | Drafts what is waiting, up to 10 a run. This is the scheduled job. `--preflight` only checks that it can run |
+
+| Option | Meaning |
+|---|---|
+| `--link` | A web page the capture is about. Drafting opens it only when the capture has under 50 words of its own |
+| `--keep-link` | A link to keep without opening it, such as a video or a page behind a sign-in |
+| `--area` | The slug of an existing note in `20-areas/` or `10-projects/`. An unknown one is reported and left out |
+| `--channel` | A label for where it came from, such as `claude-project`. The default is `terminal` |
+| `--id` | The channel's own ID. Saving the same ID again changes nothing. Without one, the same content is the same capture |
+
+`task ingest-inbox` and `task ingest-inbox:preflight` are older names for `draft` and `draft --preflight`.
+
+## Exit codes
+
+| Code | `save`, `status`, `revise`, `decide` | `draft` |
+|---|---|---|
+| 0 | Done, or recorded for the next drafting run | Done, nothing to do, or another run is busy |
+| 1 | Refused, wholly or in part | An item failed its check and was rolled back. The others were processed |
+| 2 | Wrong usage, no text given, the capture folder is missing, or a path Mycelia writes isn't ignored by git. For `decide`, also no areas or projects | Can't start: the capture folder is missing, an output path isn't ignored by git, there are no areas or projects, or Claude Code is missing or logged out |
+| 3 | An unexpected failure | An unexpected failure |
+| 4 | `decide` only: an interrupted run couldn't be rolled back | Stopped early: Claude or the network failed, or an interrupted run couldn't be rolled back. The remaining captures stay waiting |
+
+When nothing is waiting, `draft` exits 0 before it checks Claude Code, so a lost login shows only at the next capture. `draft --preflight` always checks it.
+
+## States
+
+| State | Meaning | What can happen next |
+|---|---|---|
+| `waiting` | Saved, not drafted yet | `draft` drafts it. It can be revised or dropped |
+| `ready` | A draft waits for review. Nothing has been filed | Approve that draft, revise or drop it |
+| `landed` | Approved, and its notes are filed | Nothing. Save a new capture to add more |
+| `dropped` | Filed nowhere. The capture is in the archive | Nothing. Save it again to bring it back |
+| `stuck` | It could not be drafted, and one ask in `00-inbox/` says why | Revise or drop it, or do what the ask says |
+
+## Rules the code enforces
+
+- **Only an approval files a note.** It names one exact draft, as `<id>@<draft>`. An approval of any other draft is refused.
+- **A draft that no longer fits is never filed.** The capture is drafted again for a new review if it changed, if a note the draft would change has changed since, if a note with its name now exists, or if its folder, area or project is gone.
+- **Two drafts can wait on the same topic without seeing each other.** Once the first is filed, the second may be drafted again.
+- **A decision made during a drafting run is recorded**, and takes effect during that run or with the next one. `revise` is refused instead: try again in a few minutes.
+- **A revised capture keeps its earlier text** in `40-archive/capture/<id>-earlier.md`, with a number added if there is one already.
+- **A drafting run with nothing to do** calls no model and writes nothing.
+
+## Files
+
+Git ignores all of them.
+
+| Path | Holds |
+|---|---|
+| `00-inbox/capture/<id>.md` | A capture, until it lands or is dropped. The ID is `<channel>-<title>-<key>` |
+| `00-inbox/captures-to-review.md` | The list of drafts waiting for review. It updates itself, and goes when nothing waits |
+| `40-archive/capture/` | Captures that landed or were dropped, earlier texts of revised ones, and settled asks |
+| `40-archive/notes/` | Earlier versions of notes that a capture was added to |
+| `daily/YYYY-MM-DD.md` | A block for each run that drafted, filed or dropped something |
+| `.state/capture/drafts/` | The drafts |
+| `.state/capture/decisions/` | Decisions recorded while a run was busy |
+| `.state/ingest-inbox/ledger.jsonl` | What happened to each capture, and when each run started and ended |
+
+A `.md` or `.txt` file put into `00-inbox/capture/` by hand is a capture too. Its ID is its filename, without `.md`.
+
+## The drafting job
+
+Schedule `draft` every 15 minutes and register it, like the `capture-draft` job in `control/estate.example.yaml`. `task doctor` fails when the registry has a Notion pull and no drafting job.

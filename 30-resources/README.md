@@ -3,7 +3,7 @@ name: resources-readme
 description: Reference material and captured standards
 type: reference
 created: 2026-08-01
-updated: 2026-12-14
+updated: 2026-12-24
 ---
 
 # 30-resources
@@ -14,8 +14,8 @@ The highest-value contents are captured corrections — a standard the operator 
 written down so it never has to be explained again. These carry `type: feedback` with
 **Why:** and **How to apply:** lines.
 
-Resource notes also arrive from `00-inbox/capture/` through the ingester (`task ingest-inbox`):
-each capture becomes one to five `type: resource` notes, linked to the areas and projects they
+Resource notes also arrive from `00-inbox/capture/` through the ingester (`mycelia capture draft`),
+once the operator approves the draft: each capture becomes one to five `type: resource` notes, linked to the areas and projects they
 serve, with the original kept in `40-archive/capture/`.
 
 ## Structure and standard

@@ -114,6 +114,21 @@
         60
       ],
       "sublabel": "links in captures"
+    },
+    {
+      "id": "cpj",
+      "type": "external",
+      "label": "Claude project",
+      "icon": "none",
+      "pos": [
+        40,
+        310
+      ],
+      "size": [
+        180,
+        60
+      ],
+      "sublabel": "talk, capture, review"
     }
   ],
   "connections": [
@@ -128,10 +143,10 @@
     {
       "id": "e1",
       "from": "op",
-      "to": "nt",
+      "to": "cpj",
       "fromSide": "bottom",
-      "toSide": "left",
-      "label": "captures"
+      "toSide": "top",
+      "label": "talks"
     },
     {
       "id": "e2",
@@ -172,6 +187,14 @@
       "fromSide": "bottom",
       "toSide": "top",
       "label": "pulls rows"
+    },
+    {
+      "id": "e7",
+      "from": "cpj",
+      "to": "my",
+      "fromSide": "right",
+      "toSide": "left",
+      "label": "saves, approves"
     }
   ]
 }

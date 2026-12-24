@@ -60,6 +60,12 @@ amendment). Never weaken the gate (`src/ingest/notes.ts`), the additive check
 (`src/ingest/fold.ts`) or that isolation to make a capture land; fix the capture or the
 prompt. Pipeline and rules: [`docs/reference/ingest-pipeline.md`](docs/reference/ingest-pipeline.md).
 
+**Nothing is filed without the operator's approval (#90).** Every channel saves through
+`mycelia capture` (`src/capture`), a run only drafts, and only `capture decide` with the exact
+draft the operator approved lands it. Never add a path that files a capture without that, and
+never put a rule for one channel in the core. See
+[`docs/explanation/capture.md`](docs/explanation/capture.md).
+
 **Reading the vault.** An agent that needs knowledge from the vault asks for it:
 `mycelia know ask "<question>"`, or a subagent of its own that uses only
 `mycelia know map | find | near | open`. Either reads in its own context and hands back a short
@@ -182,8 +188,8 @@ tasks. See ADR-0007.
 
 New runtime commands are subcommand groups of the one `mycelia` command (`src/mycelia.ts`,
 the `package.json` bin, run as `npx mycelia <group> …`), not new Taskfile targets: Taskfile is
-for installation only. The `goals` group is the first; the older `ingest-inbox` and `notion:*`
-targets predate this and move over later.
+for installation only. `ingest-inbox` is an older name for
+`mycelia capture draft`, and the `notion:*` targets go when the Notion pull is retired (#78).
 
 Scripts in `scripts/` source `lib/common.sh`. The patterns below are not stylistic
 preferences — each is derived from a failure mode that recurs in unattended agent work.

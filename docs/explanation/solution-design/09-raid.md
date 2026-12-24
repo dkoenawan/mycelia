@@ -2,8 +2,10 @@
 
 ## Risks
 
-- A hostile capture can still skew one note or its filing (accepted in D6).
+- A hostile capture can still skew one draft or its filing (accepted in D6). Review is now a second chance to catch it.
+- In the operator's own Claude project, a skill rather than code keeps Claude to the capture commands (accepted in D23).
 - Web research for thin captures has not been run against a live model.
+- Drafts waiting on the same topic do not see each other, so one may have to be drafted and reviewed twice.
 - How alike two notes must be to count as overlapping is a guess.
 - A Claude Code release can change the flags goal setting relies on.
 
@@ -11,17 +13,18 @@
 
 - One operator runs each install.
 - Claude Code is installed and logged in wherever a run happens.
+- A thread that a Claude project starts on the operator's machine has the plugin's skills. Not tested yet; if not, the plugin is installed there too.
 - Word matching is enough to search the vault.
 
 ## Issues
 
 - Which capabilities a second brain needs is open. File 04 lists what exists or is planned.
-- The information architecture is open: whether today's structure is right, and whether to use Obsidian, Notion or both. D13 retires only Notion capture. Notion as the store would reopen C5. How the structure then grows is [#86](https://github.com/dkoenawan/mycelia/issues/86).
+- The information architecture is open: whether today's structure is right, and whether to use Obsidian, Notion or both. D21 retires only Notion capture. Notion as the store would reopen C5. How the structure then grows is [#86](https://github.com/dkoenawan/mycelia/issues/86).
 - How to keep building Mycelia apart from using it is open. Today it is two checkouts, one for each.
 - No capability covers the roadmap's model routing.
 - No health check yet, so failures are not pushed and G7 is not met.
 - The note model and the ingester import each other ([#86](https://github.com/dkoenawan/mycelia/issues/86)).
-- The Notion ingester is live but to be retired ([#78](https://github.com/dkoenawan/mycelia/issues/78)).
+- The Notion pull is live but to be retired ([#78](https://github.com/dkoenawan/mycelia/issues/78)).
 - D16, if agreed, removes the terminal app from the README's roadmap (proposed).
 - Projects, areas and archives have little built beyond folders and rules.
 - The README says notes are kept in git, but `.gitignore` leaves them out.
@@ -32,4 +35,4 @@
 - A Claude subscription and Claude Code, or an API key.
 - The Notion API, until the connector is retired.
 - Node.js, go-task and git, and python3 with PyYAML to create area notes.
-- [#75](https://github.com/dkoenawan/mycelia/issues/75) to [#77](https://github.com/dkoenawan/mycelia/issues/77) before capture can move off Notion.
+- A private Claude project that can reach the operator's machine ([#93](https://github.com/dkoenawan/mycelia/issues/93)), before capture can move off Notion.

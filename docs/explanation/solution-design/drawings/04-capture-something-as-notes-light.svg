@@ -453,68 +453,81 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
         <!-- Boundaries (behind everything) -->
         <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="Operator" x="10" y="26" width="1110" height="104" rx="12" class="c-region" stroke-width="1"/>
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="Mycelia" x="230" y="196" width="670" height="104" rx="12" class="c-region" stroke-width="1"/>
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="1" data-composition-frame-label="Mycelia" x="120" y="196" width="780" height="104" rx="12" class="c-region" stroke-width="1"/>
 
         <!-- Connection paths (before components for correct z-order) -->
         <g data-graph-role="automatic-crossover" style="--step:0">
-          <path data-graph-role="automatic-crossover-underlay" d="M 220 80 L 333 80 Q 345 80 345 92 L 345 220" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="s0" data-edge-to="s1" data-edge-key="0" data-edge-id="e0" data-composition-points="220,80;345,80;345,220" data-composition-crossover="halo" data-composition-independent="true" d="M 220 80 L 333 80 Q 345 80 345 92 L 345 220" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 156 110 L 156 220" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="s0" data-edge-to="s1" data-edge-key="0" data-edge-id="e0" data-composition-points="156,110;156,220" data-composition-crossover="halo" data-composition-independent="true" d="M 156 110 L 156 220" class="a-default" data-animate="edge" style="--step:0" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:1">
-          <path data-graph-role="automatic-crossover-underlay" d="M 440 250 L 470 250" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="s1" data-edge-to="s2" data-edge-key="1" data-edge-id="e1" data-composition-points="440,250;470,250" data-composition-crossover="halo" data-composition-independent="true" d="M 440 250 L 470 250" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 330 250 L 360 250" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="s1" data-edge-to="s2" data-edge-key="1" data-edge-id="e1" data-composition-points="330,250;360,250" data-composition-crossover="halo" data-composition-independent="true" d="M 330 250 L 360 250" class="a-default" data-animate="edge" style="--step:1" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:2">
-          <path data-graph-role="automatic-crossover-underlay" d="M 660 250 L 690 250" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="s2" data-edge-to="s3" data-edge-key="2" data-edge-id="e2" data-composition-points="660,250;690,250" data-composition-crossover="halo" data-composition-independent="true" d="M 660 250 L 690 250" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-graph-role="automatic-crossover-underlay" d="M 486 220 L 486 110" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="s2" data-edge-to="s3" data-edge-key="2" data-edge-id="e2" data-composition-points="486,220;486,110" data-composition-crossover="halo" data-composition-independent="true" d="M 486 220 L 486 110" class="a-default" data-animate="edge" style="--step:2" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
         <g data-graph-role="automatic-crossover" style="--step:3">
+          <path data-graph-role="automatic-crossover-underlay" d="M 660 80 L 773 80 Q 785 80 785 92 L 785 220" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
+          <path data-edge-from="s3" data-edge-to="s4" data-edge-key="3" data-edge-id="e3" data-composition-points="660,80;785,80;785,220" data-composition-crossover="halo" data-composition-independent="true" d="M 660 80 L 773 80 Q 785 80 785 92 L 785 220" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+        </g>
+        <g data-graph-role="automatic-crossover" style="--step:4">
           <path data-graph-role="automatic-crossover-underlay" d="M 880 250 L 993 250 Q 1005 250 1005 238 L 1005 110" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round" pointer-events="none"/>
-          <path data-edge-from="s3" data-edge-to="s4" data-edge-key="3" data-edge-id="e3" data-composition-points="880,250;1005,250;1005,110" data-composition-crossover="halo" data-composition-independent="true" d="M 880 250 L 993 250 Q 1005 250 1005 238 L 1005 110" class="a-default" data-animate="edge" style="--step:3" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
+          <path data-edge-from="s4" data-edge-to="s5" data-edge-key="4" data-edge-id="e4" data-composition-points="880,250;1005,250;1005,110" data-composition-crossover="halo" data-composition-independent="true" d="M 880 250 L 993 250 Q 1005 250 1005 238 L 1005 110" class="a-default" data-animate="edge" style="--step:4" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)"/>
         </g>
 
         <!-- Components -->
-        <g id="node-s0" data-node-id="s0" data-node-label="Capture" tabindex="0" role="button" aria-label="Focus Capture, folder or phone, Operator" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="folder or phone" data-node-context="Operator" data-node-card="">
-          <title>Capture · folder or phone · Operator</title>
+        <g id="node-s0" data-node-id="s0" data-node-label="Capture" tabindex="0" role="button" aria-label="Focus Capture, in any channel, Operator" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="in any channel" data-node-context="Operator" data-node-card="">
+          <title>Capture · in any channel · Operator</title>
           <rect x="30" y="50" width="190" height="60" rx="8" class="c-mask"/>
           <rect x="30" y="50" width="190" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:0" stroke-width="1.5"/>
           <text data-node-label="" data-detail-anchor="" x="42" y="75.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="172">Capture</text>
-          <text data-detail="context" x="42" y="92" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="172">folder or phone</text>
+          <text data-detail="context" x="42" y="92" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="172">in any channel</text>
         </g>
 
         <g id="node-s1" data-node-id="s1" data-node-label="Plan" tabindex="0" role="button" aria-label="Focus Plan, one to five notes, Mycelia" aria-pressed="false" data-node-kind="external" data-node-sublabel="one to five notes" data-node-context="Mycelia" data-node-card="">
           <title>Plan · one to five notes · Mycelia</title>
-          <rect x="250" y="220" width="190" height="60" rx="8" class="c-mask"/>
-          <rect x="250" y="220" width="190" height="60" rx="8" class="c-external" data-animate="node" style="--step:1" stroke-width="1.5"/>
-          <text data-node-label="" data-detail-anchor="" x="262" y="245.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="172">Plan</text>
-          <text data-detail="context" x="262" y="262" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="172">one to five notes</text>
+          <rect x="140" y="220" width="190" height="60" rx="8" class="c-mask"/>
+          <rect x="140" y="220" width="190" height="60" rx="8" class="c-external" data-animate="node" style="--step:1" stroke-width="1.5"/>
+          <text data-node-label="" data-detail-anchor="" x="152" y="245.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="172">Plan</text>
+          <text data-detail="context" x="152" y="262" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="172">one to five notes</text>
         </g>
 
-        <g id="node-s2" data-node-id="s2" data-node-label="Draft and review" tabindex="0" role="button" aria-label="Focus Draft and review, at most two revisions, Mycelia" aria-pressed="false" data-node-kind="external" data-node-sublabel="at most two revisions" data-node-context="Mycelia" data-node-card="">
-          <title>Draft and review · at most two revisions · Mycelia</title>
-          <rect x="470" y="220" width="190" height="60" rx="8" class="c-mask"/>
-          <rect x="470" y="220" width="190" height="60" rx="8" class="c-external" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <text data-node-label="" data-detail-anchor="" x="482" y="245.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="172">Draft and review</text>
-          <text data-detail="context" x="482" y="262" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="172">at most two revisions</text>
+        <g id="node-s2" data-node-id="s2" data-node-label="Draft and check" tabindex="0" role="button" aria-label="Focus Draft and check, at most two revisions, Mycelia" aria-pressed="false" data-node-kind="external" data-node-sublabel="at most two revisions" data-node-context="Mycelia" data-node-card="">
+          <title>Draft and check · at most two revisions · Mycelia</title>
+          <rect x="360" y="220" width="190" height="60" rx="8" class="c-mask"/>
+          <rect x="360" y="220" width="190" height="60" rx="8" class="c-external" data-animate="node" style="--step:2" stroke-width="1.5"/>
+          <text data-node-label="" data-detail-anchor="" x="372" y="245.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="172">Draft and check</text>
+          <text data-detail="context" x="372" y="262" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="172">at most two revisions</text>
         </g>
 
-        <g id="node-s3" data-node-id="s3" data-node-label="File and link" tabindex="0" role="button" aria-label="Focus File and link, or raise an ask, Mycelia" aria-pressed="false" data-node-kind="external" data-node-sublabel="or raise an ask" data-node-context="Mycelia" data-node-card="">
-          <title>File and link · or raise an ask · Mycelia</title>
+        <g id="node-s3" data-node-id="s3" data-node-label="Review" tabindex="0" role="button" aria-label="Focus Review, approve, change, drop, Operator" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="approve, change, drop" data-node-context="Operator" data-node-card="">
+          <title>Review · approve, change, drop · Operator</title>
+          <rect x="470" y="50" width="190" height="60" rx="8" class="c-mask"/>
+          <rect x="470" y="50" width="190" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <text data-node-label="" data-detail-anchor="" x="482" y="75.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="172">Review</text>
+          <text data-detail="context" x="482" y="92" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="172">approve, change, drop</text>
+        </g>
+
+        <g id="node-s4" data-node-id="s4" data-node-label="File and link" tabindex="0" role="button" aria-label="Focus File and link, only what is approved, Mycelia" aria-pressed="false" data-node-kind="external" data-node-sublabel="only what is approved" data-node-context="Mycelia" data-node-card="">
+          <title>File and link · only what is approved · Mycelia</title>
           <rect x="690" y="220" width="190" height="60" rx="8" class="c-mask"/>
-          <rect x="690" y="220" width="190" height="60" rx="8" class="c-external" data-animate="node" style="--step:3" stroke-width="1.5"/>
+          <rect x="690" y="220" width="190" height="60" rx="8" class="c-external" data-animate="node" style="--step:4" stroke-width="1.5"/>
           <text data-node-label="" data-detail-anchor="" x="702" y="245.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="172">File and link</text>
-          <text data-detail="context" x="702" y="262" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="172">or raise an ask</text>
+          <text data-detail="context" x="702" y="262" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="172">only what is approved</text>
         </g>
 
-        <g id="node-s4" data-node-id="s4" data-node-label="Answer and prune" tabindex="0" role="button" aria-label="Focus Answer and prune, what is left, Operator" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="what is left" data-node-context="Operator" data-node-card="">
-          <title>Answer and prune · what is left · Operator</title>
+        <g id="node-s5" data-node-id="s5" data-node-label="Prune" tabindex="0" role="button" aria-label="Focus Prune, what is left, Operator" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="what is left" data-node-context="Operator" data-node-card="">
+          <title>Prune · what is left · Operator</title>
           <rect x="910" y="50" width="190" height="60" rx="8" class="c-mask"/>
-          <rect x="910" y="50" width="190" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:4" stroke-width="1.5"/>
-          <text data-node-label="" data-detail-anchor="" x="922" y="75.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="172">Answer and prune</text>
+          <rect x="910" y="50" width="190" height="60" rx="8" class="c-frontend" data-animate="node" style="--step:5" stroke-width="1.5"/>
+          <text data-node-label="" data-detail-anchor="" x="922" y="75.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="172">Prune</text>
           <text data-detail="context" x="922" y="92" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="172">what is left</text>
         </g>
 
         <!-- Connection labels -->
+
 
 
 
@@ -527,8 +540,8 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
         </g>
 
         <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="region" data-composition-frame-label="Mycelia">
-          <rect data-graph-role="structural-frame-label-mask" x="234" y="200" width="47.8" height="16" rx="3" class="c-mask"/>
-          <text data-boundary-label="" x="238" y="213" class="t-cloud" font-size="9" font-weight="600">Mycelia</text>
+          <rect data-graph-role="structural-frame-label-mask" x="164" y="200" width="47.8" height="16" rx="3" class="c-mask"/>
+          <text data-boundary-label="" x="168" y="213" class="t-cloud" font-size="9" font-weight="600">Mycelia</text>
         </g>
 
         <!-- Legend -->

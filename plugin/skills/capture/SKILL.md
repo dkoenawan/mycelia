@@ -79,7 +79,7 @@ npx mycelia capture save --channel claude-project --title "Short title" --link "
 END_OF_BRIEF
 ```
 
-Add `--area <name>` when they named an area or project. Use `--keep-link` in place of `--link` for a video, a reel or a page that needs a sign-in: it keeps the address without trying to read it. Repeat either for more links. Put a single quote in place of any `"`, `$` or backtick in the title. Saving the same brief twice is safe.
+Add `--area <slug>` when they named an area or project: lower case with hyphens, such as `side-business`. If the command says there is no such area or project, pass that on. Use `--keep-link` in place of `--link` for a video, a reel or a page that needs a sign-in: it keeps the address without trying to read it. Repeat either for more links. Put a single quote in place of any `"`, `$` or backtick in the title. Saving the same brief twice is safe.
 
 **See what is waiting**, or one capture in full:
 
@@ -88,15 +88,15 @@ npx mycelia capture status
 npx mycelia capture status <id>
 ```
 
-**Change** a draft or a stuck capture. The new brief replaces the old one, so give all of it, with its links:
+**Change** a draft or a stuck capture. The new brief replaces the old one, so give all of it again, with every link and the area. Any you leave out are lost:
 
 ```bash
-npx mycelia capture revise <id> --title "Short title" <<'END_OF_BRIEF'
+npx mycelia capture revise <id> --title "Short title" --link "https://example.com/page" --area side-business <<'END_OF_BRIEF'
 (the whole brief, with the change)
 END_OF_BRIEF
 ```
 
-`npx mycelia capture revise <id> --as-is` drafts it again without a change.
+`npx mycelia capture revise <id> --as-is` drafts it again without a change. If a change is refused because a drafting run is in progress, it was not saved: wait a few minutes and try again, or hand the new brief back.
 
 **Decide.** Take each `<id>@<draft>` from the list the person saw, never from a newer one:
 
