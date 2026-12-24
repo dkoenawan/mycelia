@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import type { ItemEvent, SourceRow } from "../../src/domain/capture.ts";
 import { selectWork } from "../../src/domain/eligibility.ts";
 
-const row = (id: string, minute: number, status: SourceRow["status"] = "New"): SourceRow => ({ id, title: id, status, createdTime: `2026-10-11T08:${String(minute).padStart(2, "0")}:00.000Z` });
+const row = (id: string, minute: number, status: SourceRow["status"] = "New"): SourceRow => ({ id, title: id, status, reason: "", createdTime: `2026-10-11T08:${String(minute).padStart(2, "0")}:00.000Z` });
 const none = (): ItemEvent[] => [];
 const ev = (id: string, outcome: ItemEvent["outcome"], strike = false): ItemEvent => ({ id, run: "r", capture: null, outcome, ...(strike ? { strike } : {}) });
 

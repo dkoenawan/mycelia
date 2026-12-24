@@ -72,15 +72,19 @@ export function nextStatus(e: Pick<ItemEvent, "outcome" | "reason" | "ask">): { 
 
 type Written = Pick<ItemEvent, "outcome" | "reason" | "ask">;
 
-/** The record for what the capture core says became of a saved row, or null when Notion already says so. */
-export function outcomeToRecord(state: SavedState | null, row: Pick<SourceRow, "status">, events: readonly ItemEvent[]): Written | null {
+/** True when Notion already shows this Reason. It may have been cut to fit, ending in an ellipsis. */
+function shows(row: string, want: string): boolean {
+  return row === want || (row.length > 1 && row.endsWith("…") && want.startsWith(row.slice(0, -1)));
+}
+
+/**
+ * The record for what the capture core says became of a saved row, or null when Notion already says so.
+ * It compares with the row itself, so a write that never arrived, or a Status changed by hand, is put right.
+ */
+export function outcomeToRecord(state: SavedState | null, row: Pick<SourceRow, "status" | "reason">): Written | null {
   const now = recordOf(state);
   const want = nextStatus(now);
-  const last = events.findLast((e) => nextStatus(e) !== null);
-  const wrote = last ? nextStatus(last) : null;
-  // A settled row that still isn't Ingested in Notion: the last write didn't arrive.
-  if (want?.status === "Ingested" && row.status !== "Ingested") return now;
-  return want?.status === wrote?.status && want?.reason === wrote?.reason ? null : now;
+  return want !== null && want.status === (row.status || "New") && shows(row.reason, want.reason.trim()) ? null : now;
 }
 
 function recordOf(state: SavedState | null): Written {

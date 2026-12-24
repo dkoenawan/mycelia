@@ -39,8 +39,8 @@ test("REQ-012 fixture: an image is left out and counted", async () => {
   const ds = api.addInbox();
   const row = api.addRow(ds, { title: "Pic", blocks: [para(rich("A paragraph.")), block("image", { type: "external", external: { url: "https://example.org/cat.png" } })] });
   const inbox = new NotionSourceInbox(api, { dataSourceId: ds, form: "select" });
-  const cap = await inbox.read({ id: row.id, title: row.title, status: "New", createdTime: row.createdTime });
-  const item = renderCapture(toCapture({ id: row.id, title: row.title, status: "New", createdTime: row.createdTime }, cap), null);
+  const cap = await inbox.read({ id: row.id, title: row.title, status: "New", reason: "", createdTime: row.createdTime });
+  const item = renderCapture(toCapture({ id: row.id, title: row.title, status: "New", reason: "", createdTime: row.createdTime }, cap), null);
   assert.ok(item.includes("A paragraph."));
   assert.ok(!item.includes("cat.png"));
   assert.ok(item.includes("Left out: 1 image."));
@@ -61,9 +61,15 @@ test("nested lists indent, numbered lists count, and nested children are fetched
       block("embed", { url: "https://example.org/e" }),
     ],
   });
-  const cap = await new NotionSourceInbox(api, { dataSourceId: ds, form: "select" }).read({ id: row.id, title: "Lists", status: "New", createdTime: row.createdTime });
+  const cap = await new NotionSourceInbox(api, { dataSourceId: ds, form: "select" }).read({ id: row.id, title: "Lists", status: "New", reason: "", createdTime: row.createdTime });
   assert.equal(cap.body, "1. one\n  - inner\n2. two\n- [x] done\n\n# Top\n\nhttps://example.org/b");
   assert.deepEqual(cap.omitted, { toggle: 1, embed: 1 });
+});
+
+test("content nested too deep to read is counted, not lost silently", () => {
+  const deep = { ...block("bulleted_list_item", { rich_text: [rich("last")] }), has_children: true };
+  delete (deep as { children?: unknown }).children;
+  assert.deepEqual(blocksToMarkdown([deep]), { body: "- last", omitted: { "block nested too deep": 1 } });
 });
 
 test("a row-level error is a pull failure; an outage stops the run", async () => {
@@ -71,7 +77,7 @@ test("a row-level error is a pull failure; an outage stops the run", async () =>
   const ds = api.addInbox();
   const row = api.addRow(ds, { title: "x" });
   const inbox = new NotionSourceInbox(api, { dataSourceId: ds, form: "select" });
-  const r = { id: row.id, title: "x", status: "New" as const, createdTime: row.createdTime };
+  const r = { id: row.id, title: "x", status: "New" as const, reason: "", createdTime: row.createdTime };
   api.failOn("listChildren", () => new NotionItemError("bad block (validation_error)", 400, "validation_error"), { times: 1 });
   await assert.rejects(inbox.read(r), SourceItemError);
   api.failOn("getPage", unavailable, { times: 1 });

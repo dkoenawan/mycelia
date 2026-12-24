@@ -10,8 +10,10 @@
 //
 // Exit codes: 0 done; 1 refused or partly refused; 2 usage error or can't start.
 // `draft` keeps the drafting run's own: 0 done, 1 an item failed, 2 can't start,
-// 4 stopped. Never runs git add, commit or checkout.
+// 4 stopped, which decide returns too. Never runs git add, commit or checkout.
 import { parseArgs } from "node:util";
+import { CaptureFolderMissing } from "../ingest/capture.ts";
+import { RunAbort } from "../ingest/run.ts";
 import { CantStart, gitIgnoreProbes } from "../ingest/session.ts";
 import { log } from "../lib/log.ts";
 import { REPO_ROOT } from "../lib/paths.ts";
@@ -20,7 +22,7 @@ import { captureCore } from "./core.ts";
 import type { CaptureLink } from "./domain/capture.ts";
 import type { CaptureStatus, Decision, DecisionResult, DraftChange } from "./domain/outcome.ts";
 
-export const EXIT = { ok: 0, refused: 1, usage: 2 } as const;
+export const EXIT = { ok: 0, refused: 1, usage: 2, stopped: 4 } as const;
 export const USAGE = [
   "usage: mycelia capture <command>",
   "  save --title T [--link URL] [--keep-link URL] [--area SLUG] [--channel C] [--id ID]",
@@ -52,6 +54,13 @@ const TEXT_OPTIONS = {
 
 function links(v: { link?: string[]; "keep-link"?: string[] }): CaptureLink[] {
   return [...(v.link ?? []).map((url) => ({ url, open: true })), ...(v["keep-link"] ?? []).map((url) => ({ url, open: false }))];
+}
+
+/** The text on standard input. A title alone is refused here: from a command, it means the text went missing. */
+async function textOf(v: Parameters<typeof links>[0], d: Deps): Promise<string> {
+  const body = await d.stdin();
+  if (body.trim() === "" && links(v).length === 0) throw new Usage("there is nothing to save: give the text on standard input, or a link");
+  return body;
 }
 
 function indent(text: string): string {
@@ -97,7 +106,7 @@ function resultLine(r: DecisionResult): string {
 async function runSave(args: string[], d: Deps): Promise<number> {
   const { values: v } = parseArgs({ args, options: { ...TEXT_OPTIONS, channel: { type: "string" }, id: { type: "string" } } });
   if (!v.title?.trim()) throw new Usage("save needs --title");
-  const body = await d.stdin();
+  const body = await textOf(v, d);
   await d.guard();
   const r = await save(d.core, {
     channel: v.channel ?? "terminal", sourceId: v.id ?? null, title: v.title, body, links: links(v), areaOrProject: v.area ?? null, capturedAt: d.core.clock.now().toISOString(),
@@ -132,7 +141,7 @@ async function runRevise(args: string[], d: Deps): Promise<number> {
   if (p.length !== 1 || id === undefined) throw new Usage("revise needs one ID");
   const title = v.title?.trim();
   if (v["as-is"] ? title !== undefined || links(v).length > 0 || v.area !== undefined : !title) throw new Usage("revise needs --title and the new text, or --as-is alone");
-  const text = v["as-is"] ? null : { title: title ?? "", body: await d.stdin(), links: links(v), areaOrProject: v.area ?? null };
+  const text = v["as-is"] ? null : { title: title ?? "", body: await textOf(v, d), links: links(v), areaOrProject: v.area ?? null };
   await d.guard();
   const r = await revise(d.core, id, text);
   if (!r.ok) {
@@ -189,10 +198,15 @@ export async function run(args: string[], deps?: Deps): Promise<number> {
   try {
     return await command(rest, d);
   } catch (e) {
+    if (e instanceof RunAbort) {
+      d.err(e.message);
+      return EXIT.stopped;
+    }
+    const cantStart = e instanceof CantStart || e instanceof CaptureFolderMissing;
     const badArgs = typeof (e as { code?: unknown }).code === "string" && (e as { code: string }).code.startsWith("ERR_PARSE_ARGS");
-    if (!(e instanceof Usage) && !(e instanceof CantStart) && !badArgs) throw e;
+    if (!(e instanceof Usage) && !cantStart && !badArgs) throw e;
     d.err((e as Error).message);
-    if (!(e instanceof CantStart)) d.err(USAGE);
+    if (!cantStart) d.err(USAGE);
     return EXIT.usage;
   }
 }

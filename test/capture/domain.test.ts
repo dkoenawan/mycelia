@@ -27,6 +27,18 @@ test("rendered: identity in frontmatter, then title, text, links and the area", 
   assert.ok(!renderCapture(c, null).includes("[["));
 });
 
+test("short IDs of different channels never match each other", () => {
+  const a = { ...base, channel: "claude", sourceId: "78" };
+  assert.ok(sameCapture(captureId(a), { ...a, title: "Renamed" }));
+  assert.ok(!sameCapture(captureId({ ...a, channel: "claude-project" }), a));
+});
+
+test("an address with brackets is kept whole", () => {
+  const c = { ...base, links: [{ url: "https://example.org/wiki/Fold_(cooking)", open: true }] };
+  assert.equal(refusal(c), null);
+  assert.deepEqual(extractUrls(renderCapture(c, null)), ["https://example.org/wiki/Fold_%28cooking%29"]);
+});
+
 test("a link marked keep isn't opened, and still counts as a source", () => {
   const kept = renderCapture({ ...base, links: [{ url: "https://example.com/reel", open: false }] }, null);
   assert.deepEqual([isThin(kept), keptUrls(kept), extractUrls(kept)], [false, ["https://example.com/reel"], ["https://example.com/reel"]]);
@@ -42,7 +54,8 @@ test("revising replaces the text and links and keeps where and when it was captu
 
 test("refused: nothing to save, a bad address, a bad channel or ID", () => {
   assert.equal(refusal(base), null);
-  assert.match(refusal({ ...base, body: " " }) ?? "", /nothing to save/);
+  assert.equal(refusal({ ...base, body: " " }), null, "a title alone is something, as on a phone");
+  assert.match(refusal({ ...base, title: " ", body: " " }) ?? "", /nothing to save/);
   assert.match(refusal({ ...base, links: [{ url: "file:///etc/passwd", open: true }] }) ?? "", /not a web address/);
   assert.match(refusal({ ...base, channel: "../x" }) ?? "", /channel/);
   assert.match(refusal({ ...base, sourceId: "--" }) ?? "", /ID/);

@@ -11,6 +11,8 @@ export interface SourceRow {
   id: string;
   title: string;
   status: Status;
+  /** What Notion shows as the Reason now. */
+  reason: string;
   /** ISO 8601; Notion rounds it to the minute (A5), so ties break by id. */
   createdTime: string;
 }

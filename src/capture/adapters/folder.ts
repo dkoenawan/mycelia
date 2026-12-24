@@ -1,6 +1,7 @@
 // The capture folder (#95): 00-inbox/capture/, and the ingest ledger for the
 // captures that have left it.
-import { mkdir, open, readFile } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { link, mkdir, open, readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { ARCHIVE_CAPTURE_DIR } from "../../ingest/asks.ts";
 import { listCapture } from "../../ingest/capture.ts";
@@ -12,13 +13,20 @@ import { VaultIndex } from "../../ingest/vault.ts";
 import type { CaptureFolder } from "../application/ports.ts";
 import { CAPTURE_DIR, idOf } from "./names.ts";
 
+/** Never overwrites, and never leaves half a file: a capture cut short by a full disk would count as saved. */
 async function createExclusive(abs: string, content: string): Promise<void> {
-  const fh = await open(abs, "wx");
+  const tmp = path.join(path.dirname(abs), `.${randomUUID()}.tmp`);
   try {
-    await fh.writeFile(content);
-    await fh.sync();
+    const fh = await open(tmp, "wx");
+    try {
+      await fh.writeFile(content);
+      await fh.sync();
+    } finally {
+      await fh.close();
+    }
+    await link(tmp, abs);
   } finally {
-    await fh.close();
+    await rm(tmp, { force: true });
   }
 }
 
@@ -31,7 +39,7 @@ export class FsCaptureFolder implements CaptureFolder {
 
   async known(): Promise<string[]> {
     const here = (await listCapture(this.root)).map((i) => idOf(i.name));
-    const left = Ledger.readAll(path.join(this.root, LEDGER_REL)).flatMap((r) => (r.event === "item" && (r.outcome === "ingested" || r.outcome === "dropped") ? [idOf(r.item)] : []));
+    const left = Ledger.readAll(path.join(this.root, LEDGER_REL)).flatMap((r) => (r.event === "item" && r.outcome === "ingested" ? [idOf(r.item)] : []));
     return [...new Set([...here, ...left])];
   }
 

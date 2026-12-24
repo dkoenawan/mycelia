@@ -98,7 +98,7 @@ export class MemorySourceInbox implements SourceInbox {
 
   rowsNotIngested(): Promise<SourceRow[]> {
     this.tick();
-    return Promise.resolve(this.rows.filter((r) => r.status !== "Ingested").map(({ id, title, status, createdTime }) => ({ id, title, status, createdTime })));
+    return Promise.resolve(this.rows.filter((r) => r.status !== "Ingested").map(({ id, title, status, reason, createdTime }) => ({ id, title, status, reason, createdTime })));
   }
 
   read(row: SourceRow): Promise<Capture> {

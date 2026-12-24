@@ -4,7 +4,7 @@ import type { CaptureStatus, Decision, DecisionResult } from "../domain/outcome.
 
 /** The capture folder. A name here is a capture's ID. */
 export interface CaptureFolder {
-  /** Every ID ever saved: still in the folder, landed or dropped. */
+  /** Every ID that is still in the folder or has landed. A dropped one isn't here, so it can be saved again. */
   known(): Promise<string[]>;
   /** The capture's text, or null when it isn't in the folder or isn't a text file. */
   read(id: string): Promise<string | null>;

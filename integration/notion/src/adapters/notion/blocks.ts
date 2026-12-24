@@ -97,6 +97,8 @@ function render(blocks: readonly NotionBlock[], depth: number, omitted: Record<s
       const inner = render(b.children, list ? depth + 1 : depth, omitted);
       // Children of a list item stay in the list; others follow as their own blocks.
       out.push(...inner.map((c) => (list ? { list: true, text: c.text } : c)));
+    } else if (b.has_children && !b.children) {
+      omitted["block nested too deep"] = (omitted["block nested too deep"] ?? 0) + 1;
     }
   }
   return out;

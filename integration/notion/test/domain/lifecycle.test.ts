@@ -46,17 +46,20 @@ test("nextStatus maps outcomes to Status and Reason (REQ-015..018)", () => {
   assert.equal(holdCause("something-new"), "something-new");
 });
 
-test("what became of a saved row is written back once, and again only if it didn't arrive (#97)", () => {
-  const New = { status: "New" as const };
-  assert.equal(outcomeToRecord({ state: "open" }, New, [ev("saved")]), null);
-  assert.deepEqual(outcomeToRecord({ state: "landed" }, New, [ev("saved")]), { outcome: "ingested" });
-  assert.equal(outcomeToRecord({ state: "landed" }, { status: "Ingested" }, [ev("saved"), ev("ingested")]), null);
-  // Recorded, but Notion was unreachable before the status was written.
-  assert.deepEqual(outcomeToRecord({ state: "landed" }, New, [ev("saved"), ev("ingested")]), { outcome: "ingested" });
+test("what became of a saved row is written back whenever Notion says something else (#97)", () => {
+  const New = { status: "New" as const, reason: SAVED_REASON };
+  assert.equal(outcomeToRecord({ state: "open" }, New), null);
+  assert.equal(outcomeToRecord({ state: "open" }, { ...New, status: "" }), null);
+  assert.deepEqual(outcomeToRecord({ state: "landed" }, New), { outcome: "ingested" });
   const stuck = { state: "stuck" as const, reason: "no area or project fitted", ask: "00-inbox/x.md" };
-  assert.deepEqual(outcomeToRecord(stuck, New, [ev("saved")]), { outcome: "held", reason: stuck.reason, ask: stuck.ask });
-  // A hold recorded by an earlier version, under its code, says the same thing in Notion.
-  assert.equal(outcomeToRecord(stuck, { status: "Failed" }, [ev("held", { reason: "no-fit", ask: stuck.ask })]), null);
-  assert.deepEqual(outcomeToRecord({ state: "open" }, { status: "Failed" }, [ev("held", { reason: "no-fit" })]), { outcome: "saved" });
-  assert.equal(outcomeToRecord(null, New, [ev("saved")])?.outcome, "held");
+  const held = { outcome: "held", reason: stuck.reason, ask: stuck.ask };
+  const shown = { status: "Failed" as const, reason: `held: ${stuck.reason}; see ask x.md` };
+  assert.equal(outcomeToRecord(stuck, shown), null);
+  // The last write never arrived, or someone changed the Status by hand.
+  assert.deepEqual(outcomeToRecord(stuck, New), held);
+  assert.deepEqual(outcomeToRecord(stuck, { ...shown, status: "New" }), held);
+  assert.deepEqual(outcomeToRecord({ state: "open" }, shown), { outcome: "saved" });
+  // A long reason is cut in Notion.
+  assert.equal(outcomeToRecord(stuck, { ...shown, reason: `${shown.reason.slice(0, 20)}…` }), null);
+  assert.equal(outcomeToRecord(null, New)?.outcome, "held");
 });

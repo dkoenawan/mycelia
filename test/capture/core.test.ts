@@ -329,3 +329,28 @@ test("usage errors exit 2 and say how", async () => {
 test("added lines: exactly what is new, without the date line", () => {
   assert.deepEqual(addedLines("a\nupdated: 1\nb\n\nb\nc", "a\nupdated: 2\nb\nnew\n\nb\nc\nend"), ["new", "end"]);
 });
+
+test("a dropped capture can be saved again, and reviewed again", async () => {
+  await world(async (w) => {
+    const id = await saved(w);
+    await w.mycelia(["decide", "--drop", id]);
+    assert.equal((await w.status(id)).state, "dropped");
+    assert.equal(await saved(w), id);
+    assert.equal((await w.status(id)).state, "waiting");
+    const r = await w.mycelia(["decide", "--approve", `${id}@${await drafted(w, id)}`]);
+    assert.equal(r.code, 0, r.text);
+    assert.match((await w.mycelia(["save", "--title", "Workflows", "--channel", "claude-project"], TEXT)).text, /already saved/);
+  });
+});
+
+test("a command without its text, or without the capture folder, says so and changes nothing", async () => {
+  await world(async (w) => {
+    assert.equal((await w.mycelia(["save", "--title", "Only a title"])).code, 2);
+    rmSync(path.join(w.v.root, "00-inbox/capture"), { recursive: true, force: true });
+    for (const args of [["draft"], ["status"]]) {
+      const r = await w.mycelia(args);
+      assert.equal(r.code, 2, r.text);
+      assert.match(r.text, /00-inbox\/capture\/ is missing/);
+    }
+  });
+});

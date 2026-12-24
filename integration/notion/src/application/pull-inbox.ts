@@ -73,7 +73,7 @@ class PullRun {
     for (const row of rows) {
       const capture = this.d.ledger.captureOf(row.id);
       if (capture === null) continue;
-      const e = outcomeToRecord(await this.d.core.stateOf(capture), row, this.d.ledger.events(row.id));
+      const e = outcomeToRecord(await this.d.core.stateOf(capture), row);
       if (e) await this.record({ id: row.id, capture, ...e }, row.title);
     }
   }

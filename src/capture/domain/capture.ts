@@ -49,10 +49,20 @@ export function refusal(c: NewCapture): string | null {
 }
 
 export function textRefusal(c: CaptureText): string | null {
-  if (c.body.trim() === "" && c.links.length === 0) return "there is nothing to save: give some text or a link";
-  const bad = c.links.find((l) => !/^https?:\/\/[^\s<>()[\]"'`]+$/.test(l.url));
+  if (c.title.trim() === "" && c.body.trim() === "" && c.links.length === 0) return "there is nothing to save: give a title, some text or a link";
+  const bad = c.links.find((l) => !/^https?:\/\/[^\s<>"`]+$/.test(l.url));
   return bad ? `not a web address: ${bad.url}` : null;
 }
+
+const ESCAPES: Readonly<Record<string, string>> = { "(": "%28", ")": "%29", "[": "%5B", "]": "%5D", "'": "%27" };
+
+/** The address with the characters that end a link in Markdown escaped, so it is read back whole. */
+function address(l: CaptureLink): string {
+  return l.url.replace(/[()[\]']/g, (c) => ESCAPES[c] ?? c);
+}
+
+/** IDs at least this long are taken to be unique across channels, and stay readable in the name. */
+const LONG_ID = 20;
 
 function idKey(id: string): string {
   return id.replace(/[^0-9a-zA-Z]/g, "").toLowerCase();
@@ -63,7 +73,11 @@ function idKey(id: string): string {
  * It carries the whole ID, because some channels hand out IDs that share their first digits.
  */
 export function captureKey(c: NewCapture): string {
-  if (c.sourceId !== null) return idKey(c.sourceId);
+  if (c.sourceId !== null) {
+    const k = idKey(c.sourceId);
+    // A short ID such as 78 is hashed with its channel, or it could match the end of another capture's name.
+    return k.length >= LONG_ID ? k : createHash("sha256").update(JSON.stringify([c.channel, c.sourceId])).digest("hex").slice(0, 12);
+  }
   const content = [c.title.trim(), c.body.trim(), c.links.map((l) => [l.url, l.open]), targetSlug(c.areaOrProject)];
   return createHash("sha256").update(JSON.stringify(content)).digest("hex").slice(0, 12);
 }
@@ -81,13 +95,13 @@ export function sameCapture(id: string, c: NewCapture): boolean {
 function renderText(t: CaptureText, target: string | null): string {
   const parts = [`# ${t.title.replace(/\s+/g, " ").trim() || "Untitled capture"}`];
   if (t.body.trim()) parts.push(t.body.trim());
-  for (const l of t.links) parts.push(`URL: ${l.url}`);
+  for (const l of t.links) parts.push(`URL: ${address(l)}`);
   if (target !== null) parts.push(`Area or project: [[${target}]]`);
   return `${parts.join("\n\n")}\n`;
 }
 
 function renderHead(identity: readonly string[], links: readonly CaptureLink[]): string {
-  const kept = links.filter((l) => !l.open).map((l) => l.url);
+  const kept = links.filter((l) => !l.open).map(address);
   return ["---", ...identity, ...(kept.length > 0 ? [`keep_links: ${JSON.stringify(kept)}`] : []), "---"].join("\n");
 }
 

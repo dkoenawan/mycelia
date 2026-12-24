@@ -35,8 +35,8 @@ export async function canStart(deps: PreflightDeps): Promise<CanStart> {
   try {
     await inbox.check();
   } catch (e) {
-    if (e instanceof SourceAuthRejected) return no(`Notion rejected the API key in ${deps.config.path}: it was regenerated or the integration was removed. Delete ${deps.config.path} and run \`task notion:setup\` again.`);
-    if (e instanceof SourceNoAccess) return no(`the source inbox (database ${config.database_id}) isn't accessible: it was deleted, or unshared from the integration (page menu, Connections). ${why(e)}.`);
+    if (e instanceof SourceAuthRejected) return no(`Notion rejected the API key in ${deps.config.path}: it was regenerated or the integration was removed. Put the integration's current secret in api_key in that file.`);
+    if (e instanceof SourceNoAccess) return no(`the source inbox (database ${config.database_id}) isn't accessible: it was deleted, or unshared from the integration. Restore it from Notion's trash, or share it again (page menu, Connections). ${why(e)}.`);
     if (e instanceof SourceUnavailable) return no(`can't check the source inbox: ${why(e)}.`);
     throw e;
   }
