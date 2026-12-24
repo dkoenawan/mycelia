@@ -42,7 +42,7 @@ This lists what is built or planned. Which capabilities a second brain needs is 
 | **F5.2** | Count goals only after sign-off, and keep replaced ones | T11 |
 | **F5.3** | Show which notes serve a goal | T11, T16 |
 
-**Also meets:** N1, N4, N5. **Patterns:** P4. Details: [how year goals work](../year-goals/overview.md).
+**Also meets:** N1, N4, N5. **Patterns:** P6. Details: [how year goals work](../year-goals/overview.md).
 
 ### F6. Choose the quarter's focus
 
@@ -58,7 +58,7 @@ This lists what is built or planned. Which capabilities a second brain needs is 
 | **F6.1** | Propose a status for every goal, from the last quarter | T11, T16 |
 | **F6.2** | Count a focus only once confirmed | T11 |
 
-**Also meets:** N1, N4, N5. **Patterns:** P4. Details: [quarterly focus](../../reference/quarterly-focus.md).
+**Also meets:** N1, N4, N5. **Patterns:** P6. Details: [quarterly focus](../../reference/quarterly-focus.md).
 
 ### F7. Look back and adjust
 
@@ -72,7 +72,7 @@ Not designed yet ([#39](https://github.com/dkoenawan/mycelia/issues/39), [#40](h
 
 **What it can do:** keep a project's notes, areas and progress together.
 
-Today it is a hand-written note that agents write progress to, and that links to its captured notes. Linking it to areas is planned ([#29](https://github.com/dkoenawan/mycelia/issues/29)). No journey is designed yet. **Also meets:** N1.
+Today it is a hand-written note that agents write progress to, and that links to its captured notes. Linking it to areas is planned ([#29](https://github.com/dkoenawan/mycelia/issues/29)). No journey is designed yet. **Also meets:** N1. **Patterns:** P1, P2.
 
 ### F4. Find what a project lacks
 
@@ -86,7 +86,7 @@ Not designed yet ([#27](https://github.com/dkoenawan/mycelia/issues/27)). **Also
 
 **What it can do:** gather what is known about one part of life.
 
-Today each area on the operator's list gets a note, which links to its captured notes. Proposing areas is planned ([#33](https://github.com/dkoenawan/mycelia/issues/33)). No journey is designed yet. **Also meets:** N1.
+Today each area on the operator's list gets a note, which links to its captured notes. Proposing areas is planned ([#33](https://github.com/dkoenawan/mycelia/issues/33)). No journey is designed yet. **Also meets:** N1. **Patterns:** P1, P2.
 
 ## Resources
 
@@ -104,13 +104,13 @@ A first information architecture is live ([D11](08-decisions.md)). Whether it is
 | | It must | Also needs |
 |---|---|---|
 | **F1.1** | Take captures from folder or phone (until [D13](08-decisions.md)), oldest first | T1, T8 |
-| **F1.2** | Write one to five one-topic notes that add nothing to the capture | T2, T3, T5 |
+| **F1.2** | Write one to five one-topic notes that add nothing to the capture, each checked by a separate review | T2, T3, T5 |
 | **F1.3** | Fold a fragment into its owning note without changing a line | T5, T6, T7 |
 | **F1.4** | Write all of one capture's changes, or none | T4 |
-| **F1.5** | Turn what it cannot decide into an ask | T4 |
+| **F1.5** | Leave what it cannot decide as an ask in the inbox, and go on | T4 |
 | **F1.6** | Turn the brief a Claude Duet session writes into notes (planned) | T9 |
 
-**Also meets:** N1 to N5. **Patterns:** P1, P2, P3. Details: [the ingest pipeline](../../reference/ingest-pipeline.md).
+**Also meets:** N1 to N6. **Patterns:** P1 to P5. Details: [the ingest pipeline](../../reference/ingest-pipeline.md).
 
 ### F2. Ask the vault
 
@@ -127,7 +127,7 @@ A first information architecture is live ([D11](08-decisions.md)). Whether it is
 | **F2.2** | Read with no write or web tool | T2, T7 |
 | **F2.3** | Refuse an answer that cites a note it could not see | T7 |
 
-**Also meets:** N1, N4, N5. Details: [the vault reader](../../reference/know-reader.md).
+**Also meets:** N1, N4, N5. **Patterns:** P2, P3. Details: [the vault reader](../../reference/know-reader.md).
 
 ### F3. Bring notes up to the standard
 
@@ -144,7 +144,7 @@ A first information architecture is live ([D11](08-decisions.md)). Whether it is
 | **F3.2** | Change old notes only through an editable plan | T2, T4, T5 |
 | **F3.3** | Keep the earlier version, and refuse to break a link | T4 |
 
-**Also meets:** N1, N2, N4, N5. **Patterns:** P1, P2. Details: [migration](../../reference/know-migrate.md).
+**Also meets:** N1, N2, N4, N5. **Patterns:** P2 to P5. Details: [migration](../../reference/know-migrate.md).
 
 ### F10. Correct something once
 
@@ -158,7 +158,7 @@ Today agents write it as a note, by rule. Learning from what the operator trims 
 
 **What it can do:** move finished work out of the way with its history.
 
-Today code archives replaced goals, earlier notes and used captures. Archiving a project with its outcome is not designed yet ([#14](https://github.com/dkoenawan/mycelia/issues/14)). **Also meets:** N1.
+Today code archives replaced goals, earlier notes and used captures. Archiving a project with its outcome is not designed yet ([#14](https://github.com/dkoenawan/mycelia/issues/14)). **Also meets:** N1. **Patterns:** P1.
 
 ## Estate (proposed)
 
@@ -183,4 +183,4 @@ Today code archives replaced goals, earlier notes and used captures. Archiving a
 
 **What it can do:** see what ran, and hear when a job fails.
 
-Today there is a hand-kept registry and a daily note. The health check and digest are on the [roadmap](../../../README.md#roadmap), not designed yet. **Also meets:** N1, N5. **Patterns:** P5.
+Today there is a hand-kept registry and a daily note. The health check and digest are on the [roadmap](../../../README.md#roadmap), not designed yet. **Also meets:** N1, N5, N6.

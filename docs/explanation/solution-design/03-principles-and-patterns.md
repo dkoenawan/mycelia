@@ -8,7 +8,6 @@
 |---|---|---|
 | Less work for the operator | The one rule: information comes to them | Anything kept up by hand |
 | Structure comes first | It is decided before a feature relies on it ([D17](08-decisions.md)) | A capture channel with its own filing rules |
-| PARA is the frame | What is kept is a project, area, resource or archived. Inbox, goals and daily notes sit beside ([D18](08-decisions.md)) | Filing by source or by tool |
 | A gate licenses autonomy | Work lands alone only if a check proves it | Unchecked unattended writes |
 | Work writes back | Progress goes into the project or area note, a lesson into resources ([D3](08-decisions.md)) | A correction made twice |
 | Failures are pushed | Problems arrive where the operator looks | A log nobody reads |
@@ -17,10 +16,13 @@
 
 ## Patterns
 
-| | Pattern | Here |
-|---|---|---|
-| **P1** | All or nothing | Journal the writes, check, roll back on failure |
-| **P2** | Write, then a separate review | A second call reviews each note |
-| **P3** | Ask in the inbox | The operator's choices wait as notes, and the run goes on |
-| **P4** | Draft, then confirm | Goals and focus count once confirmed |
-| **P5** | One unit per run | A job takes the next item by a fixed rule, records it in a ledger, and undoes and records a failure |
+**These known ideas shape the second brain.** None of them picks a tool.
+
+| | Pattern | The idea | Here |
+|---|---|---|---|
+| **P1** | [PARA](https://fortelabs.com/blog/para/) | File by use: projects, areas, resources, archives | The frame for everything kept. Inbox, goals and daily notes sit beside it ([D18](08-decisions.md)) |
+| **P2** | Knowledge graph | Notes are points and links are lines, as in Obsidian's graph | Notes link inside a branch, and more sparingly between branches. Agents read one step at a time |
+| **P3** | Information architecture | One planned structure decides where knowledge sits and how it is found | **Open.** The first version is a tree: one parent per note, and a hub page per branch ([D11](08-decisions.md)) |
+| **P4** | Atomic notes (proposed) | One note holds one topic | Each topic has one owning note |
+| **P5** | [Diátaxis](https://diataxis.fr) (proposed) | Tutorial, how-to, reference and explanation stay apart | Each resource note has one type |
+| **P6** | Mandala Chart (proposed) | One goal in the centre, with pillars and actions around it | Each main goal of the year |

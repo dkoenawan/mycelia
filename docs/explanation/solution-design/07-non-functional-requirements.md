@@ -9,3 +9,4 @@ How well the capabilities must work.
 | **N3** | Take at most 10 captures in a run, and start none after 40 minutes | F1 |
 | **N4** | Run on the Claude subscription, with web research off unless switched on | F1 to F7 |
 | **N5** | Roll back a failed capture or note rebuild and carry on, and bring a broken scheduled job to the inbox within a day (proposed) | F1 to F7, F13 |
+| **N6** | Take the next item by a fixed rule, and record each result in a ledger, failures too | F1, F13 |
