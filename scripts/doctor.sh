@@ -149,16 +149,16 @@ else
 fi
 
 # --- 6a. node resolves and is new enough (ADR-0007) ---------------------
-# Needed by TypeScript runners such as `task ingest-inbox`. Skipped under --ci,
+# Needed by the `mycelia` command and every TypeScript runner. Skipped under --ci,
 # like the claude check: the release smoke test runs on a bare runner.
 
 NODE_VERSION_CHECK="const [a,b]=process.versions.node.split('.').map(Number);process.exit(a>22||(a===22&&b>=18)?0:1)"
 if [[ "$CI_MODE" -eq 1 ]]; then
   note "skipped node check (--ci: TypeScript gates run in ci.yml, not the release smoke test)"
 elif command -v node &>/dev/null && node -e "$NODE_VERSION_CHECK" &>/dev/null; then
-  pass "node resolves and is >= 22.18 ($(node --version), needed by task ingest-inbox)"
+  pass "node resolves and is >= 22.18 ($(node --version), needed by the mycelia command)"
 else
-  fail "node missing or older than 22.18 (needed by task ingest-inbox) — install Node LTS"
+  fail "node missing or older than 22.18 (needed by the mycelia command) — install Node LTS"
 fi
 
 # --- 6b. Node dependencies installed and matching package-lock.json -------
@@ -192,6 +192,19 @@ PYEOF
   fi
 else
   note "skipped commits:false check — needs python3+PyYAML (optional, not a hard dependency)"
+fi
+
+# --- 7a. a registered Notion pull needs a registered drafting job --------
+# The pull only saves captures (docs/reference/capture.md). Without the drafting job they wait
+# in 00-inbox/capture/ for good, while the pull still reports success.
+
+ESTATE_SCRIPTS="$(grep -E '^[[:space:]]*(- )?script:' "$ESTATE")"
+if grep -q 'notion:pull' <<<"$ESTATE_SCRIPTS"; then
+  if grep -qE 'capture draft|ingest-inbox' <<<"$ESTATE_SCRIPTS"; then
+    pass "the registry has a drafting job for what the Notion pull saves"
+  else
+    fail "the registry has a Notion pull but no drafting job, so its captures are never drafted — schedule and register 'mycelia capture draft' (see the capture-draft job in control/estate.example.yaml)"
+  fi
 fi
 
 # --- 8. framework self-check: every version bump shipped its UPGRADE doc -

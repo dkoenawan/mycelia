@@ -84,12 +84,12 @@ async function reuse(deps: SetupDeps, cfg: ConnectorConfig): Promise<number> {
     ok = await prov.inboxAccessible(cfg.data_source_id);
   } catch (e) {
     if (e instanceof SourceAuthRejected) {
-      throw new SetupStop(`Notion rejected the key stored in ${deps.config.path}. To start over, delete \`${deps.config.path}\` and run setup again. Nothing was created.`);
+      throw new SetupStop(`Notion rejected the key stored in ${deps.config.path}. Put the integration's current secret in api_key in that file. Nothing was created.`);
     }
     throw e;
   }
   if (!ok) {
-    throw new SetupStop(`the source inbox in ${deps.config.path} (database ${cfg.database_id}) is no longer accessible: it was deleted or unshared. To start over, delete \`${deps.config.path}\` and run setup again. Nothing was created.`);
+    throw new SetupStop(`the source inbox in ${deps.config.path} (database ${cfg.database_id}) is no longer accessible: it was deleted or unshared. Restore it from Notion's trash, or share it with the integration again. To start over with a new, empty inbox, delete \`${deps.config.path}\` and run setup again. Nothing was created.`);
   }
   if (!cfg.instructions_page_id) {
     await deps.config.write({ ...cfg, instructions_page_id: await prov.createInstructionsRow(cfg.data_source_id, cfg.status_property) });

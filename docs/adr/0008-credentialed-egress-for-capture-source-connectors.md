@@ -6,6 +6,8 @@ status: accepted
 deciders: [operator]
 ---
 
+> **Amended 2026-12-24 (#90):** the second capture source arrived. The shared interface is the capture core, `src/capture`, which this connector now uses. The rules for the key and for egress stand. See D21 in the [decisions](../explanation/solution-design/08-decisions.md).
+
 ## Context
 
 ADR-0006 contains the inbox ingester by giving its agent no egress at all. The agent

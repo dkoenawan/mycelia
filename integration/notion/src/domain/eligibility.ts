@@ -5,24 +5,16 @@ import { isStopped, lastWasPullFailure } from "./lifecycle.ts";
 
 export const MAX_ITEMS_PER_RUN = 10;
 
-export interface Pending {
-  id: string;
-  capture: string;
-}
-
 export interface SelectionInput {
   /** Rows whose status isn't Ingested. */
   rows: readonly SourceRow[];
   instructionsId: string | null;
   isPulled: (id: string) => boolean;
   events: (id: string) => ItemEvent[];
-  /** Pulled items still waiting for ingestion, oldest pull first. */
-  pending: readonly Pending[];
   cap?: number;
 }
 
 export interface Selection {
-  pending: Pending[];
   rows: SourceRow[];
   /** Stopped rows the operator set back to New, among the selected rows (REQ-019). */
   resumed: string[];
@@ -45,13 +37,11 @@ export function isEligible(row: SourceRow, events: readonly ItemEvent[]): boolea
 
 export function selectWork(input: SelectionInput): Selection {
   const cap = input.cap ?? MAX_ITEMS_PER_RUN;
-  const pending = input.pending.slice(0, cap);
   const eligible = input.rows
     .filter((r) => r.id !== input.instructionsId && !input.isPulled(r.id) && isEligible(r, input.events(r.id)))
     .sort(byCreation);
-  const rows = eligible.slice(0, Math.max(0, cap - pending.length));
+  const rows = eligible.slice(0, cap);
   return {
-    pending,
     rows,
     resumed: rows.filter((r) => isStopped(input.events(r.id))).map((r) => r.id),
     deferred: eligible.length - rows.length,

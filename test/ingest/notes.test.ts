@@ -495,7 +495,7 @@ test("a hard kill between notes: the next run rolls the first note back and inge
     assert.equal(exit, EXIT.ok);
     assert.equal(existsSync(path.join(v.root, "30-resources/baking/first.md")), false);
     const outcomes = Ledger.readAll(path.join(v.root, LEDGER_REL)).flatMap((r) => (r.event === "item" ? [r.outcome] : []));
-    assert.deepEqual(outcomes, ["recovered", "ingested"]);
+    assert.deepEqual(outcomes, ["recovered", "drafted"]);
   } finally { v.done(); }
 });
 

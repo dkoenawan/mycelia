@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { ItemEvent } from "../../src/domain/capture.ts";
-import { STOPPED_REASON, holdCause, isStopped, lastStatusWritten, lastWasPullFailure, nextStatus, stopsNow, strikes } from "../../src/domain/lifecycle.ts";
+import { SAVED_REASON, STOPPED_REASON, holdCause, isStopped, lastWasPullFailure, nextStatus, outcomeToRecord, stopsNow, strikes } from "../../src/domain/lifecycle.ts";
 
 const ev = (outcome: ItemEvent["outcome"], extra: Partial<ItemEvent> = {}): ItemEvent => ({ id: "r1", run: "2026-10-12T06:00:00Z", capture: "c.md", outcome, ...extra });
 const pullFail = (): ItemEvent => ev("failed", { reason: "read failed", strike: true });
@@ -36,6 +36,8 @@ test("a success or a check failure breaks the strike run; synced is transparent"
 
 test("nextStatus maps outcomes to Status and Reason (REQ-015..018)", () => {
   assert.deepEqual(nextStatus(ev("ingested")), { status: "Ingested", reason: "" });
+  assert.deepEqual(nextStatus(ev("saved")), { status: "New", reason: SAVED_REASON });
+  assert.deepEqual(nextStatus(ev("dropped", { reason: "known already" })), { status: "Ingested", reason: "dropped in review: known already" });
   assert.deepEqual(nextStatus(ev("synced")), { status: "Ingested", reason: "" });
   assert.deepEqual(nextStatus(ev("held", { reason: "no-fit", ask: "00-inbox/2026-10-12-ingest-x.md" })), { status: "Failed", reason: "held: no area or project fitted; see ask 2026-10-12-ingest-x.md" });
   assert.deepEqual(nextStatus(ev("failed", { reason: "fault" })), { status: "Failed", reason: "fault" });
@@ -44,8 +46,20 @@ test("nextStatus maps outcomes to Status and Reason (REQ-015..018)", () => {
   assert.equal(holdCause("something-new"), "something-new");
 });
 
-test("lastStatusWritten skips records that write nothing", () => {
-  assert.equal(lastStatusWritten([]), null);
-  assert.equal(lastStatusWritten([ev("held", { reason: "no-fit" }), ev("resumed")]), "Failed");
-  assert.equal(lastStatusWritten([ev("held"), ev("synced")]), "Ingested");
+test("what became of a saved row is written back whenever Notion says something else (#97)", () => {
+  const New = { status: "New" as const, reason: SAVED_REASON };
+  assert.equal(outcomeToRecord({ state: "open" }, New), null);
+  assert.equal(outcomeToRecord({ state: "open" }, { ...New, status: "" }), null);
+  assert.deepEqual(outcomeToRecord({ state: "landed" }, New), { outcome: "ingested" });
+  const stuck = { state: "stuck" as const, reason: "no area or project fitted", ask: "00-inbox/x.md" };
+  const held = { outcome: "held", reason: stuck.reason, ask: stuck.ask };
+  const shown = { status: "Failed" as const, reason: `held: ${stuck.reason}; see ask x.md` };
+  assert.equal(outcomeToRecord(stuck, shown), null);
+  // The last write never arrived, or someone changed the Status by hand.
+  assert.deepEqual(outcomeToRecord(stuck, New), held);
+  assert.deepEqual(outcomeToRecord(stuck, { ...shown, status: "New" }), held);
+  assert.deepEqual(outcomeToRecord({ state: "open" }, shown), { outcome: "saved" });
+  // A long reason is cut in Notion.
+  assert.equal(outcomeToRecord(stuck, { ...shown, reason: `${shown.reason.slice(0, 20)}…` }), null);
+  assert.equal(outcomeToRecord(null, New)?.outcome, "held");
 });

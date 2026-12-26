@@ -75,7 +75,7 @@ export function rowHint(page: NotionPage): string | null {
 }
 
 export function toRow(page: NotionPage, form: StatusForm): SourceRow {
-  return { id: page.id, title: rowTitle(page), status: rowStatus(page, form), createdTime: page.created_time };
+  return { id: page.id, title: rowTitle(page), status: rowStatus(page, form), reason: plainText(prop(page, PROP.reason)?.["rich_text"]).trim(), createdTime: page.created_time };
 }
 
 export interface InboxRef {

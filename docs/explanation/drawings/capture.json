@@ -1,0 +1,170 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "How capture works",
+    "locale": "en",
+    "output": "capture.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "components": [
+    {
+      "id": "cp",
+      "type": "frontend",
+      "label": "Claude project",
+      "icon": "none",
+      "pos": [
+        30,
+        50
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "talk and research"
+    },
+    {
+      "id": "no",
+      "type": "external",
+      "label": "Notion pull",
+      "icon": "none",
+      "pos": [
+        30,
+        190
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "until retired"
+    },
+    {
+      "id": "te",
+      "type": "external",
+      "label": "Terminal",
+      "icon": "none",
+      "pos": [
+        30,
+        330
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "or a dropped file"
+    },
+    {
+      "id": "co",
+      "type": "backend",
+      "label": "Capture core",
+      "icon": "none",
+      "pos": [
+        340,
+        190
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "one set of rules"
+    },
+    {
+      "id": "dr",
+      "type": "backend",
+      "label": "Drafting job",
+      "icon": "none",
+      "pos": [
+        650,
+        190
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "every 15 minutes"
+    },
+    {
+      "id": "rv",
+      "type": "frontend",
+      "label": "Operator reviews",
+      "icon": "none",
+      "pos": [
+        650,
+        50
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "approve, change, drop"
+    },
+    {
+      "id": "nt",
+      "type": "backend",
+      "label": "Notes",
+      "icon": "none",
+      "pos": [
+        960,
+        50
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "linked and filed"
+    }
+  ],
+  "connections": [
+    {
+      "id": "e0",
+      "from": "cp",
+      "to": "co",
+      "fromSide": "right",
+      "toSide": "top",
+      "label": "saves"
+    },
+    {
+      "id": "e1",
+      "from": "no",
+      "to": "co",
+      "fromSide": "right",
+      "toSide": "left",
+      "label": "saves"
+    },
+    {
+      "id": "e2",
+      "from": "te",
+      "to": "co",
+      "fromSide": "right",
+      "toSide": "bottom",
+      "label": "saves"
+    },
+    {
+      "id": "e3",
+      "from": "co",
+      "to": "dr",
+      "fromSide": "right",
+      "toSide": "left",
+      "label": "captures"
+    },
+    {
+      "id": "e4",
+      "from": "dr",
+      "to": "rv",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "drafts"
+    },
+    {
+      "id": "e5",
+      "from": "rv",
+      "to": "nt",
+      "fromSide": "right",
+      "toSide": "left",
+      "label": "approved"
+    }
+  ]
+}

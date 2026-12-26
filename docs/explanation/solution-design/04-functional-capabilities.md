@@ -96,23 +96,24 @@ A first information architecture is live ([D11](08-decisions.md)). Whether it is
 
 ### F1. Capture something as notes
 
-**What it can do:** turn text, a link or a phone capture into filed, linked notes.
+**What it can do:** turn something said, read or researched into filed, linked notes, once the operator approves them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="drawings/04-capture-something-as-notes-dark.svg">
-  <img alt="Capture, plan, draft and review, then file the note or raise an ask." src="drawings/04-capture-something-as-notes-light.svg">
+  <img alt="Capture, plan, draft and check, then the operator reviews. Only what they approve is filed and linked." src="drawings/04-capture-something-as-notes-light.svg">
 </picture>
 
 | | It must | Also needs |
 |---|---|---|
-| **F1.1** | Take captures from folder or phone (until [D13](08-decisions.md)), oldest first | T1, T8 |
+| **F1.1** | Take captures from a Claude project, the terminal, the folder or, until it is retired, Notion, oldest first | T1, T8, T9, T19 |
 | **F1.2** | Write one to five one-topic notes that add nothing to the capture, each checked by a separate review | T2, T3, T5 |
 | **F1.3** | Fold a fragment into its owning note without changing a line | T5, T6, T7 |
 | **F1.4** | Write all of one capture's changes, or none | T4 |
 | **F1.5** | Leave what it cannot decide as an ask in the inbox, and go on | T4 |
-| **F1.6** | Turn the brief a Claude Duet session writes into notes (planned) | T9 |
+| **F1.6** | File nothing until the operator approves that exact draft. They can also change or drop it ([D22](08-decisions.md)) | T4, T19 |
+| **F1.7** | Keep the operator's own words apart from what research found | T9 |
 
-**Also meets:** N1 to N6. **Patterns:** P1 to P5. Details: [the ingest pipeline](../../reference/ingest-pipeline.md).
+**Also meets:** N1 to N6. **Patterns:** P1 to P5. Details: [how capture works](../capture.md) and [the ingest pipeline](../../reference/ingest-pipeline.md).
 
 ### F2. Ask the vault
 

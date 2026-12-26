@@ -15,6 +15,9 @@ Commands run from the root of the vault checkout.
 A job that isn't in the estate registry is invisible, so you add the cron entry and the
 registry entry together.
 
+The pull only saves captures. If you haven't yet, also schedule the
+[drafting job](capture-from-a-claude-project.md#2-schedule-the-drafting-job).
+
 1. **Check the pull can run.**
 
    ```bash
@@ -36,19 +39,18 @@ registry entry together.
    0 7,13,19 * * * cd <vault checkout> && task notion:pull >> <log dir>/notion-pull.log 2>&1
    ```
 
-   Claude Code must be logged in for the user the crontab belongs to.
 
 4. **Register the job** in `control/estate.local.yaml`. Copy the `notion-pull` entry
    from `control/estate.example.yaml` and adjust it:
 
    ```yaml
    - id: notion-pull
-     description: Pull the Notion capture inbox into 00-inbox/capture/ and ingest it, up to 10 items per run.
+     description: Save new rows of the Notion capture inbox as captures, up to 10 a run, and write back what became of earlier ones.
      repo: ${repos}/<vault checkout>
      script: "task -d ${repos}/<vault checkout> notion:pull"
      schedule: "0 7,13,19 * * *"          # exactly the crontab expression
      ledger: .state/notion-pull/ledger.jsonl
-     gate: "built-in per-item check; task notion:pull:preflight checks readiness"
+     gate: "none needed: it files no notes; task notion:pull:preflight checks readiness"
      commits: false
      branch: null
      log: ${logs}/notion-pull.log
@@ -73,7 +75,7 @@ registry entry together.
    task doctor
    ```
 
-   The registry checks pass, and check 9 reports `control/notion.local.yaml` as
+   The registry checks pass, and one line reports `control/notion.local.yaml` as
    gitignored, mode 600 and parsing. After the first scheduled run, the log shows the
    run and, if any row was processed, today's note in `daily/` has a *Phone capture*
    block.
@@ -82,9 +84,9 @@ To stop the job, remove the crontab line and the registry entry in the same chan
 
 ## Reconnect after the inbox is deleted or unshared
 
-**Symptom:** `task notion:pull:preflight` or a pull exits 2 with *the source inbox
+**Symptom:** `task notion:pull:preflight` or a pull fails with *the source inbox
 (database …) isn't accessible: it was deleted, or unshared from the integration*. Setup
-says the same.
+says something similar.
 
 Work out which it is in Notion, then follow the matching case.
 
@@ -121,7 +123,7 @@ Nothing else changes. The config, the ledger and every row's status are as they 
 3. Run `task notion:pull:preflight`.
 
 The ledger (`.state/notion-pull/ledger.jsonl`) can stay, because it's keyed by row ID and
-the new inbox's rows have new IDs. Captures already ingested stay in the vault. Rows the
+the new inbox's rows have new IDs. Captures already saved stay in the vault. Rows the
 old inbox held that were never pulled are lost with it, so add them again in the new
 inbox.
 
@@ -133,7 +135,7 @@ setup create a new inbox.
 
 1. **Regenerate the secret** on the integration's page in Notion (**Settings**,
    **Connections**, **Develop or manage integrations**, then your integration). The old
-   secret stops working at once. Any pull that runs before step 2 exits 2 with *Notion
+   secret stops working at once. Any pull that runs before step 2 fails with *Notion
    rejected the API key*, and changes nothing.
 2. **Replace `api_key`** in `control/notion.local.yaml` using an editor:
 
@@ -156,7 +158,7 @@ setup create a new inbox.
    task doctor
    ```
 
-   The preflight exits 0, and doctor check 9 passes.
+   The preflight exits 0, and doctor's line on `control/notion.local.yaml` passes.
 
 ## Retry a Failed row
 
@@ -165,11 +167,11 @@ the [reasons table](../reference/notion-capture/connector.md#statuses) for every
 
 | Reason starts with | What to do |
 |---|---|
-| `couldn't read the row`, `couldn't convert the row`, `couldn't write the capture item` | Nothing. The next pull retries it automatically. If it fails three runs in a row, it stops: see the next row of this table |
-| `stopped: set Status to New to retry` | Fix the cause if you can. The ask in `00-inbox/` (`…-notion-stopped-…`) shows the last reason. For example, remove content the connector can't read. Then set the row's **Status** to **New** in Notion. The next pull retries it with its failure count reset. Delete the ask once the row is Ingested |
-| `held: …; see ask <file>` | Open that ask in `00-inbox/` and do what it says. Typically you add an `[[area-or-project]]` link to the capture item in `00-inbox/capture/`, or create the area it needs and delete the ask. Then run `task ingest-inbox`, or let the scheduled ingester run. The next pull sets the row to **Ingested** and clears Reason. Changing Status in Notion does nothing here |
-| `a capture item named … already exists` | A file with that name is already in `00-inbox/capture/`, and it isn't this row's. Move or remove it. The next pull retries the row |
-| anything else | The capture item failed the ingester's check and was rolled back. The next pull retries it. After three check failures the ingester holds it, and the Reason changes to `held: …` |
+| `couldn't read the row`, `couldn't convert the row`, `couldn't save the capture` | Nothing. The next pull retries it automatically. If it fails three runs in a row, it stops: see the next row of this table |
+| `stopped: set Status to New to retry` | Fix the cause if you can. The ask in `00-inbox/` (`…-notion-stopped-…`) shows the last reason. For example, remove content the connector can't read. Then set the row's **Status** to **New** in Notion. The next pull retries it with its failure count reset. Delete the ask once the row is saved |
+| `held: …; see ask <file>` | Open that ask in `00-inbox/` and do what it says, or revise or drop the capture ([commands](../reference/capture.md#commands)). A capture you revise is drafted again for your review. Changing Status in Notion does nothing here |
+| `held: its capture is no longer in the capture folder` | The file was removed by hand, so there is no ask. Add the content as a new row, and delete this one |
+| `saved in Mycelia, waiting for your review` | Nothing is wrong, and the row is still New. Review the draft |
 
 To see the full history of one row, search the ledger for its ID as Notion writes it,
 with dashes. That's the `source_id` in the capture item's frontmatter. The capture item's
@@ -216,10 +218,10 @@ that isn't your daily vault, such as the framework-development clone.
    task notion:pull
    ```
 
-A real pull runs the ingester's agent, so it uses Claude Code and your model quota. It
-writes real, gitignored vault content into that checkout: capture items, resource notes,
-archived originals, asks, daily-note blocks, and both ledgers under `.state/`. Clean
-these up afterwards, and delete the test inbox in Notion.
+A pull writes real, gitignored vault content into that checkout: capture items, asks,
+daily-note blocks and its ledger under `.state/`. Drafting them uses Claude Code and your
+model quota, and adds drafts and the ingester's ledger. Clean these up afterwards, and
+delete the test inbox in Notion.
 
 **Run the live API spike.** `integration/notion/test/live/spike.live.ts` checks the
 connector's assumptions about the Notion API against the test workspace. It creates

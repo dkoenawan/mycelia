@@ -36,10 +36,18 @@ function unsupportedDetail(name: string): string {
   return ext ? `${ext.toUpperCase()} captures aren't supported yet` : "files without a .md or .txt extension aren't supported yet";
 }
 
+export class CaptureFolderMissing extends Error {
+  override name = "CaptureFolderMissing";
+}
+
 export async function listCapture(root: string): Promise<CaptureItem[]> {
   const dir = path.join(root, CAPTURE_DIR);
   const items: CaptureItem[] = [];
-  for (const e of await readdir(dir, { withFileTypes: true })) {
+  const entries = await readdir(dir, { withFileTypes: true }).catch((e: unknown) => {
+    if ((e as NodeJS.ErrnoException).code !== "ENOENT") throw e;
+    throw new CaptureFolderMissing(`${CAPTURE_DIR}/ is missing. Restore it from the framework (git checkout -- ${CAPTURE_DIR}), then retry. Nothing was changed.`);
+  });
+  for (const e of entries) {
     if (e.name === "README.md" || e.name.startsWith(".")) continue;
     if (e.isDirectory()) continue;
     const rel = `${CAPTURE_DIR}/${e.name}`;

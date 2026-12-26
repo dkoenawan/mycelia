@@ -35,8 +35,8 @@ diverged; sort that out first.
 
 `apply` takes the ingester's lock, so it refuses to start while a capture run is in progress.
 It can't stop a run from starting between your steps, so pause the schedules: find every job in
-`control/estate.local.yaml` that runs `ingest-inbox` or `notion:pull` (the Notion pull runs the
-ingester too), then `crontab -e` and put a `#` in front of each of their lines. Note the lines
+`control/estate.local.yaml` that runs `capture draft` or `ingest-inbox`
+(the Notion pull only saves captures, so it can stay), then `crontab -e` and put a `#` in front of each of their lines. Note the lines
 you changed, you put them back in step 9.
 
 Good: `crontab -l` shows those lines commented out. If a run is in progress, wait for it to end.

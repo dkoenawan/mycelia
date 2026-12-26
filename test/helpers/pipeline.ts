@@ -37,7 +37,7 @@ export async function makeContext(root: string, responder: FakeResponder, extra:
   const fake = new FakeProvider(responder);
   const logs: string[] = [];
   return {
-    root, run: "2026-10-01T06:00:00Z", runDate: "2026-10-01", vault,
+    review: null, root, run: "2026-10-01T06:00:00Z", runDate: "2026-10-01", vault,
     targets: await FlatTargetIndex.load(root, vault), asks: await scanAsks(root),
     ledger: new Ledger(path.join(stateDir, "ledger.jsonl")), journal: new Journal(root, stateDir),
     provider: fake, env: { MYCELIA_INGEST_ALLOW_PRIVATE: "1" }, log: (m) => { logs.push(m); },

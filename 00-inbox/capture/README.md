@@ -1,24 +1,25 @@
 ---
 name: capture-readme
-description: What the capture folder is for — material dropped here is ingested daily into linked 30-resources/ notes
+description: What the capture folder is for — material here is drafted into 30-resources/ notes for the operator's review
 type: reference
 created: 2026-10-04
-updated: 2026-10-04
+updated: 2026-12-24
 ---
 
 Drop anything you want to keep and come back to here: pasted text, a note, or just a
 link. You don't need to paste the article; the ingester fetches a link's content itself.
 
-**What happens next.** Once a day, `task ingest-inbox` takes the items in this folder,
-oldest first, up to 10 a run. Each one becomes a note in `30-resources/` with a summary
-and key takeaways, linked to the areas and projects it serves, and the original moves to
-`40-archive/capture/`.
+**What happens next.** The scheduled `mycelia capture draft` takes the items in this folder,
+oldest first, up to 10 a run, and drafts notes from each. Nothing is filed yet: the drafts are
+listed in `00-inbox/captures-to-review.md`. When you approve one, in your Claude project or with
+`mycelia capture decide`, its notes go to `30-resources/`, linked to the areas and projects they
+serve, and the original moves to `40-archive/capture/`.
 
 **Choosing where it goes.** Add an `[[area-or-project]]` link to the item and it's placed
 there. Otherwise the ingester picks from your existing `20-areas/` and `10-projects/`
 notes.
 
-**When an item can't be placed** (nothing fits, a link can't be fetched, the file type
+**When an item can't be drafted** (nothing fits, a link can't be fetched, the file type
 isn't supported), it stays here unchanged and the ingester raises one ask about it in
 `00-inbox/`. Decisions and asks never live in this folder, and nothing else in
 `00-inbox/` is ever ingested.

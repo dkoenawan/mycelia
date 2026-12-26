@@ -22,7 +22,7 @@
     },
     "repository": {
       "url": "https://github.com/dkoenawan/mycelia",
-      "revision": "efaddbb6508457852560decd50c6be8f02dbab4d"
+      "revision": "3e35fa7458519ebfb827bee72b2eefc9270960b6"
     }
   },
   "components": [
@@ -67,13 +67,13 @@
       "icon": "none",
       "pos": [
         30,
-        430
+        560
       ],
       "size": [
         180,
         56
       ],
-      "sublabel": "T12, setup and runs",
+      "sublabel": "T12, setup",
       "sources": [
         {
           "path": "Taskfile.yml"
@@ -130,7 +130,7 @@
       "icon": "none",
       "pos": [
         310,
-        430
+        560
       ],
       "size": [
         180,
@@ -207,11 +207,51 @@
       "icon": "none",
       "pos": [
         600,
+        560
+      ],
+      "size": [
+        180,
+        56
+      ]
+    },
+    {
+      "id": "cap",
+      "type": "backend",
+      "label": "Capture core",
+      "icon": "none",
+      "pos": [
+        310,
         430
       ],
       "size": [
         180,
         56
+      ],
+      "sublabel": "T19",
+      "sources": [
+        {
+          "path": "src/capture/core.ts"
+        }
+      ]
+    },
+    {
+      "id": "pl",
+      "type": "backend",
+      "label": "Mycelia plugin",
+      "icon": "none",
+      "pos": [
+        30,
+        430
+      ],
+      "size": [
+        180,
+        56
+      ],
+      "sublabel": "T9",
+      "sources": [
+        {
+          "path": "plugin/skills/capture/SKILL.md"
+        }
       ]
     }
   ],
@@ -222,14 +262,6 @@
       "to": "cmd",
       "fromSide": "top",
       "toSide": "bottom",
-      "label": "runs"
-    },
-    {
-      "id": "e1",
-      "from": "op",
-      "to": "tf",
-      "fromSide": "bottom",
-      "toSide": "top",
       "label": "runs"
     },
     {
@@ -253,27 +285,6 @@
       "fromSide": "bottom",
       "toSide": "top",
       "label": "use each other"
-    },
-    {
-      "id": "e5",
-      "from": "tf",
-      "to": "ing",
-      "fromSide": "right",
-      "toSide": "left"
-    },
-    {
-      "id": "e6",
-      "from": "tf",
-      "to": "no",
-      "fromSide": "right",
-      "toSide": "left"
-    },
-    {
-      "id": "e7",
-      "from": "no",
-      "to": "ing",
-      "fromSide": "top",
-      "toSide": "bottom"
     },
     {
       "id": "e8",
@@ -317,6 +328,44 @@
       "to": "nt",
       "fromSide": "right",
       "toSide": "left"
+    },
+    {
+      "id": "e1",
+      "from": "op",
+      "to": "pl",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "talks"
+    },
+    {
+      "id": "e5",
+      "from": "pl",
+      "to": "cap",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e7",
+      "from": "no",
+      "to": "cap",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "saves"
+    },
+    {
+      "id": "e6",
+      "from": "tf",
+      "to": "no",
+      "fromSide": "right",
+      "toSide": "left"
+    },
+    {
+      "id": "e14",
+      "from": "cap",
+      "to": "ing",
+      "fromSide": "top",
+      "toSide": "bottom",
+      "label": "drafts, files"
     }
   ]
 }

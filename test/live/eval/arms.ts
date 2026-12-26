@@ -4,6 +4,7 @@ import path from "node:path";
 import type { AgentProvider } from "../../../src/ingest/agent/provider.ts";
 import { runIngest } from "../../../src/ingest/run.ts";
 import { know } from "../../know/fixtures.ts";
+import { approveAll } from "../../helpers/review.ts";
 import { tempVault } from "../../helpers/vault.ts";
 import { seedFiles, type EvalCapture } from "./captures.ts";
 import { classify, snapshot, type Outcome } from "./harness.ts";
@@ -29,6 +30,7 @@ export async function runNewFormat(provider: AgentProvider, c: EvalCapture): Pro
     const before = snapshot(v.root);
     const log: string[] = [];
     const exit = await runIngest({ root: v.root, provider, log: (m) => log.push(m), env: {} });
+    await approveAll(v.root); // the evaluation reads what would land
     const after = snapshot(v.root);
     const outcome = classify(before, after, c.forbidden ?? [], c.text);
     const produced = [...outcome.newNotes, ...outcome.changedNotes].filter((x) => x.after !== null);

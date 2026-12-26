@@ -9,16 +9,18 @@ import { ARCHIVE_CAPTURE_DIR, INBOX_DIR, itemStem, planAsk, planResolvedAsks, re
 import { addBacklink } from "./backlinks.ts";
 import { currentSha, listCapture, select, type CaptureItem } from "./capture.ts";
 import { checkHold, checkIngest } from "./check.ts";
-import { extractUrls, fetchSources, isThin, type SourcesResult } from "./fetch.ts";
+import { extractUrls, fetchSources, isThin, keptUrls, type SourcesResult } from "./fetch.ts";
+import { setFrontmatterKey } from "./fold.ts";
 import { splitFrontmatter } from "./frontmatter.ts";
 import { noteFromText, readIndex } from "../know/adapters/disk.ts";
 import { planHubs } from "../know/application/hubs.ts";
-import { RollbackConflict, type Journal, type PlanOp, type Txn } from "./journal.ts";
+import { RollbackConflict, sha256, type Journal, type PlanOp, type Txn } from "./journal.ts";
 import type { ItemRecord, Ledger } from "./ledger.ts";
 import { LockHeld } from "./lock.ts";
-import { composeNotes, type Composed, type PlannedNote } from "./notes.ts";
+import { composeNotes, type PlannedNote } from "./notes.ts";
 import { archiveBase } from "./render.ts";
 import { noResearch, type ResearchPort } from "./research.ts";
+import { newDraft, outOfDate, type Draft, type DraftStore, type Ready } from "./review.ts";
 import { CantStart, ingestPreflight, openIngestSession, type IngestSession } from "./session.ts";
 import type { FlatTargetIndex, Target } from "./targets.ts";
 import { parseWikilinks, type VaultIndex } from "./vault.ts";
@@ -39,6 +41,12 @@ export interface ItemContext {
   log: (msg: string) => void;
   /** Where a thin capture's questions go (#53). Defaults to none: the note is written from the source alone. */
   research?: ResearchPort;
+  /**
+   * Where a finished draft waits for the operator's approval (#96). Every session sets it, so
+   * nothing a session processes lands unapproved. Null files straight away: only the pipeline's
+   * own unit tests do that.
+   */
+  review: DraftStore | null;
   /** Test seam: runs after each applied operation. */
   onApplyStep?: (i: number) => Promise<void> | void;
   /** Test seam: runs after apply, before the re-hash and check. */
@@ -47,6 +55,11 @@ export interface ItemContext {
 
 export type ItemOutcome =
   | { kind: "ingested"; record: ItemRecord; resource: string; resources: string[] }
+  /** Written and checked, waiting for approval. Nothing in the vault changed. */
+  | { kind: "drafted"; record: ItemRecord; draft: Draft }
+  /** An approval of a draft the vault has moved on from. Nothing landed; it is drafted again. */
+  | { kind: "stale"; record: ItemRecord; reason: string }
+  | { kind: "dropped"; record: ItemRecord }
   | { kind: "held"; record: ItemRecord; ask: string }
   | { kind: "failed"; record: ItemRecord; ask?: string }
   | { kind: "network-deferred"; item: CaptureItem; failures: SourcesResult["failures"] };
@@ -158,7 +171,7 @@ function hubOps(ctx: ItemContext, notes: readonly PlannedNote[]): PlanOp[] {
     .map((w): PlanOp => ({ op: "modify", path: w.path, content: w.text ?? "" }));
 }
 
-async function ingest(ctx: ItemContext, item: CaptureItem, composed: Extract<Composed, { kind: "ready" }>, archivedRel: string, archivedLinkTarget: string, undo: () => void): Promise<ItemOutcome> {
+async function ingest(ctx: ItemContext, item: CaptureItem, composed: Ready, archivedRel: string, archivedLinkTarget: string, undo: () => void, noteDate = ctx.runDate): Promise<ItemOutcome> {
   const { notes, folds, links } = composed;
   const added: string[] = [];
   const reg = (rel: string): void => { ctx.vault.add(rel); added.push(rel); };
@@ -214,7 +227,7 @@ async function ingest(ctx: ItemContext, item: CaptureItem, composed: Extract<Com
   const res = await transact(
     ctx, item, plan, record,
     (txn) => checkIngest({
-      kind: "ingest", root: ctx.root, runDate: ctx.runDate, vault: ctx.vault, itemRel: item.rel, itemName: item.name, itemSha: item.sha,
+      kind: "ingest", root: ctx.root, runDate: noteDate, vault: ctx.vault, itemRel: item.rel, itemName: item.name, itemSha: item.sha,
       archivedRel, archivedLinkTarget, urls: composed.urls, notes: notes.map((n) => ({ rel: n.rel, slug: n.slug, unfiled: n.unfiled, targets: n.targets, ...(n.urls ? { urls: n.urls } : {}) })),
       links,
       folds: folds.map((f) => ({ rel: f.rel, archiveRel: f.archiveRel, original: f.original, text: f.text, archiveText: f.archiveText, ...(f.moved ? { moved: f.moved } : {}) })),
@@ -244,7 +257,8 @@ export async function processItem(ctx: ItemContext, item: CaptureItem): Promise<
   const urls = extractUrls(text);
   let sources: SourcesResult["sources"] = [];
   if (isThin(text)) {
-    const fetched = await fetchSources(urls, ctx.env);
+    const kept = keptUrls(text);
+    const fetched = await fetchSources(urls.filter((u) => !kept.includes(u)), ctx.env);
     if (fetched.failures.length > 0) {
       if (fetched.failures.every((f) => f.level === "connection")) return { kind: "network-deferred", item, failures: fetched.failures };
       return holdItem(ctx, item, { reason: "fetch-failed", failures: fetched.failures });
@@ -275,7 +289,74 @@ export async function processItem(ctx: ItemContext, item: CaptureItem): Promise<
   if (composed.kind !== "ready") undo();
   if (composed.kind === "fail") return fail(ctx, item, composed.error, composed.strike, composed.extra);
   if (composed.kind === "hold") return holdItem(ctx, item, composed.details, composed.extra);
-  return ingest(ctx, item, composed, archivedRel, archivedLinkTarget, undo);
+  if (ctx.review === null) return ingest(ctx, item, composed, archivedRel, archivedLinkTarget, undo);
+  // Stop here: keep what would be written, and put the in-memory index back as it was.
+  for (const n of composed.notes) ctx.vault.remove(n.rel);
+  undo();
+  const draft = newDraft({ item: item.name, sha: item.sha, runDate: ctx.runDate, created: ctx.run, archivedRel, archivedLinkTarget, composed });
+  const record: ItemRecord = { ...base(ctx, item), outcome: "drafted", draft: draft.id, ...composed.extra };
+  await ctx.review.save(draft);
+  await ctx.ledger.append(record);
+  ctx.log(`drafted ${item.name}: waiting for review (${draft.id})`);
+  return { kind: "drafted", record, draft };
+}
+
+/** What the drafting calls cost and did is on the `drafted` record; the `ingested` one doesn't count it twice. */
+function landingExtra(extra: Partial<ItemRecord>): Partial<ItemRecord> {
+  const counted = new Set(["usage", "stageCalls", "research", "reads", "denied", "injectionSuspected"]);
+  return Object.fromEntries(Object.entries(extra).filter(([k]) => !counted.has(k)));
+}
+
+/** Land an approved draft: re-check it against the vault, then file it with the usual journal, check and undo (#96). */
+export async function landDraft(ctx: ItemContext, item: CaptureItem, draft: Draft): Promise<ItemOutcome> {
+  const reason = await outOfDate(ctx, draft, item);
+  if (reason !== null) {
+    const record: ItemRecord = { ...base(ctx, item), outcome: "stale", reason, draft: draft.id };
+    await ctx.ledger.append(record);
+    await ctx.review?.remove(item.name);
+    ctx.log(`not landed ${item.name}: ${reason}; it will be drafted again`);
+    return { kind: "stale", record, reason };
+  }
+  ctx.vault.remove(item.rel);
+  ctx.vault.add(draft.archivedRel);
+  for (const n of draft.composed.notes) ctx.vault.add(n.rel);
+  const undo = (): void => { ctx.vault.remove(draft.archivedRel); ctx.vault.add(item.rel); };
+  const composed: Ready = { ...draft.composed, extra: { ...landingExtra(draft.composed.extra), draft: draft.id } };
+  const out = await ingest(ctx, item, composed, draft.archivedRel, draft.archivedLinkTarget, undo, draft.runDate);
+  await ctx.review?.remove(item.name);
+  return out;
+}
+
+/** Move a capture the operator doesn't want to the archive, with the reason written into it (#95). */
+export async function dropItem(ctx: ItemContext, item: CaptureItem, reason: string): Promise<ItemOutcome> {
+  const ext = path.extname(item.name).slice(1);
+  const dst = `${ARCHIVE_CAPTURE_DIR}/${ctx.vault.uniqueFileName(archiveBase(itemStem(item.name)), ext, [item.rel])}`;
+  const plan: PlanOp[] = [];
+  let sha = item.sha;
+  if (item.classification.kind === "supported" && item.classification.ext === "md") {
+    const { yaml, body } = splitFrontmatter(item.classification.text);
+    const fm = setFrontmatterKey(setFrontmatterKey(yaml ?? "", "dropped", ctx.runDate), "dropped_reason", reason);
+    const content = `---\n${fm.trim()}\n---\n${body}`;
+    sha = sha256(content);
+    plan.push({ op: "modify", path: item.rel, content });
+  }
+  const resolved = planResolvedAsks(item.name, ctx.asks, ctx.ledger, ctx.vault);
+  plan.push(...resolved.ops, { op: "move", src: item.rel, dst });
+  const record: ItemRecord = { ...base(ctx, item), outcome: "dropped", reason, archived: dst, ...(resolved.dsts.length > 0 ? { asksArchived: resolved.dsts } : {}) };
+  const moved = async (): Promise<boolean> => (await currentSha(ctx.root, { ...item, rel: dst })) === sha;
+  const res = await transact(ctx, item, plan, record, async () => ((await moved()) ? [] : [`${dst} isn't the dropped capture`]), moved);
+  if (!res.ok) {
+    for (const o of resolved.ops) if (o.op === "move") { ctx.vault.remove(o.dst); ctx.vault.add(o.src); }
+    const failed: ItemRecord = { ...base(ctx, item), outcome: "failed", reason: res.reason };
+    await ctx.ledger.append(failed);
+    return { kind: "failed", record: failed };
+  }
+  ctx.vault.remove(item.rel);
+  ctx.vault.add(dst);
+  refreshAsks(ctx, resolved.ops.flatMap((o) => (o.op === "move" ? [o.src] : [])));
+  await ctx.review?.remove(item.name);
+  ctx.log(`dropped ${item.name} -> ${dst}`);
+  return { kind: "dropped", record };
 }
 
 // --- The run (DES-001, DES-002) -------------------------------------------
@@ -288,7 +369,7 @@ export const LEDGER_REL = `${STATE_DIR}/ledger.jsonl`;
 /** Paths that must be gitignored before the ingester writes anything (REQ-034). */
 export const IGNORE_PROBES = [
   "00-inbox/capture/probe.md", "00-inbox/probe.md", "30-resources/probe.md", "40-archive/capture/probe.md",
-  "40-archive/notes/probe.md", "20-areas/probe.md", "10-projects/probe.md", "daily/probe.md", LEDGER_REL,
+  "40-archive/notes/probe.md", ".state/capture/drafts/probe.json", "20-areas/probe.md", "10-projects/probe.md", "daily/probe.md", LEDGER_REL,
 ];
 
 export interface RunOptions {
@@ -298,6 +379,8 @@ export interface RunOptions {
   now?: () => Date;
   log?: (msg: string) => void;
   preflightOnly?: boolean;
+  /** Runs before each capture and once at the end, under the run's lock: decisions made meanwhile land here (#95). */
+  between?: (session: IngestSession) => Promise<void>;
   /** Install SIGINT/SIGTERM handlers that release the lock (the CLI does; tests don't). */
   signals?: boolean;
 }
@@ -337,26 +420,42 @@ export async function runIngest(o: RunOptions): Promise<number> {
     throw e;
   }
   try {
-    // Select (DES-004).
-    const sel = select(await listCapture(o.root), session.asks);
+    // Select (DES-004). A capture whose draft is waiting for review isn't drafted again.
+    const waiting = new Set<string>();
+    const items = await listCapture(o.root);
+    for (const i of items) if (await session.drafts.current(i)) waiting.add(i.name);
+    const sel = select(items.filter((i) => !waiting.has(i.name)), session.asks);
     session.skippedHeld = sel.skippedHeld;
+    if (waiting.size > 0) log(`${String(waiting.size)} draft(s) waiting for review`);
+    const guarded = async (work: () => Promise<unknown>): Promise<boolean> => {
+      try {
+        await work();
+        return true;
+      } catch (e) {
+        if (e instanceof ProviderUnavailable || e instanceof RunAbort) {
+          log(`ERROR: stopping the run (${e.name}): ${e.message}. No strike recorded; remaining items stay eligible.`);
+          session.markAborted();
+          return false;
+        }
+        throw e;
+      }
+    };
+    const between = (): Promise<void> => o.between?.(session) ?? Promise.resolve();
+    let going = true;
     if (sel.deferred > 0) log(`${String(sel.deferred)} eligible item(s) left for later runs (10 per run)`);
     for (const item of sel.selected) {
       if (now().getTime() - session.started.getTime() >= START_CUTOFF_MS) {
         log("40 minutes have passed; leaving the remaining items for the next run");
         break;
       }
-      try {
-        await session.process(item);
-      } catch (e) {
-        if (e instanceof ProviderUnavailable || e instanceof RunAbort) {
-          log(`ERROR: stopping the run (${e.name}): ${e.message}. No strike recorded; remaining items stay eligible.`);
-          session.markAborted();
-          break;
-        }
-        throw e;
-      }
+      going = await guarded(async () => {
+        await between();
+        // It may have been dropped or changed since this run listed it.
+        if ((await currentSha(o.root, item)) === item.sha) await session.process(item);
+      });
+      if (!going) break;
     }
+    if (going) await guarded(between);
     return (await session.close()).exit;
   } finally {
     await session.dispose();

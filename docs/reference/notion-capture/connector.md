@@ -1,7 +1,7 @@
 # Reference: Notion capture connector
 
 The Notion connector pulls rows from a Notion database (the *source inbox*) into
-`00-inbox/capture/` and ingests them through the inbox ingester (ADR-0006). This page
+[captures](../capture.md), which are drafted and reviewed like any other. This page
 lists its commands, files, formats and limits as built. For why it works this way, see
 [the explanation](../../explanation/notion-capture/overview.md). For the security rules,
 see [ADR-0008](../../adr/0008-credentialed-egress-for-capture-source-connectors.md).
@@ -14,7 +14,7 @@ Code: `integration/notion/` (`src/`, `template/`, `test/`).
 |---|---|---|---|
 | `task notion:setup -- "<page link or ID>"` | `node integration/notion/src/cli.ts setup <page>` | Creates the source inbox under a page shared with the integration, adds the instructions row and writes the config. If a config already exists, it checks the stored inbox and reports it | The Notion workspace (one database and one row) and `control/notion.local.yaml`. With an existing config, it changes nothing except adding a missing instructions row |
 | `task notion:pull` | `node integration/notion/src/cli.ts pull` | One pull run (see [Pull run](#pull-run)) | Gitignored vault content, local state, and Status and Reason of the rows it processes |
-| `task notion:pull:preflight` | `node integration/notion/src/cli.ts pull --preflight` | The pull's can-start checks: config, key, access to the source inbox, gitignore probes and the ingester's own preflight | Nothing |
+| `task notion:pull:preflight` | `node integration/notion/src/cli.ts pull --preflight` | The pull's can-start checks: config, key, access to the source inbox and gitignore probes | Nothing |
 
 All three depend on `task deps:node`, which installs the pinned Node dependencies on
 first use. `notion:setup` is interactive. It passes everything after `--` to the CLI as
@@ -38,10 +38,10 @@ run the `node` command directly to see the code.
 |---|---|---|---|
 | 0 | Done, or nothing to do | Ready | Inbox created, or the existing one reported |
 | 1 | At least one row failed or stopped. The other rows were processed | — | — |
-| 2 | Can't start, and nothing was changed: not set up, config unsafe or malformed, key rejected, source inbox inaccessible, a write path not gitignored, or the ingester can't start | Not ready (same causes) | Can't proceed, and nothing was created: usage error, config path unsafe, key rejected, parent page not shared, stored inbox inaccessible, or network fault |
-| 3 | Another pull run or `task ingest-inbox` holds the lock. Nothing was changed | — | — |
-| 4 | Stopped early: Notion became unreachable or rejected the key, or the agent provider failed. Completed rows are kept, and nothing is recorded against the rest. Also returned for an unexpected internal error | Unexpected internal error | Unexpected internal error |
-| 130 / 143 | Interrupted by SIGINT / SIGTERM. The shared lock is released | — | — |
+| 2 | Can't start, and nothing was changed: not set up, config unsafe or malformed, key rejected, source inbox inaccessible, Notion unreachable, or a write path not gitignored | Not ready (same causes) | Can't proceed: usage error, config path unsafe, key rejected, parent page not shared, stored inbox inaccessible, or network fault. Nothing was created, unless the network failed after the inbox was: then the next setup run adds what is missing |
+| 3 | Another pull run holds the lock. Nothing was changed | — | — |
+| 4 | Stopped early: Notion became unreachable or rejected the key. Completed rows are kept, and nothing is recorded against the rest. Also returned for an unexpected internal error | Unexpected internal error | Malformed config, or an unexpected internal error |
+| 130 / 143 | Interrupted by SIGINT / SIGTERM. The lock is released | — | — |
 
 ## Files
 
@@ -49,14 +49,13 @@ run the `node` command directly to see the code.
 |---|---|---|---|
 | `control/notion.local.yaml` | setup | No (`control/*.local.yaml`) | The [connector config](#connector-config). Mode 0600 |
 | `.state/notion-pull/ledger.jsonl` | pull | No (`.state/`) | The [connector ledger](#ledger) |
-| `00-inbox/capture/notion-*.md` | pull | No | [Capture items](#capture-item), until the ingester archives them |
+| `00-inbox/capture/notion-*.md` | pull, through the capture core | No | [Capture items](#capture-item), until they land or are dropped |
 | `00-inbox/YYYY-MM-DD-notion-stopped-*.md` | pull | No | [Stopped-row asks](#stopped-row-ask) |
 | `daily/YYYY-MM-DD.md` | pull (appends) | No | The [Phone capture block](#daily-note-block) |
-| `.state/ingest-inbox/lock` | pull (shared with the ingester) | No | The run lock. Pulls and `task ingest-inbox` never run at the same time |
+| `.state/notion-pull/lock` | pull | No | The run lock. Two pulls never run at the same time. A pull can run beside a drafting run |
 
-Everything else a pull run writes (resource notes, archived originals, the ingester's
-asks, its daily block and its ledger `.state/ingest-inbox/ledger.jsonl`) is the
-ingester's, within the ingester's write set. Neither setup nor a pull runs git, and both
+A pull files no notes. Neither setup
+nor a pull changes anything in git, and both
 refuse to write a path git would track.
 
 ## Connector config
@@ -75,7 +74,7 @@ refuse to write a path git would track.
 
 Setup refuses to write the file (exit 2, nothing written) unless the path is under
 `control/` and `git check-ignore` matches it. A pull refuses to start if the file is
-missing, unsafe or malformed. `task doctor` check 9 reports the connector as not
+missing, unsafe or malformed. `task doctor` reports the connector as not
 configured (a note, not a failure) while the file is absent. Once the file exists, the
 check passes only if it's gitignored, has mode 600 and parses as YAML.
 
@@ -90,9 +89,9 @@ The database setup creates under the shared parent page, from
 |---|---|---|---|
 | Name | title | the operator | The capture's title. Becomes the capture item's heading and part of its filename |
 | Status | status (or select) | the connector; the operator only to retry | `New`, `Ingested` or `Failed`. See [Statuses](#statuses) |
-| URL | url | the operator, optional | A link the capture is about. It's written into the capture item, so the ingester fetches it |
+| URL | url | the operator, optional | A link the capture is about. It's written into the capture item, and opened when the row has under 50 words of its own |
 | Area or project | rich text | the operator, optional | The slug of an existing note in `20-areas/` or `10-projects/` (for example `career`). If one exists, the capture item links it as `[[slug]]` |
-| Reason | rich text | the connector | Why a row is `Failed`. Truncated to 2,000 characters; the full reason is in the ledger |
+| Reason | rich text | the connector | Why a row is `Failed`, that it waits for review, or that it was dropped. Truncated to 2,000 characters; the full reason is in the ledger |
 
 The row's page body holds the capture's content.
 
@@ -105,64 +104,59 @@ are ignored. A pull never pulls it, changes it or records it.
 | Status | Meaning | What happens next |
 |---|---|---|
 | `New`, or blank | Waiting to be pulled | The next pull with room takes it |
-| `Ingested` | Pulled and ingested: a resource note exists and the original is archived | Nothing. The row is never pulled again |
+| `New`, with the Reason `saved in Mycelia, waiting for your review` | Pulled, and not decided yet | Approve, change or drop it in [review](../capture.md#states). The next pull after that updates the row |
+| `Ingested` | Its notes are filed, or it was dropped in review. The original is archived | Nothing. The row is never pulled again |
 | `Failed` | Needs a look. Reason says why | Depends on the reason, below |
 
 Reasons the connector writes:
 
 | Reason | Cause | Retried? |
 |---|---|---|
-| `couldn't read the row: …`, `couldn't convert the row: …`, `couldn't write the capture item: …`, `a capture item named … already exists` | A pull failure: the row couldn't be read, converted or written to the capture folder | Yes, at every pull. After 3 consecutive pull failures, the row stops |
+| `couldn't read the row: …`, `couldn't convert the row: …`, `couldn't save the capture: …` | A pull failure: the row couldn't be read, converted or saved. A row with no title, text or link fails this way | Yes, at every pull. After 3 consecutive pull failures, the row stops |
 | `stopped: set Status to New to retry` | 3 consecutive pull failures. One ask was raised in `00-inbox/` | Only after the operator sets Status to `New`, which resets the failure count |
-| `held: <cause>; see ask <filename>` | The ingester held the capture item and raised its own ask. Causes: no area or project fitted; the capture is empty; a linked page couldn't be fetched; the capture isn't a supported kind; the ingester's check failed three times | No. Resolve the ingester's ask, and once the item is ingested (by a pull's session or `task ingest-inbox`), the next pull sets `Ingested` and clears Reason |
-| `held: an ask in 00-inbox/ already holds it` | An ingester ask already held the capture item | As above |
-| `held: the capture item … is no longer in the capture folder` | The capture item was removed by hand before ingestion | No |
-| any other text | The capture item failed the ingester's per-item check and was rolled back | Yes, at the next pull. After three check failures the ingester holds it, and the reason becomes `held: …` |
+| `dropped in review: …` | The operator dropped it. The status is `Ingested` | No |
+| `held: <cause>; see ask <filename>` | The capture is [stuck](../capture.md#states), and one ask says why. For example, a linked page couldn't be fetched, or the draft didn't pass its check | No. Revise or drop the capture, or resolve the ask. Once its notes are filed, the next pull sets `Ingested` and clears Reason |
+| `held: its capture is no longer in the capture folder` | The capture item was removed by hand | No |
 
 Once a row has been pulled, the connector ignores edits to its content and to its Status.
-The only exception is a stopped row set back to `New`. If a pulled row's status lags its
-vault outcome, the next pull corrects it (shown as "status caught up").
+The only exception is a stopped row set back to `New`. If a pulled row's status lags what
+became of its capture, the next pull corrects it. A row set to `Ingested` by hand is no longer
+read.
 
 ## Pull run
 
 In order:
 
 1. **Can-start checks** (the preflight). If any fails, exit 2 with nothing changed.
-2. **Lock.** Take `.state/ingest-inbox/lock`. If it's held, exit 3.
-3. **Recover.** For each ledger `intent` with no `pulled` record, record it as pulled if
-   its capture item exists (or the ingester's ledger names it). A capture item whose
-   frontmatter `source_id` names a different row is never adopted, and the row is
-   re-pulled instead.
-4. **Query** rows whose Status isn't `Ingested`.
-5. **Catch up.** Set `Ingested` and clear Reason on pulled rows that the ingester's ledger
-   shows as ingested.
-6. **Select.** Pulled items still waiting for ingestion come first, then eligible rows,
-   oldest first by `(created_time, row ID)`, at most 10 in total. Eligible rows are
-   unpulled, not stopped (unless set back to `New`), and either `New`, blank, or `Failed`
-   by a pull failure. The rest wait for later runs.
-7. **Per row:** read and convert the row, record `intent`, create the capture item
-   (exclusive create), record `pulled`, ingest it through the ingester's session, set
-   Status and Reason, and record the outcome. No new row starts after 40 minutes.
-8. **Close** the ingester session, append the daily-note block if any row was processed,
-   record `run-end`, and exit.
+2. **Lock.** Take `.state/notion-pull/lock`. If it's held, exit 3.
+3. **Query** rows whose Status isn't `Ingested`.
+4. **Write back.** For each row saved earlier, ask the capture core what became of it, and
+   update Status and Reason if they changed.
+5. **Select** eligible rows, oldest first by `(created_time, row ID)`, at most 10. Eligible
+   rows are unpulled, not stopped (unless set back to `New`), and either `New`, blank, or
+   `Failed` by a pull failure. The rest wait for later runs.
+6. **Per row:** read and convert the row, save it through the capture core, record `pulled`,
+   then set Status and Reason. Saving the same row twice makes one capture, so a crash
+   before the record only repeats the save.
+7. **Close:** append the daily-note block if any row was processed, record `run-end`, and
+   exit.
 
-If Notion becomes unreachable or rejects the key, or the agent provider fails, the run
-stops with exit 4. Rows already completed keep their outcome, and nothing is recorded
-against the rest.
+If Notion becomes unreachable or rejects the key, the run stops with exit 4. Rows already
+completed keep their outcome, and nothing is recorded against the rest.
+
+A pull calls no model. The [drafting job](../capture.md#the-drafting-job) drafts what it saved.
 
 ## Limits
 
 | Limit | Value |
 |---|---|
-| Rows processed per run | 10, including pulled items waiting for ingestion. Fixed (#16) |
+| Rows saved per run | 10. Fixed (#16) |
 | Order | `created_time` ascending, ties by row ID. Notion rounds `created_time` to the minute |
 | Consecutive pull failures before a row stops | 3 |
-| Start cutoff | No new row starts after 40 minutes |
-| Nested block depth read | 4 levels |
+| Nested block depth read | 4 levels. Deeper ones are left out and counted |
 | Reason length | 2,000 characters, with an ellipsis |
 | Request timeout | 30 seconds |
 | Rate limiting (429) | Waits for `Retry-After` (capped at 60 s), up to 5 retries, then stops the run with exit 4. A rate limit never counts as a row failure |
-| Pull overhead | At most 5 minutes outside ingestion for 10 rows of up to 2,000 words each (target 1 minute). Recorded as `pullMs` in `run-end` |
 | API | Host `https://api.notion.com` only, `Notion-Version: 2025-09-03`, redirects refused |
 
 ## Capture item
@@ -191,17 +185,17 @@ captured: "<row created_time>"
 
 <body as Markdown>
 
-URL: <URL column, when set>
-
 Left out: 1 image, 2 files.
+
+URL: <URL column, when set>
 
 Area or project: [[<slug>]]
 ```
 
-The URL, Left out and Area or project lines appear only when they apply. The Area or
+The Left out, URL and Area or project lines appear only when they apply. The Area or
 project line appears only if the slug names an existing `20-areas/<slug>.md` or
 `10-projects/<slug>.md`. The row's own Notion page address is never written. The row ID
-is only in frontmatter, which the ingester's URL extraction ignores.
+is only in frontmatter, where drafting doesn't look for links.
 
 **Supported content:**
 
@@ -224,7 +218,7 @@ Raised once per stop episode in `00-inbox/`. The filename is
 `YYYY-MM-DD-notion-stopped-<slug>.md`, with `-2`, `-3` and so on added if the name is
 taken, and the slug is at most 40 characters. The frontmatter follows the vault note format with
 `type: reference`, `source: notion` and `source_id`. It has no `ingest_item` field, so
-the ingester ignores it. The body names the row and the last reason, and says to set
+drafting ignores it. The body names the row and the last reason, and says to set
 Status to New to retry.
 
 ## Daily-note block
@@ -234,13 +228,12 @@ Appended to `daily/YYYY-MM-DD.md` (UTC date) when a run processes at least one r
 ```markdown
 ## Phone capture (HH:MM UTC)
 
-- 2 ingested, 1 held from phone capture
-- Resources: [[note-a]], [[note-b]]
+- 2 saved, 1 stopped from phone capture
 - Asks: [[2026-01-01-ask-name]]
 ```
 
-The counts are ingested (always shown), held, failed, stopped and "status caught up",
-each when non-zero. The ingester writes its own block as well.
+The counts are saved (always shown), failed and stopped, each when non-zero. What is drafted or
+filed later is in the drafting run's own block.
 
 ## Ledger
 
@@ -250,14 +243,13 @@ append. A run that changes nothing leaves it byte-identical.
 | `event` | Fields | Meaning |
 |---|---|---|
 | `run-start` | `run` | Written just before a run's first change |
-| `intent` | `run`, `id`, `capture` | About to create this row's capture item |
-| `pulled` | `run`, `id`, `capture`, `sha256` | The capture item exists. `sha256` is `recovered` when recovery adopted it |
-| `item` | `run`, `id`, `capture`, `outcome`, optional `reason`, `ask`, `strike` | One outcome: `ingested`, `held`, `failed` (`strike: true` for a pull failure), `stopped`, `resumed` (a stopped row set back to New) or `synced` (status caught up) |
-| `run-end` | `run`, `counts`, `pullMs`, `exit` | The run's outcome counts, time outside ingestion, and exit code |
+| `pulled` | `run`, `id`, `capture` | The row is saved as this capture |
+| `item` | `run`, `id`, `capture`, `outcome`, optional `reason`, `ask`, `strike` | One outcome: `saved`, `ingested` (its notes are filed), `dropped`, `held`, `failed` (`strike: true` for a pull failure), `stopped` or `resumed` (a stopped row set back to New) |
+| `run-end` | `run`, `counts`, `pullMs`, `exit` | The run's outcome counts, how long the run took, and exit code |
 
-`run` is the run's UTC timestamp. Where a row has several `intent` or `pulled` records,
-the latest one wins: the capture name a row maps to is its latest `pulled` name, or
-failing that its latest `intent`.
+`run` is the run's UTC timestamp. Where a row has several `pulled` records, the latest one
+wins. Ledgers from earlier versions also hold `intent` records and `synced` outcomes, which are
+still read.
 
 ## Estate registry entry
 
@@ -269,8 +261,11 @@ example in `control/estate.example.yaml`:
 | `script` | `task -d ${repos}/<vault checkout> notion:pull` |
 | `schedule` | The crontab expression, character for character |
 | `ledger` | `.state/notion-pull/ledger.jsonl` |
-| `gate` | `built-in per-item check; task notion:pull:preflight checks readiness` |
+| `gate` | `none needed: it files no notes; task notion:pull:preflight checks readiness` |
 | `commits` | `false`, with a `note` saying every output is gitignored vault content or local state (ADR-0006) |
 | `branch` | `null` |
 
-Origin: #21
+The registry also needs the [drafting job](../capture.md#the-drafting-job). `task doctor` fails
+without it.
+
+Origin: #21, #97

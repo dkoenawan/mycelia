@@ -1,7 +1,7 @@
 // Connector ledger adapter (DES-007).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { isStopped, strikes } from "../../src/domain/lifecycle.ts";
@@ -34,40 +34,21 @@ test("records survive a reload; three strikes then stopped; resumed resets", asy
   } finally { d.done(); }
 });
 
-test("an intent with no pulled record shows up for recovery; pending tracks settled items", async () => {
+test("saved rows and their latest name; an older version's records still read", async () => {
   const d = dir();
   try {
+    mkdirSync(path.dirname(d.file), { recursive: true });
+    writeFileSync(d.file, [
+      { event: "intent", run: "r0", id: "a", capture: "a.md" }, { event: "intent", run: "r0", id: "b", capture: "b.md" },
+      { event: "pulled", run: "r0", id: "b", capture: "b.md", sha256: "x" }, { event: "item", id: "b", run: "r0", capture: "b.md", outcome: "synced" },
+    ].map((r) => JSON.stringify(r)).join("\n") + "\n");
     const l = new JsonlPullLedger(d.file);
+    assert.deepEqual([l.isPulled("a"), l.captureOf("a"), l.isPulled("b"), l.captureOf("b")], [false, null, true, "b.md"]);
     l.startRun("r1");
-    await l.intent("a", "a.md");
-    await l.intent("b", "b.md");
-    await l.pulled("b", "b.md", "sha");
-    await l.intent("c", "c.md");
-    await l.pulled("c", "c.md", "sha");
-    assert.deepEqual(l.openIntents(), [{ id: "a", capture: "a.md" }]);
-    assert.equal(l.isPulled("b"), true);
-    assert.equal(l.captureOf("a"), "a.md");
-    assert.deepEqual(l.pending().map((p) => p.id), ["b", "c"]);
-    await l.item({ id: "b", run: "r1", capture: "b.md", outcome: "failed", reason: "check" });
-    await l.item({ id: "c", run: "r1", capture: "c.md", outcome: "held", reason: "no-fit", ask: "00-inbox/c.md" });
-    assert.deepEqual(l.pending().map((p) => p.id), ["b"]);
-    await l.item({ id: "b", run: "r1", capture: "b.md", outcome: "ingested" });
-    assert.deepEqual(l.pending(), []);
-  } finally { d.done(); }
-});
-
-test("a row re-pulled under a new name answers with its latest intent and pulled name", async () => {
-  const d = dir();
-  try {
-    const l = new JsonlPullLedger(d.file);
-    l.startRun("r1");
-    await l.intent("a", "old.md");
-    await l.intent("a", "new.md");
-    assert.deepEqual(l.openIntents(), [{ id: "a", capture: "new.md" }]);
-    assert.equal(l.captureOf("a"), "new.md");
-    await l.pulled("a", "new.md", "sha");
-    assert.deepEqual(l.openIntents(), []);
-    assert.equal(l.captureOf("a"), "new.md");
+    await l.pulled("a", "a.md");
+    await l.pulled("a", "new.md");
+    assert.equal(new JsonlPullLedger(d.file).captureOf("a"), "new.md");
+    assert.deepEqual(l.events("b").map((e) => e.outcome), ["synced"]);
   } finally { d.done(); }
 });
 

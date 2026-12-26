@@ -33,16 +33,16 @@ tasks:
       - npm ci
 
   ingest-inbox:
-    desc: Turn items in 00-inbox/capture/ into linked 30-resources/ notes (oldest first, up to 10; needs Node and a logged-in Claude Code; never commits).
+    desc: Older name for `mycelia capture draft` - draft what is in 00-inbox/capture/ for your review (oldest first, up to 10; needs Node and a logged-in Claude Code; never commits).
     deps: [deps:node]
     cmds:
-      - node src/ingest/cli.ts
+      - node src/mycelia.ts capture draft
 
   ingest-inbox:preflight:
-    desc: Check the ingester can run (folders, targets, Claude Code installed and logged in) without changing anything.
+    desc: Older name for `mycelia capture draft --preflight` - check drafting can run (folders, targets, Claude Code installed and logged in) without changing anything.
     deps: [deps:node]
     cmds:
-      - node src/ingest/cli.ts --preflight
+      - node src/mycelia.ts capture draft --preflight
 
   notion:setup:
     desc: Connect the Notion capture inbox (task notion:setup -- <page URL>); creates it under a page shared with your integration and asks for the integration secret.
@@ -52,13 +52,13 @@ tasks:
       - node integration/notion/src/cli.ts setup "{{.CLI_ARGS}}"
 
   notion:pull:
-    desc: Pull the Notion capture inbox into the vault and ingest it (oldest first, up to 10; needs Node and a logged-in Claude Code; never commits).
+    desc: Pull the Notion capture inbox - save new rows as captures and write back what became of earlier ones (oldest first, up to 10; needs Node; never commits).
     deps: [deps:node]
     cmds:
       - node integration/notion/src/cli.ts pull
 
   notion:pull:preflight:
-    desc: Check the Notion pull can run (config, key, source inbox, ingester) without changing anything.
+    desc: Check the Notion pull can run (config, key, source inbox) without changing anything.
     deps: [deps:node]
     cmds:
       - node integration/notion/src/cli.ts pull --preflight

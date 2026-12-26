@@ -51,8 +51,9 @@ mycelia/
 ├── daily/          # agent-written daily notes
 ├── control/        # the estate registry, the areas manifest, and their schemas
 ├── scripts/        # bash runners, and the shared library they build on
-├── src/            # TypeScript runners (the inbox ingester, year goals, the `mycelia` command) and their shared library
+├── src/            # TypeScript runners (capture, the ingester, year goals, the `mycelia` command) and their shared library
 ├── test/           # tests for src/, run by `task check:node`
+├── plugin/         # the Mycelia plugin for Claude: skills for your project and your machine
 ├── integration/    # optional third-party connectors (Notion phone capture), with their tests
 ├── docs/           # ADRs, research briefs, and Diátaxis docs (tutorials, how-to, reference, explanation)
 └── handoff/        # TUI design specification
@@ -170,14 +171,23 @@ answer citing its notes (see the [vault reader](docs/reference/know-reader.md)).
 format](docs/reference/note-format.md) and
 [ADR-0011](docs/adr/0011-note-standard-and-resource-structure.md).
 
-## Inbox ingestion
+## Capture
 
-Drop pasted text, a note, or a bare link into `00-inbox/capture/` (Obsidian's new-note
-folder). The ingester turns each item into one to five atomic `30-resources/` notes, each one
+Talk to Claude in your own project, say "keep that", and approve the notes it drafts. Nothing is
+filed until you do. The notes stay on your machine.
+
+- **Set it up:** [capture from a Claude project](docs/how-to/capture-from-a-claude-project.md). In
+  Claude Code, the plugin installs with `/plugin marketplace add dkoenawan/mycelia`, then
+  `/plugin install mycelia@mycelia`
+- **Look it up:** [the commands, states and exit codes](docs/reference/capture.md)
+- **Why it works this way:** [how capture works](docs/explanation/capture.md)
+
+You can also drop pasted text, a note or a bare link into `00-inbox/capture/` (Obsidian's new-note
+folder), or run `npx mycelia capture save`. A scheduled job drafts from each capture one to five atomic `30-resources/` notes, each one
 topic of one type (tutorial, how-to, reference or explanation), planned, checked for overlap,
-drafted, then reviewed by a separate call and revised at most twice. It links each from the areas
-and projects it serves, lists it in its branch hub, and moves the original to
-`40-archive/capture/`. A note says what its capture says: no added background, so a short capture
+drafted, then checked by a separate call and revised at most twice. When you approve a draft, its
+notes are linked from the areas and projects they serve and listed in their branch hub, and the
+original moves to `40-archive/capture/`. A note says what its capture says: no added background, so a short capture
 makes a short note. Web research for thin captures is off unless
 `control/research.local.yaml` ([example](control/research.example.yaml)) switches it on.
 A fragment of a topic an existing note owns is folded into that note without changing a line
@@ -192,31 +202,18 @@ of it, and the earlier version is kept in `40-archive/notes/`; a contradiction o
 (`task bootstrap-areas` creates the defaults). Linux and macOS; on Windows, use WSL.
 
 ```bash
-task ingest-inbox:preflight   # check readiness; changes nothing
-task ingest-inbox             # one run: oldest first, up to 10 items
+npx mycelia capture draft --preflight              # check readiness; changes nothing
+npx mycelia capture draft                          # draft what is waiting: oldest first, up to 10
+npx mycelia capture status                         # what waits for your review, with each draft's code
+npx mycelia capture decide --approve <id>@<draft>  # file that exact draft
 ```
 
-Schedule it daily like the `inbox-ingest` example in `control/estate.example.yaml`, with
-`task` and `node` on the scheduler's PATH. The first run installs the pinned Node
-dependencies (`task deps:node`). The ingester never commits. Everything it writes is
-gitignored vault content or local state, and its ledger is
-`.state/ingest-inbox/ledger.jsonl`. Each run appends a summary block to the day's note in
-`daily/`.
-
-Exit codes from `node src/ingest/cli.ts`:
-
-| Code | Meaning |
-|---|---|
-| 0 | Done, or nothing to do. |
-| 1 | At least one item failed its check and was rolled back. The other items were processed. |
-| 2 | Can't start, and nothing was changed: the capture folder is missing, an output path isn't gitignored, there are no areas or projects, or Claude Code is missing or logged out. |
-| 3 | Another run is in progress. Nothing was changed. |
-| 4 | The run stopped early: the agent provider failed mid-run (for example auth or a rate limit), the network was down, or an interrupted earlier run couldn't be rolled back cleanly. No strike is recorded, and the remaining items stay eligible. |
+Schedule the drafting every 15 minutes like the `capture-draft` example in
+`control/estate.example.yaml`. It never commits: everything it writes is gitignored vault content
+or local state. A run that drafts, files or drops something appends a block to the day's note in `daily/`.
 
 Known issues:
 
-- `task ingest-inbox` reports go-task's exit status 201 for any failure, not the codes
-  above. Run `node src/ingest/cli.ts` directly to see the ingester's own code.
 - An expired Claude subscription login that `claude auth status` still reports as logged
   in gets past preflight. The run then stops with exit 4, without saying how to log in,
   after it may have written the ledger and, for items held before the first agent call,
@@ -226,16 +223,16 @@ Known issues:
 - A resource note often gets a `-2` suffix, because the archived original already has the
   item's name.
 
-Origin: #12
+Origin: #12, #90
 
 ## Phone capture (Notion)
 
-Capture on your phone into a Notion database. A scheduled pull brings each row into
-`00-inbox/capture/`, ingests it through the ingester above, and writes the outcome back
-onto the row: Ingested, or Failed with a reason. The connector lives in
-`integration/notion/`. It's optional: without it, nothing changes.
+Capture on your phone into a Notion database. A scheduled pull saves each row as a
+capture, which is drafted and reviewed like any other, and later writes the outcome back onto the
+row: Ingested, or Failed with a reason. It needs the drafting job above. The connector lives in
+`integration/notion/`. It's optional, and will be retired (#78).
 
-**Needs:** everything the ingester needs, plus a Notion account with an internal
+**Needs:** everything drafting needs, plus a Notion account with an internal
 integration, and outbound HTTPS to `api.notion.com`.
 
 ```bash
@@ -253,8 +250,8 @@ rows it processes. Nothing it writes is committed.
   row, test against a throwaway workspace](docs/how-to/notion-capture.md)
 - **Reference:** [commands, exit codes, config, columns, statuses, file formats and the
   ledger](docs/reference/notion-capture/connector.md)
-- **Explanation:** [why it's pull-only and one-way, the security boundary, and how it
-  rides the ingester](docs/explanation/notion-capture/overview.md)
+- **Explanation:** [why it's pull-only and one-way, the security boundary, and how
+  it uses the capture core](docs/explanation/notion-capture/overview.md)
 - **Decision:** [ADR-0008](docs/adr/0008-credentialed-egress-for-capture-source-connectors.md),
   credentialed egress for capture-source connectors
 
@@ -293,7 +290,7 @@ when working in the vault.
 | 2 — Routing | Dispatch jobs to model tiers so routine work uses cheaper models | ○ |
 | 3 — Circulation | Daily digest; a mobile surface for reading and capture | ○ |
 | 4 — Growth | Weekly planner that re-aims the estate; feedback channel that steers it | ○ |
-| — Inbox ingestion | Turn captures into linked resource notes, daily | ✅ |
+| — Capture | Turn captures into linked resource notes, once the operator approves the draft | ✅ |
 | — TUI | Terminal workspace: tasks, journal, threads, live telemetry | ○ spec in `handoff/` |
 
 ## Design commitments
@@ -303,7 +300,8 @@ resolution come free, and the vault outlives this tool.
 
 **Autonomy is licensed by gates.** Where a machine-checkable gate exists, agents land their
 own work. Where none exists, they open a PR and surface it. Review is the exception, not the
-default path — because review is where systems like this stall.
+default path — because review is where systems like this stall. Captured notes are such an
+exception: nothing is filed until the operator approves it.
 
 **Failures are pushed, not logged.** Monitoring that requires you to go looking is not
 monitoring.

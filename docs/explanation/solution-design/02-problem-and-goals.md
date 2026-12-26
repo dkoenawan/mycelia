@@ -29,7 +29,6 @@ It will not:
 | | Constraint |
 |---|---|
 | **C1** | No cost beyond the operator's Claude subscription. An API key stays optional |
-| **C2** | Reviewing what Mycelia does takes the operator at most one hour a week for now. It may grow |
 | **C3** | It runs on Linux, macOS and Windows under WSL, with Node.js 22.18 or later and go-task |
 | **C4** | The framework's repository is public, so nothing of an operator's goes into it |
 | **C5** | The vault is plain Markdown that can be read without Mycelia |

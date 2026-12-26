@@ -1,15 +1,16 @@
-// The ingest session seam (#21 DES-001): open / processOne / close.
+// The ingest session seam (#21 DES-001): open / process / land / drop / close.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { FakeProvider } from "../../src/ingest/agent/fake.ts";
+import { listCapture, type CaptureItem } from "../../src/ingest/capture.ts";
 import { Ledger } from "../../src/ingest/ledger.ts";
 import { LockHeld, acquireLock } from "../../src/ingest/lock.ts";
 import { EXIT, LEDGER_REL, STATE_DIR } from "../../src/ingest/run.ts";
 import { CantStart, openIngestSession } from "../../src/ingest/session.ts";
 import { tempVault } from "../helpers/vault.ts";
-import { BOOTSTRAP_AREA, placing, thinCapture } from "../helpers/pipeline.ts";
+import { BOOTSTRAP_AREA, placing } from "../helpers/pipeline.ts";
 
 const POST = "Pasted text about designing agentic workflows and planning. ".repeat(15);
 const NOW = new Date("2026-10-12T06:00:00Z");
@@ -18,39 +19,32 @@ function vault(): ReturnType<typeof tempVault> {
   return tempVault({ "20-areas/career.md": BOOTSTRAP_AREA("career", "Work and career"), "00-inbox/README.md": "readme" });
 }
 
-test("processOne processes exactly the named item; a hand-dropped file stays byte-identical", async () => {
+async function item(root: string, name: string): Promise<CaptureItem> {
+  const i = (await listCapture(root)).find((x) => x.name === name);
+  assert.ok(i, name);
+  return i;
+}
+
+test("a session only drafts: process writes no note, and land files exactly that draft", async () => {
   const v = vault();
   try {
     v.write("00-inbox/capture/a.md", POST);
     v.write("00-inbox/capture/b.md", `${POST} hand-dropped`);
     const before = readFileSync(path.join(v.root, "00-inbox/capture/b.md"));
     const s = await openIngestSession({ root: v.root, provider: new FakeProvider(placing(["career"])), now: () => NOW, env: {} });
-    const out = await s.processOne("a.md");
-    assert.equal(out.kind, "ingested");
-    assert.deepEqual(await s.processOne("gone.md"), { kind: "not-found", item: "gone.md" });
-    const closed = await s.close();
-    assert.deepEqual(closed, { late: [], exit: EXIT.ok });
+    const a = await item(v.root, "a.md");
+    const out = await s.process(a);
+    assert.ok(out.kind === "drafted");
+    assert.equal(existsSync(path.join(v.root, "30-resources/designing-agentic-workflows.md")), false);
+    assert.equal(existsSync(path.join(v.root, "00-inbox/capture/a.md")), true);
+    assert.equal((await s.land(a, out.draft)).kind, "ingested");
+    assert.deepEqual(await s.close(), { late: [], exit: EXIT.ok });
     assert.deepEqual(readFileSync(path.join(v.root, "00-inbox/capture/b.md")), before);
     assert.equal(existsSync(path.join(v.root, "00-inbox/capture/a.md")), false);
-    const events = Ledger.readAll(path.join(v.root, LEDGER_REL)).map((r) => r.event);
-    assert.deepEqual(events, ["run-start", "item", "run-end"]);
-    assert.ok(readFileSync(path.join(v.root, "daily/2026-10-12.md"), "utf8").includes("## Inbox ingestion (06:00 UTC)"));
+    const events = Ledger.readAll(path.join(v.root, LEDGER_REL)).map((r) => (r.event === "item" ? r.outcome : r.event));
+    assert.deepEqual(events, ["run-start", "drafted", "ingested", "run-end"]);
+    assert.ok(readFileSync(path.join(v.root, "daily/2026-10-12.md"), "utf8").includes("## Inbox ingestion (06:00 UTC)\n\n- 1 ready for review, 1 ingested, 0 held, 0 failed"));
     assert.equal(existsSync(path.join(v.root, STATE_DIR, "lock")), false);
-  } finally { v.done(); }
-});
-
-test("a held item reports already-held and isn't processed again", async () => {
-  const v = vault();
-  try {
-    v.write("00-inbox/capture/bread.md", `${POST} sourdough`);
-    const s1 = await openIngestSession({ root: v.root, provider: new FakeProvider(thinCapture()), now: () => NOW, env: {} });
-    assert.equal((await s1.processOne("bread.md")).kind, "held");
-    await s1.close();
-    const fake = new FakeProvider(thinCapture());
-    const s2 = await openIngestSession({ root: v.root, provider: fake, now: () => NOW, env: {} });
-    assert.deepEqual(await s2.processOne("bread.md"), { kind: "already-held", item: "bread.md" });
-    assert.equal(fake.requests.length, 0);
-    await s2.close();
   } finally { v.done(); }
 });
 

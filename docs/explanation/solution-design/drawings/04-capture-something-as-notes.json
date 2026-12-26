@@ -24,7 +24,7 @@
         190,
         60
       ],
-      "sublabel": "folder or phone"
+      "sublabel": "in any channel"
     },
     {
       "id": "s1",
@@ -32,7 +32,7 @@
       "label": "Plan",
       "icon": "none",
       "pos": [
-        250,
+        140,
         220
       ],
       "size": [
@@ -44,10 +44,10 @@
     {
       "id": "s2",
       "type": "external",
-      "label": "Draft and review",
+      "label": "Draft and check",
       "icon": "none",
       "pos": [
-        470,
+        360,
         220
       ],
       "size": [
@@ -58,6 +58,21 @@
     },
     {
       "id": "s3",
+      "type": "frontend",
+      "label": "Review",
+      "icon": "none",
+      "pos": [
+        470,
+        50
+      ],
+      "size": [
+        190,
+        60
+      ],
+      "sublabel": "approve, change, drop"
+    },
+    {
+      "id": "s4",
       "type": "external",
       "label": "File and link",
       "icon": "none",
@@ -69,12 +84,12 @@
         190,
         60
       ],
-      "sublabel": "or raise an ask"
+      "sublabel": "only what is approved"
     },
     {
-      "id": "s4",
+      "id": "s5",
       "type": "frontend",
-      "label": "Answer and prune",
+      "label": "Prune",
       "icon": "none",
       "pos": [
         910,
@@ -92,7 +107,7 @@
       "id": "e0",
       "from": "s0",
       "to": "s1",
-      "fromSide": "right",
+      "fromSide": "bottom",
       "toSide": "top"
     },
     {
@@ -106,13 +121,20 @@
       "id": "e2",
       "from": "s2",
       "to": "s3",
-      "fromSide": "right",
-      "toSide": "left"
+      "fromSide": "top",
+      "toSide": "bottom"
     },
     {
       "id": "e3",
       "from": "s3",
       "to": "s4",
+      "fromSide": "right",
+      "toSide": "top"
+    },
+    {
+      "id": "e4",
+      "from": "s4",
+      "to": "s5",
       "fromSide": "right",
       "toSide": "bottom"
     }
@@ -123,7 +145,8 @@
       "label": "Operator",
       "wraps": [
         "s0",
-        "s4"
+        "s3",
+        "s5"
       ],
       "pad": 20
     },
@@ -133,7 +156,7 @@
       "wraps": [
         "s1",
         "s2",
-        "s3"
+        "s4"
       ],
       "pad": 20
     }

@@ -1,6 +1,7 @@
 # Reference: the ingest pipeline
 
-How one capture becomes complete notes (#52, #53, part of #49). The decision to write to the note
+How one capture becomes a draft of complete notes, and how an approved draft is filed (#52, #53, #96).
+The commands and states around it are in [capture](capture.md). The decision to write to the note
 standard is [ADR-0011](../adr/0011-note-standard-and-resource-structure.md). The injection
 layers, journal, rollback and ledger are unchanged from
 [ADR-0006](../adr/0006-inbox-capture-ingestion.md). The note format is
@@ -127,9 +128,22 @@ principle the old note explains becomes its own explanation note.
   sections, so another type's section can't be written
   ([note-format.md](note-format.md#types-and-their-sections)).
 
+## The pause for review
+
+The pipeline stops with every change of one capture worked out and checked, and keeps it as a draft
+(`src/ingest/review.ts`). No note is touched. A run writes only its draft, the ledger, its block in the
+day's note, the list of drafts in `00-inbox/` and, when a capture is held, its ask. When the operator approves that draft, it is filed as one transaction:
+
+- The draft holds the new notes and the new text of any note it folds into, with what that
+  note said when it was drafted. If the capture or such a note changed, a new note's name is taken, or
+  a folder, area or project is gone, the draft is removed, the ledger records `stale`, and the next run drafts the capture again.
+- Hubs, back-links and side asks are worked out when the draft is filed, so filing one draft doesn't
+  make the others out of date.
+- A dropped capture goes to the archive and the ledger records `dropped`.
+
 ## One transaction
 
-All notes of one capture, their hubs, the area and project back-links, any side asks and the
+When a draft is filed, all notes of one capture, their hubs, the area and project back-links, any side asks and the
 archive move are one journalled transaction. The post-apply check runs `know check` over the
 vault and fails the item on any problem in a path it wrote (the expected `unfiled` finding of a
 deliberately unfiled note is allowed), then re-checks sources, links, exact back-link diffs and
@@ -146,10 +160,13 @@ call whose init message offers any other tool or MCP server.
 
 ## Limits and ledger
 
-- At most 10 items per run, and no new item after 40 minutes, as before.
+- At most 10 items are drafted per run, and no new item after 40 minutes, as before.
+- Outcomes in the ledger: `drafted` (with the draft's code), `ingested` (filed), `stale`, `dropped`,
+  `held`, `failed` and `recovered` (an interrupted run was undone).
 - Per call: plan 3 turns / 5 min, search 4 / 90 s, read 30 / 10 min, place 20 / 10 min, fold 20 / 15 min, draft
   20 / 15 min, review 3 / 10 min (`STAGE_LIMITS`).
-- Each item's ledger record carries `usage` summed over every call, search calls included
+- A capture's ledger records carry, on `drafted`, what drafting took, and on `ingested`, what was
+  filed: `usage` summed over every call, search calls included
   (tokens, cost, `calls`), `stageCalls`, `resources` (every note), `asksRaised`, `scopes` (the
   decision and reason per topic), `folds` and `foldArchives`, and `research`: `searches`, `pages`,
   `pagesFailed`, `queriesDropped` with `droppedReasons`, `rounds` (always 1) and `timedOut`.
