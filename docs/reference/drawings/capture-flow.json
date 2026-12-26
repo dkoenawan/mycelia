@@ -1,0 +1,293 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "From a capture to a filed note",
+    "locale": "en",
+    "output": "capture-flow.html",
+    "quality_profile": "showcase",
+    "legend": {
+      "mode": "hidden"
+    }
+  },
+  "components": [
+    {
+      "id": "s1a",
+      "type": "frontend",
+      "label": "1a. The Claude project writes a brief",
+      "icon": "none",
+      "pos": [
+        30,
+        40
+      ],
+      "size": [
+        340,
+        60
+      ],
+      "sublabel": "what the operator said to keep"
+    },
+    {
+      "id": "s1b",
+      "type": "external",
+      "label": "1b. The Notion pull reads a row",
+      "icon": "none",
+      "pos": [
+        430,
+        40
+      ],
+      "size": [
+        340,
+        60
+      ],
+      "sublabel": "until Notion is retired"
+    },
+    {
+      "id": "s2a",
+      "type": "backend",
+      "label": "2a. The save command takes the brief",
+      "icon": "none",
+      "pos": [
+        30,
+        150
+      ],
+      "size": [
+        340,
+        60
+      ],
+      "sublabel": "a terminal can call it too"
+    },
+    {
+      "id": "s2b",
+      "type": "external",
+      "label": "2b. The row becomes a capture",
+      "icon": "none",
+      "pos": [
+        430,
+        150
+      ],
+      "size": [
+        340,
+        60
+      ],
+      "sublabel": "the same shape as 2a"
+    },
+    {
+      "id": "s3",
+      "type": "backend",
+      "label": "3. Save it once",
+      "icon": "none",
+      "pos": [
+        230,
+        270
+      ],
+      "size": [
+        340,
+        60
+      ],
+      "sublabel": "00-inbox/capture/"
+    },
+    {
+      "id": "s4",
+      "type": "backend",
+      "label": "4. The drafting job picks it up",
+      "icon": "none",
+      "pos": [
+        230,
+        390
+      ],
+      "size": [
+        340,
+        60
+      ],
+      "sublabel": "every 15 minutes"
+    },
+    {
+      "id": "s5",
+      "type": "external",
+      "label": "5. The model plans, writes and reviews",
+      "icon": "none",
+      "pos": [
+        230,
+        490
+      ],
+      "size": [
+        340,
+        60
+      ],
+      "sublabel": "the only step that calls a model"
+    },
+    {
+      "id": "s6",
+      "type": "backend",
+      "label": "6. Stop, and keep the draft",
+      "icon": "none",
+      "pos": [
+        230,
+        590
+      ],
+      "size": [
+        340,
+        60
+      ],
+      "sublabel": ".state/capture/drafts/"
+    },
+    {
+      "id": "s7",
+      "type": "frontend",
+      "label": "7. The operator decides",
+      "icon": "none",
+      "pos": [
+        230,
+        690
+      ],
+      "size": [
+        340,
+        60
+      ],
+      "sublabel": "approve, change or drop"
+    },
+    {
+      "id": "s8",
+      "type": "security",
+      "label": "8. Check the draft still fits",
+      "icon": "none",
+      "pos": [
+        230,
+        810
+      ],
+      "size": [
+        340,
+        60
+      ],
+      "sublabel": "the exact draft that was approved"
+    },
+    {
+      "id": "s9",
+      "type": "backend",
+      "label": "9. File everything, or nothing",
+      "icon": "none",
+      "pos": [
+        230,
+        910
+      ],
+      "size": [
+        340,
+        60
+      ],
+      "sublabel": "30-resources/, capture to the archive"
+    },
+    {
+      "id": "s10",
+      "type": "backend",
+      "label": "10. The channel hears the outcome",
+      "icon": "none",
+      "pos": [
+        230,
+        1010
+      ],
+      "size": [
+        340,
+        60
+      ],
+      "sublabel": "Claude at once, Notion at its next pull"
+    }
+  ],
+  "connections": [
+    {
+      "id": "s1a-s2a",
+      "from": "s1a",
+      "to": "s2a",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "s1b-s2b",
+      "from": "s1b",
+      "to": "s2b",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "s2a-s3",
+      "from": "s2a",
+      "to": "s3",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "s2b-s3",
+      "from": "s2b",
+      "to": "s3",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "s3-s4",
+      "from": "s3",
+      "to": "s4",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "s4-s5",
+      "from": "s4",
+      "to": "s5",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "s5-s6",
+      "from": "s5",
+      "to": "s6",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "s6-s7",
+      "from": "s6",
+      "to": "s7",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "s7-s8",
+      "from": "s7",
+      "to": "s8",
+      "fromSide": "bottom",
+      "toSide": "top",
+      "label": "approved"
+    },
+    {
+      "id": "s8-s9",
+      "from": "s8",
+      "to": "s9",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "s9-s10",
+      "from": "s9",
+      "to": "s10",
+      "fromSide": "bottom",
+      "toSide": "top"
+    },
+    {
+      "id": "s7-s4",
+      "from": "s7",
+      "to": "s4",
+      "fromSide": "right",
+      "toSide": "right",
+      "label": "change",
+      "variant": "dashed"
+    },
+    {
+      "id": "s8-s4",
+      "from": "s8",
+      "to": "s4",
+      "fromSide": "left",
+      "toSide": "left",
+      "label": "out of date",
+      "variant": "dashed"
+    }
+  ]
+}
