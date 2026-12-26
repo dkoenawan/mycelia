@@ -1,6 +1,6 @@
 # How capture works
 
-**There is one way into the notes, and nothing is filed until the operator approves it.** A Claude project, the Notion pull and the terminal are only channels in front of it. The commands are in [the reference](../reference/capture.md).
+**There is one way into the notes, and nothing is filed until the operator approves it.** A Claude project, the Notion pull and the terminal are only channels in front of it. The commands, and [each step with its code](../reference/capture.md#from-capture-to-filed-note), are in the reference.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="drawings/capture-dark.svg">

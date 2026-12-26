@@ -49,6 +49,30 @@ When nothing is waiting, `draft` exits 0 before it checks Claude Code, so a lost
 | `dropped` | Filed nowhere. The capture is in the archive | Nothing. Save it again to bring it back |
 | `stuck` | It could not be drafted, and one ask in `00-inbox/` says why | Revise or drop it, or do what the ask says |
 
+## From capture to filed note
+
+The Claude project and Notion differ only in steps 1, 2 and 10. Everything between is the same code.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="drawings/capture-flow-dark.svg">
+  <img alt="The Claude project's brief and the Notion pull's row both become a capture, which is saved once. The drafting job picks it up, the model plans, writes and reviews, and the run stops with a draft. The operator decides. An approved draft is checked again and then filed whole or not at all, and the channel hears the outcome. A change, or a draft that is out of date, goes back to the drafting job." src="drawings/capture-flow-light.svg">
+</picture>
+
+| Step | What happens | Code |
+|---|---|---|
+| **1a** | The Claude project writes a brief of what the operator said to keep. This is an instruction to Claude, not code | [`plugin/skills/capture`](../../plugin/skills/capture/SKILL.md) |
+| **1b** | The Notion pull reads a row | [`source-inbox.ts`](../../integration/notion/src/adapters/notion/source-inbox.ts) |
+| **2a** | `save` takes the brief, or text from a terminal | [`capture/cli.ts`](../../src/capture/cli.ts) |
+| **2b** | The row becomes a capture of the same shape | [`capture-core.ts`](../../integration/notion/src/adapters/core/capture-core.ts) |
+| **3** | The capture is saved. One that is already known is not saved again | [`use-cases.ts`](../../src/capture/application/use-cases.ts) |
+| **4** | The drafting job applies decisions made while it was busy, then takes up what is waiting | [`use-cases.ts`](../../src/capture/application/use-cases.ts), [`run.ts`](../../src/ingest/run.ts) |
+| **5** | The model plans, writes and reviews the notes. [The ingest pipeline](ingest-pipeline.md) has the detail | [`notes.ts`](../../src/ingest/notes.ts) |
+| **6** | The run stops and keeps the draft. No note has changed | [`run.ts`](../../src/ingest/run.ts), [`review.ts`](../../src/ingest/review.ts) |
+| **7** | The operator approves, changes or drops it. A change goes back to step 4. A dropped capture goes to the archive | [`use-cases.ts`](../../src/capture/application/use-cases.ts) |
+| **8** | An approval of any other draft is refused. A draft that no longer fits goes back to step 4 | [`engine.ts`](../../src/capture/adapters/engine.ts), [`run.ts`](../../src/ingest/run.ts) |
+| **9** | The notes are written and checked. Any problem puts every file back | [`run.ts`](../../src/ingest/run.ts) |
+| **10** | The command's reply tells the Claude project what was filed. Notion's row is updated at its next pull | [`capture/cli.ts`](../../src/capture/cli.ts), [`pull-inbox.ts`](../../integration/notion/src/application/pull-inbox.ts) |
+
 ## Rules the code enforces
 
 - **Only an approval files a note.** It names one exact draft, as `<id>@<draft>`. An approval of any other draft is refused.
