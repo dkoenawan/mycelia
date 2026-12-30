@@ -2,8 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkIndex, similarity, words } from "../../src/know/application/check.ts";
-import { readIndex } from "../../src/know/adapters/disk.ts";
-import { VaultIndex } from "../../src/ingest/vault.ts";
+import { buildNames, readIndex } from "../../src/notes/adapters/vault-files.ts";
 import { tempVault } from "../helpers/vault.ts";
 import { hub, know, resource, SECTIONS } from "./fixtures.ts";
 
@@ -11,7 +10,7 @@ import { hub, know, resource, SECTIONS } from "./fixtures.ts";
 function findings(files: Record<string, string>): string[] {
   const v = tempVault(files);
   try {
-    const vault = VaultIndex.build(v.root);
+    const vault = buildNames(v.root);
     return checkIndex(readIndex(v.root), { resolves: (t) => vault.resolves(t) }).map((f) => `${f.code}:${f.path}`);
   } finally { v.done(); }
 }

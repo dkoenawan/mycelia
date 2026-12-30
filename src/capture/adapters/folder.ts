@@ -8,8 +8,8 @@ import { listCapture } from "../../ingest/capture.ts";
 import { atomicWrite } from "../../ingest/journal.ts";
 import { Ledger } from "../../ingest/ledger.ts";
 import { LEDGER_REL } from "../../ingest/run.ts";
-import { TARGET_DIRS } from "../../ingest/targets.ts";
-import { VaultIndex } from "../../ingest/vault.ts";
+import { TARGET_DIRS } from "../../notes/index.ts";
+import { buildNames } from "../../notes/adapters.ts";
 import type { CaptureFolder } from "../application/ports.ts";
 import { CAPTURE_DIR, idOf } from "./names.ts";
 
@@ -69,7 +69,7 @@ export class FsCaptureFolder implements CaptureFolder {
     const cur = await this.item(id);
     if (!cur) throw new Error(`no capture ${id} to replace`);
     if (cur.text === content) return;
-    const stem = VaultIndex.build(this.root).uniqueStem(`${id}-earlier`);
+    const stem = buildNames(this.root).uniqueStem(`${id}-earlier`);
     await mkdir(path.join(this.root, ARCHIVE_CAPTURE_DIR), { recursive: true });
     await createExclusive(path.join(this.root, ARCHIVE_CAPTURE_DIR, `${stem}.md`), cur.text);
     await atomicWrite(cur.abs, content);

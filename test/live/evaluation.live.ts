@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ClaudeCodeProvider } from "../../src/ingest/agent/claude-code.ts";
+import { ClaudeCodeProvider } from "../../src/notes/adapters/claude-code.ts";
 import { resolveClaude } from "../../src/lib/claude-bin.ts";
 import { CAPTURES, seedFiles } from "./eval/captures.ts";
 import { runNewFormat } from "./eval/arms.ts";

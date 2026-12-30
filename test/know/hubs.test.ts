@@ -80,7 +80,7 @@ test("fillChildren: empty list, and missing or reversed markers", () => {
 });
 
 test("unknown subcommand and extra arguments exit 2", async () => {
-  const { run } = await import("../../src/know/cli.ts");
+  const { run } = await import("../../src/know.ts");
   const { deps } = await import("./fixtures.ts");
   const d = deps("/nonexistent");
   assert.equal(await run(["bogus"], d), 2);

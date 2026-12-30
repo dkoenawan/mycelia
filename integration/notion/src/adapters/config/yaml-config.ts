@@ -6,7 +6,7 @@ import { chmod, mkdir, open, readFile, rename, rm } from "node:fs/promises";
 import path from "node:path";
 import { promisify } from "node:util";
 import { parse, stringify } from "yaml";
-import { READ_EXCLUDED } from "../../../../../src/ingest/targets.ts";
+import { READ_EXCLUDED } from "../../../../../src/notes/index.ts";
 import { ConfigUnsafe, type ConfigStore, type ConnectorConfig } from "../../application/ports.ts";
 
 export const CONFIG_REL = "control/notion.local.yaml";

@@ -2,9 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, symlinkSync } from "node:fs";
 import path from "node:path";
-import { VaultIndex, parseWikilinks, stripCode } from "../../src/ingest/vault.ts";
-import { FlatTargetIndex } from "../../src/ingest/targets.ts";
-import { parseFrontmatter, readFrontmatter, renderFrontmatter, splitFrontmatter } from "../../src/ingest/frontmatter.ts";
+import { buildNames, readFrontmatter } from "../../src/notes/adapters/vault-files.ts";
+import { parseWikilinks, stripCode } from "../../src/notes/domain/links.ts";
+import { FlatTargetIndex } from "../../src/notes/adapters/targets.ts";
+import { parseFrontmatter, renderFrontmatter, splitFrontmatter } from "../../src/notes/domain/frontmatter.ts";
 import { note, tempVault } from "../helpers/vault.ts";
 
 test("wikilink parsing: aliases, headings, blocks, embeds; code is skipped", () => {
@@ -39,7 +40,7 @@ test("vault index: mirrors Obsidian, resolves stems and filenames, skips dot-dir
   try {
     mkdirSync(path.join(v.root, "elsewhere"));
     symlinkSync(path.join(v.root, "20-areas"), path.join(v.root, "elsewhere", "linked-dir"));
-    const idx = VaultIndex.build(v.root);
+    const idx = buildNames(v.root);
     assert.deepEqual(idx.matches("career").sort(), ["20-areas/career.md", "30-resources/Career.md"]);
     assert.deepEqual(idx.matches("20-areas/career"), ["20-areas/career.md"]);
     assert.deepEqual(idx.matches("career.md").length, 2);
@@ -61,7 +62,7 @@ test("uniqueStem and uniqueFileName pick the first free name, excluding the item
     "40-archive/capture/note.txt": "x",
   });
   try {
-    const idx = VaultIndex.build(v.root);
+    const idx = buildNames(v.root);
     assert.equal(idx.uniqueStem("designing-agentic-workflows"), "designing-agentic-workflows-3");
     assert.equal(idx.uniqueStem("fresh"), "fresh");
     assert.equal(idx.uniqueStem("post"), "post-2");
@@ -102,7 +103,7 @@ test("target index: lists area and project notes, keeps unparseable ones, leaves
     "10-projects/sub/nested.md": note("nested", "not direct"),
   });
   try {
-    const idx = await FlatTargetIndex.load(v.root, VaultIndex.build(v.root));
+    const idx = await FlatTargetIndex.load(v.root, buildNames(v.root));
     assert.deepEqual(idx.targets().map((t) => [t.slug, t.kind, t.relPath, t.description]), [
       ["career", "area", "20-areas/career.md", "Work and career growth"],
       ["health", "area", "20-areas/health.md", ""],
@@ -125,7 +126,7 @@ test("vault index: node_modules .md files don't take names, so new notes get no 
     "30-resources/other.md": "x",
   });
   try {
-    const idx = VaultIndex.build(v.root);
+    const idx = buildNames(v.root);
     assert.equal(idx.uniqueStem("history"), "history");
     assert.equal(idx.uniqueStem("changes"), "changes");
     assert.deepEqual(idx.stemPaths("history"), []);

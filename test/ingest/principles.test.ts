@@ -9,8 +9,7 @@ import { declarePrinciple, linkNote, relink } from "../../src/ingest/principles.
 import { FakeResearch } from "../../src/ingest/research.ts";
 import { processItem } from "../../src/ingest/run.ts";
 import { retarget } from "../../src/migrate/links.ts";
-import { VaultIndex } from "../../src/ingest/vault.ts";
-import { readIndex } from "../../src/know/adapters/disk.ts";
+import { buildNames, readIndex } from "../../src/notes/adapters/vault-files.ts";
 import { checkIndex } from "../../src/know/application/check.ts";
 import { BOOTSTRAP_AREA, makeContext } from "../helpers/pipeline.ts";
 import { canaryOf, staged, type Script } from "../helpers/staged.ts";
@@ -50,7 +49,7 @@ async function ingest(root: string, s: Script, research?: FakeResearch) {
 const read = (root: string, rel: string): string => readFileSync(path.join(root, rel), "utf8");
 const has = (root: string, rel: string): boolean => existsSync(path.join(root, rel));
 function problems(root: string): string[] {
-  const vi = VaultIndex.build(root);
+  const vi = buildNames(root);
   return checkIndex(readIndex(root), { resolves: (t) => vi.resolves(t) }).map((f) => `${f.code}:${f.path}`);
 }
 

@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { tempVault } from "../helpers/vault.ts";
-import { readIndex } from "../../src/know/adapters/disk.ts";
-import { createKnowServer, SERVER_NAME } from "../../src/know/adapters/sdk-tools.ts";
-import { KnowReader } from "../../src/know/application/reader.ts";
+import { readIndex } from "../../src/notes/adapters/vault-files.ts";
+import { createKnowServer, SERVER_NAME } from "../../src/notes/adapters/sdk-tools.ts";
+import { KnowReader } from "../../src/notes/application/reader.ts";
 import { corpusFiles } from "./corpus.ts";
 
 async function connect(): Promise<{ client: Client; done: () => Promise<void> }> {

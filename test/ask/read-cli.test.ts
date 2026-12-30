@@ -3,11 +3,11 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { tempVault } from "../helpers/vault.ts";
-import { run } from "../../src/know/cli.ts";
+import { run } from "../../src/know.ts";
 import { dispatch, GROUPS } from "../../src/mycelia.ts";
-import { corpusFiles } from "./corpus.ts";
-import { deps } from "./fixtures.ts";
-import { FakeProvider, structured } from "../../src/ingest/agent/fake.ts";
+import { corpusFiles } from "../notes/corpus.ts";
+import { deps } from "../know/fixtures.ts";
+import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
 import { canaryOf } from "../helpers/staged.ts";
 
 async function call(root: string, args: string[]): Promise<{ code: number; text: string; err: string }> {

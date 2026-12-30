@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tempVault } from "../helpers/vault.ts";
-import { readIndex } from "../../src/know/adapters/disk.ts";
-import { SearchIndex } from "../../src/know/application/search.ts";
+import { readIndex } from "../../src/notes/adapters/vault-files.ts";
+import { SearchIndex } from "../../src/notes/application/search.ts";
 import { corpusFiles, NOTES, QUESTIONS } from "./corpus.ts";
 
 test("expected note is in the top 3 for at least 90% of 20 questions over 30+ notes", () => {

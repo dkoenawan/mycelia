@@ -2,9 +2,8 @@
 // A user note declares the explanation's slug in `principles:`. That key is written only here, so
 // a `[[slug]]` it names may stay open until the explanation is written. Each edit only adds, except
 // `relink`, which moves a link that was open into `related:` once its note lands in another branch.
-import { principlesOf, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
+import { parseFrontmatter, principlesOf, splitFrontmatter, type KnowIndex, type KnowNote } from "../notes/index.ts";
 import { relatedOf, setFrontmatterKey, withSources } from "./fold.ts";
-import { parseFrontmatter, splitFrontmatter } from "./frontmatter.ts";
 
 /** "link" is a wikilink under `## Related` (same branch, or not yet written); "related" a slug in `related:`. */
 export type LinkForm = "link" | "related";

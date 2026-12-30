@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { FakeProvider } from "../../src/ingest/agent/fake.ts";
+import { FakeProvider } from "../../src/notes/adapters/fake.ts";
 import { listCapture, type CaptureItem } from "../../src/ingest/capture.ts";
 import { Ledger } from "../../src/ingest/ledger.ts";
 import { LockHeld, acquireLock } from "../../src/ingest/lock.ts";

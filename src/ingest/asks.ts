@@ -2,10 +2,10 @@
 // entry for one capture item; its frontmatter is the visible hold state.
 import { readdir } from "node:fs/promises";
 import path from "node:path";
-import { readFrontmatter, renderFrontmatter } from "./frontmatter.ts";
+import { readFrontmatter } from "../notes/adapters.ts";
+import { renderFrontmatter, type VaultIndex } from "../notes/index.ts";
 import type { Ledger } from "./ledger.ts";
 import type { PlanOp } from "./journal.ts";
-import type { VaultIndex } from "./vault.ts";
 
 export const INBOX_DIR = "00-inbox";
 export const ARCHIVE_CAPTURE_DIR = "40-archive/capture";

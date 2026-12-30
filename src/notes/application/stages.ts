@@ -3,7 +3,7 @@
 // hand-written validator that decides (DES-012). Any violation fails the call.
 // Model text is data until a validator has accepted it; the renderer sanitises
 // it again before it reaches a note.
-import { KIND_SECTIONS, NOTE_KINDS, type Kind } from "../know/domain/model.ts";
+import { KIND_SECTIONS, NOTE_KINDS, type Kind } from "../domain/model.ts";
 
 export const MAX_TOPICS = 5;
 /** First principles one capture's how-tos may rest on (#73). */

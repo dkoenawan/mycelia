@@ -3,11 +3,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { tempVault } from "../helpers/vault.ts";
+import { vaultFiles } from "../../src/notes/adapters/vault-files.ts";
 import { canaryOf } from "../helpers/staged.ts";
-import { FakeProvider, structured } from "../../src/ingest/agent/fake.ts";
-import { AgentItemError, type AgentRequest } from "../../src/ingest/agent/provider.ts";
-import { vaultAccessAt } from "../../src/ingest/targets.ts";
-import { ANSWER_MAX, askVault, renderAnswers } from "../../src/know/application/ask.ts";
+import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
+import { AgentItemError, type AgentRequest } from "../../src/notes/application/ports.ts";
+import { vaultAccessAt } from "../../src/notes/adapters/targets.ts";
+import { ANSWER_MAX, askVault, renderAnswers } from "../../src/notes/application/ask.ts";
 import { corpusFiles } from "./corpus.ts";
 
 const QS = [{ id: "a", text: "How is a starter kept?" }, { id: "b", text: "What does steam do?" }];
@@ -15,7 +16,7 @@ const QS = [{ id: "a", text: "How is a starter kept?" }, { id: "b", text: "What 
 function ask(reply: (req: AgentRequest) => unknown): { run: () => ReturnType<typeof askVault>; fake: FakeProvider; done: () => void } {
   const v = tempVault(corpusFiles());
   const fake = new FakeProvider((req) => structured(reply(req)));
-  return { run: () => askVault(fake, vaultAccessAt(v.root), QS), fake, done: () => { v.done(); } };
+  return { run: () => askVault(fake, vaultFiles(v.root), vaultAccessAt(v.root), QS), fake, done: () => { v.done(); } };
 }
 
 test("answers come back per question, cites resolved to the vault's slugs, in one read call with vault access", async () => {
@@ -56,6 +57,6 @@ test("notes in excluded folders can't be cited", async () => {
   const files = { ...corpusFiles(), "control/hidden-note.md": "---\nname: hidden-note\ndescription: x\ntype: resource\n---\nx\n" };
   const v = tempVault(files);
   const fake = new FakeProvider((req) => structured({ canary: canaryOf(req), answers: [{ id: "a", answer: "ok", cites: [{ slug: "hidden-note" }] }] }));
-  await assert.rejects(askVault(fake, vaultAccessAt(v.root), [QS[0] ?? { id: "a", text: "" }]), /hidden-note/);
+  await assert.rejects(askVault(fake, vaultFiles(v.root), vaultAccessAt(v.root), [QS[0] ?? { id: "a", text: "" }]), /hidden-note/);
   v.done();
 });

@@ -1,14 +1,14 @@
 // Builds an ItemContext over a temp vault with a FakeProvider.
 import { mkdirSync } from "node:fs";
 import path from "node:path";
-import { FakeProvider, type FakeResponder } from "../../src/ingest/agent/fake.ts";
+import { FakeProvider, type FakeResponder } from "../../src/notes/adapters/fake.ts";
 import { staged } from "./staged.ts";
 import { scanAsks } from "../../src/ingest/asks.ts";
 import { Journal } from "../../src/ingest/journal.ts";
 import { Ledger } from "../../src/ingest/ledger.ts";
 import type { ItemContext } from "../../src/ingest/run.ts";
-import { FlatTargetIndex } from "../../src/ingest/targets.ts";
-import { VaultIndex } from "../../src/ingest/vault.ts";
+import { FlatTargetIndex } from "../../src/notes/adapters/targets.ts";
+import { buildNames } from "../../src/notes/adapters/vault-files.ts";
 
 export const BOOTSTRAP_AREA = (slug: string, description: string): string => [
   "---", `name: ${slug}`, `description: ${description}`, "type: area", "created: 2026-09-27", "updated: 2026-09-27", "---", "",
@@ -33,7 +33,7 @@ export function thinCapture(): FakeResponder {
 export async function makeContext(root: string, responder: FakeResponder, extra: Partial<ItemContext> = {}): Promise<ItemContext & { fake: FakeProvider; logs: string[] }> {
   const stateDir = path.join(root, ".state/ingest-inbox");
   mkdirSync(stateDir, { recursive: true });
-  const vault = VaultIndex.build(root);
+  const vault = buildNames(root);
   const fake = new FakeProvider(responder);
   const logs: string[] = [];
   return {

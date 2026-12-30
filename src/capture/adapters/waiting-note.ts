@@ -2,7 +2,7 @@
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { INBOX_DIR } from "../../ingest/asks.ts";
-import { parseFrontmatter, splitFrontmatter } from "../../ingest/frontmatter.ts";
+import { parseFrontmatter, splitFrontmatter } from "../../notes/index.ts";
 import { atomicWrite } from "../../ingest/journal.ts";
 import { utcDate } from "../../lib/dates.ts";
 import type { Clock, WaitingList } from "../application/ports.ts";

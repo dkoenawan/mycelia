@@ -1,9 +1,9 @@
 // A fictional flat vault and a scripted model for the migration tests (#54). All text is made up.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { FakeProvider, type FakeResponder } from "../../src/ingest/agent/fake.ts";
-import type { AgentRequest } from "../../src/ingest/agent/provider.ts";
-import type { KnowDeps } from "../../src/know/cli.ts";
+import { FakeProvider, type FakeResponder } from "../../src/notes/adapters/fake.ts";
+import type { AgentRequest } from "../../src/notes/application/ports.ts";
+import type { KnowDeps } from "../../src/know.ts";
 import { tempVault, type TempVault } from "./vault.ts";
 import { BOOTSTRAP_AREA } from "./pipeline.ts";
 import { prose, staged } from "./staged.ts";

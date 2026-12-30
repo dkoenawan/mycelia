@@ -5,18 +5,18 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import os from "node:os";
-import { run } from "../../src/know/cli.ts";
+import { run } from "../../src/know.ts";
 import { describeEntry } from "../../src/migrate/cli.ts";
 import { unresolvedLinks } from "../../src/migrate/links.ts";
 import { FakeResearch } from "../../src/ingest/research.ts";
 import { flatVault, harness, itemOf, responder, snapshot } from "../helpers/migrate.ts";
 import { canaryOf } from "../helpers/staged.ts";
-import { FakeProvider, structured } from "../../src/ingest/agent/fake.ts";
+import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
 import { Ledger } from "../../src/ingest/ledger.ts";
 import { LEDGER_REL } from "../../src/ingest/run.ts";
 import { know } from "../know/fixtures.ts";
 import { parsePlan, PLAN_REL } from "../../src/migrate/model.ts";
-import { readIndex } from "../../src/know/adapters/disk.ts";
+import { readIndex } from "../../src/notes/adapters/vault-files.ts";
 
 const THIN = { thin: ["ledger-habits"] };
 

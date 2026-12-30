@@ -2,7 +2,7 @@
 // ingest session. Everything that changes notes goes through the engine's own
 // lock, journal, check and undo.
 import path from "node:path";
-import { ProviderUnavailable, type AgentProvider } from "../../ingest/agent/provider.ts";
+import { ProviderUnavailable, type AgentProvider } from "../../notes/index.ts";
 import { ARCHIVE_CAPTURE_DIR, scanAsks } from "../../ingest/asks.ts";
 import { isHeld, listCapture } from "../../ingest/capture.ts";
 import { Journal, moveNoClobber } from "../../ingest/journal.ts";
@@ -10,7 +10,7 @@ import { LockHeld, acquireLock } from "../../ingest/lock.ts";
 import { DraftStore } from "../../ingest/review.ts";
 import { EXIT, STATE_DIR, runIngest, type ItemOutcome } from "../../ingest/run.ts";
 import { openIngestSession, type IngestSession } from "../../ingest/session.ts";
-import { VaultIndex } from "../../ingest/vault.ts";
+import { buildNames } from "../../notes/adapters.ts";
 import type { FilingEngine } from "../application/ports.ts";
 import type { Decision, DecisionResult } from "../domain/outcome.ts";
 import { idOf } from "./names.ts";
@@ -113,7 +113,7 @@ export class IngestEngine implements FilingEngine {
       const item = (await listCapture(root)).find((i) => idOf(i.name) === id);
       if (!item) return "ok";
       await new DraftStore(root).remove(item.name);
-      const vault = VaultIndex.build(root);
+      const vault = buildNames(root);
       for (const a of (await scanAsks(root)).filter((x) => x.item === item.name)) {
         const stem = vault.uniqueStem(slug(a.rel), [a.rel]);
         await moveNoClobber(path.join(root, a.rel), path.join(root, ARCHIVE_CAPTURE_DIR, `${stem}.md`));

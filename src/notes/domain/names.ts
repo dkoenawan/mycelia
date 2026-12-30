@@ -1,47 +1,8 @@
 // Vault index (DES-006): mirrors what Obsidian indexes, so link resolution and
-// unique names agree with what the operator sees. Built once per run, updated
-// in memory as the run creates and moves files.
-import { readdirSync } from "node:fs";
+// unique names agree with what the operator sees. Filled once per run by
+// buildNames (adapters/vault-files.ts), updated in memory as the run creates and
+// moves files.
 import path from "node:path";
-
-export interface Wikilink {
-  target: string;
-  embed: boolean;
-  raw: string;
-}
-
-const LINK = /(!?)\[\[([^\]|#^]+)(?:[#^][^\]|]*)?(?:\|[^\]]*)?\]\]/g;
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-
-/** Remove fenced code blocks and inline code spans, keeping line structure. */
-export function stripCode(text: string): string {
-  const out: string[] = [];
-  let fence: string | null = null;
-  for (const line of text.split("\n")) {
-    const m = FENCE.exec(line);
-    if (fence) {
-      if (m?.[1] && m[1][0] === fence[0] && m[1].length >= fence.length && line.trim() === m[1]) fence = null;
-      out.push("");
-      continue;
-    }
-    if (m?.[1]) {
-      fence = m[1];
-      out.push("");
-      continue;
-    }
-    out.push(line.replace(/(`+)(?:(?!\1)[\s\S])*?\1/g, (s) => " ".repeat(s.length)));
-  }
-  return out.join("\n");
-}
-
-export function parseWikilinks(text: string): Wikilink[] {
-  const links: Wikilink[] = [];
-  for (const m of stripCode(text).matchAll(LINK)) {
-    const target = (m[2] ?? "").trim();
-    if (target) links.push({ target, embed: m[1] === "!", raw: m[0] });
-  }
-  return links;
-}
 
 const EXT = /\.([A-Za-z0-9]{1,8})$/;
 
@@ -73,30 +34,6 @@ export class VaultIndex {
 
   private constructor(root: string) {
     this.root = root;
-  }
-
-  /** Walk every file under root except dot-directories and node_modules; symlinked directories aren't followed. */
-  static build(root: string): VaultIndex {
-    const idx = new VaultIndex(root);
-    const stack = [""];
-    while (stack.length > 0) {
-      const rel = stack.pop() ?? "";
-      let entries;
-      try {
-        entries = readdirSync(path.join(root, rel), { withFileTypes: true });
-      } catch {
-        continue;
-      }
-      for (const e of entries) {
-        const r = rel ? `${rel}/${e.name}` : e.name;
-        if (e.isDirectory()) {
-          if (!e.name.startsWith(".") && e.name !== "node_modules") stack.push(r);
-        } else if (e.isFile() || e.isSymbolicLink()) {
-          idx.add(r);
-        }
-      }
-    }
-    return idx;
   }
 
   static empty(root: string): VaultIndex {

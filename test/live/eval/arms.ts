@@ -1,7 +1,7 @@
 // Runs one capture through the new pipeline in a throwaway vault (never a real one).
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import type { AgentProvider } from "../../../src/ingest/agent/provider.ts";
+import type { AgentProvider } from "../../../src/notes/application/ports.ts";
 import { runIngest } from "../../../src/ingest/run.ts";
 import { know } from "../../know/fixtures.ts";
 import { approveAll } from "../../helpers/review.ts";

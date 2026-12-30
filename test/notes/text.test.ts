@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { capText, label, oneLine, stem, tokens, words, tokenCount } from "../../src/know/application/text.ts";
+import { capText, label, oneLine, stem, tokenCount, tokens, words } from "../../src/notes/application/text.ts";
 
 function rng(seed: number): () => number {
   let s = seed >>> 0;

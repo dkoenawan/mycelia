@@ -1,9 +1,15 @@
-// Reads resources, areas and projects from disk on every call (no cache). The
-// parent of a resource note is its folder; nothing else is stored (ADR-0011).
+// Reads the vault from disk. readIndex reads resources, areas and projects on
+// every call (no cache): the parent of a resource note is its folder; nothing
+// else is stored (ADR-0011).
 import { readdirSync, readFileSync } from "node:fs";
+import { open } from "node:fs/promises";
 import path from "node:path";
-import { parseFrontmatter, splitFrontmatter } from "../../ingest/frontmatter.ts";
-import { RESOURCES_DIR, type KnowFolder, type KnowIndex, type KnowNote, type NoteKind } from "../domain/model.ts";
+import type { VaultFiles } from "../application/ports.ts";
+import { opensFrontmatter, parseFrontmatter, splitFrontmatter, type ParsedFrontmatter } from "../domain/frontmatter.ts";
+import { AREAS_DIR, PROJECTS_DIR, RESOURCES_DIR } from "../domain/layout.ts";
+import type { KnowFolder, KnowIndex, KnowNote, NoteKind } from "../domain/model.ts";
+import { VaultIndex } from "../domain/names.ts";
+import { noteFromText } from "../domain/note.ts";
 
 const SKIPPED_DIRS = new Set(["attachments", "node_modules"]);
 
@@ -16,16 +22,6 @@ function listDir(abs: string): { name: string; dir: boolean }[] {
   } catch {
     return [];
   }
-}
-
-/** A note as the index holds it, from its text. The ingester uses it to check a note before writing it. */
-export function noteFromText(rel: string, text: string, kind: NoteKind, folders: string[]): KnowNote {
-  const split = splitFrontmatter(text);
-  const parsed = parseFrontmatter(split.yaml);
-  return {
-    path: rel, slug: path.posix.basename(rel, ".md"), kind, folders, text,
-    fm: parsed.data, fmError: parsed.error ?? (split.yaml === null ? "no frontmatter" : null), body: split.body,
-  };
 }
 
 function readNote(root: string, rel: string, kind: NoteKind, folders: string[]): KnowNote {
@@ -53,7 +49,52 @@ export function readIndex(root: string): KnowIndex {
   const notes: KnowNote[] = [];
   const folders: KnowFolder[] = [];
   walk(root, RESOURCES_DIR, "resource", notes, folders);
-  walk(root, "20-areas", "area", notes, folders);
-  walk(root, "10-projects", "project", notes, folders);
+  walk(root, AREAS_DIR, "area", notes, folders);
+  walk(root, PROJECTS_DIR, "project", notes, folders);
   return { notes, folders };
+}
+
+/** The vault at `root`, for the application layer. */
+export function vaultFiles(root: string): VaultFiles {
+  return { notes: () => readIndex(root) };
+}
+
+/** Frontmatter of a file, reading at most `capBytes` (DES-007: 8 KB). */
+export async function readFrontmatter(file: string, capBytes = 8192): Promise<ParsedFrontmatter> {
+  const fh = await open(file, "r");
+  try {
+    const buf = Buffer.alloc(capBytes);
+    const { bytesRead } = await fh.read(buf, 0, capBytes, 0);
+    const text = buf.subarray(0, bytesRead).toString("utf8");
+    if (!opensFrontmatter(text)) return { data: null, error: null };
+    const split = splitFrontmatter(text);
+    if (split.yaml === null) return { data: null, error: `no closing --- within ${capBytes} bytes` };
+    return parseFrontmatter(split.yaml);
+  } finally {
+    await fh.close();
+  }
+}
+
+/** The vault's names: every file under root except dot-directories and node_modules; symlinked directories aren't followed. */
+export function buildNames(root: string): VaultIndex {
+  const idx = VaultIndex.empty(root);
+  const stack = [""];
+  while (stack.length > 0) {
+    const rel = stack.pop() ?? "";
+    let entries;
+    try {
+      entries = readdirSync(path.join(root, rel), { withFileTypes: true });
+    } catch {
+      continue;
+    }
+    for (const e of entries) {
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) {
+        if (!e.name.startsWith(".") && e.name !== "node_modules") stack.push(r);
+      } else if (e.isFile() || e.isSymbolicLink()) {
+        idx.add(r);
+      }
+    }
+  }
+  return idx;
 }

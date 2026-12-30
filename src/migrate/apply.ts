@@ -3,22 +3,19 @@
 // (composeNotes). Nothing here chooses a path or writes a file except through a journaled plan.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { ProviderUnavailable } from "../ingest/agent/provider.ts";
+import { noteFromText, ProviderUnavailable, RESOURCES_DIR, splitFrontmatter, type KnowIndex, type KnowNote } from "../notes/index.ts";
 import { ARCHIVE_CAPTURE_DIR, INBOX_DIR, itemStem, renderAsk, renderSideAsk, type AskDetails } from "../ingest/asks.ts";
 import { addBacklink } from "../ingest/backlinks.ts";
 import { extractUrls, fetchSources, isThin } from "../ingest/fetch.ts";
 import { setFrontmatterKey } from "../ingest/fold.ts";
-import { splitFrontmatter } from "../ingest/frontmatter.ts";
 import { sha256File, type JournalOp, type PlanOp } from "../ingest/journal.ts";
 import { composeNotes, type Composed, type PlannedNote, type Source } from "../ingest/notes.ts";
 import { noResearch, type ResearchPort, type ResearchRequest } from "../ingest/research.ts";
 import { transact, RunAbort, type ItemContext } from "../ingest/run.ts";
 import type { ItemRecord } from "../ingest/ledger.ts";
-import { noteFromText, readIndex } from "../know/adapters/disk.ts";
+import { buildNames, readIndex } from "../notes/adapters.ts";
 import { checkIndex } from "../know/application/check.ts";
 import { planHubs, scaffold } from "../know/application/hubs.ts";
-import { RESOURCES_DIR, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
-import { VaultIndex } from "../ingest/vault.ts";
 import { inboundFiles, retarget, unresolvedLinks } from "./links.ts";
 import { MODEL_ACTIONS, type MigrationPlan, type PlanBranch, type PlanEntry } from "./model.ts";
 
@@ -399,7 +396,7 @@ export async function applyEntry(env: EntryEnv, e: PlanEntry): Promise<EntryResu
       for (const k of now) if (!before.has(k)) problems.push(`a link that resolved no longer does: [[${k.split("\0")[1] ?? ""}]] in ${k.split("\0")[0] ?? ""}`);
       if (built.written.length > 0) {
         const index = readIndex(ctx.root);
-        const vault = VaultIndex.build(ctx.root);
+        const vault = buildNames(ctx.root);
         for (const f of checkIndex(index, { resolves: (t) => vault.resolves(t) })) {
           if (built.written.includes(f.path) && !["overlap", "unfiled", "crowded"].includes(f.code)) problems.push(`standard (${f.code}): ${f.message}`);
         }

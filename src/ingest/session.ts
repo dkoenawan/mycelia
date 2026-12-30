@@ -11,7 +11,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import { appendDaily } from "../lib/daily.ts";
 import { utcDate, utcStamp, utcTime } from "../lib/dates.ts";
-import { ProviderNotReady, type AgentProvider } from "./agent/provider.ts";
+import { ProviderNotReady, type AgentProvider, type VaultIndex } from "../notes/index.ts";
 import { INBOX_DIR, itemLink, itemStem, ownedAsks, renderAsk, scanAsks } from "./asks.ts";
 import { CAPTURE_DIR, type CaptureItem } from "./capture.ts";
 import { isThin } from "./fetch.ts";
@@ -21,8 +21,7 @@ import { createResearch } from "./research.ts";
 import { DraftStore, type Draft } from "./review.ts";
 import { acquireLock, type Lock } from "./lock.ts";
 import { EXIT, IGNORE_PROBES, LEDGER_REL, RunAbort, STATE_DIR, dropItem, holdItem, landDraft, processItem, type ItemContext, type ItemOutcome } from "./run.ts";
-import { FlatTargetIndex } from "./targets.ts";
-import { VaultIndex } from "./vault.ts";
+import { buildNames, FlatTargetIndex } from "../notes/adapters.ts";
 
 const execFileP = promisify(execFile);
 
@@ -70,7 +69,7 @@ export async function ingestPreflight(root: string, provider: AgentProvider): Pr
     if (!(await isDir(path.join(root, rel)))) throw new CantStart(`${rel}/ is missing (${what}). Restore it from the framework (git checkout -- ${rel}), then retry. Nothing was changed.`);
   }
   await gitIgnoreProbes(root);
-  const vault = VaultIndex.build(root);
+  const vault = buildNames(root);
   const targets = await FlatTargetIndex.load(root, vault);
   if (targets.targets().length === 0) {
     throw new CantStart("no area or project notes to place captures under — run `task bootstrap-areas` (or create one in 20-areas/ or 10-projects/). Nothing was changed.");
@@ -305,7 +304,7 @@ export async function openIngestSession(o: SessionOptions): Promise<IngestSessio
         await ledger.append({ event: "item", run, item: recovered.item, sha256: recovered.itemSha, outcome: "recovered", reason: `rolled back an interrupted run (${recovered.run})` });
         log(`recovered ${recovered.item}: rolled back the interrupted run ${recovered.run}`);
         // The index was built before the rollback; files it undid are still listed, and files it restored are not.
-        ctx.vault = VaultIndex.build(o.root);
+        ctx.vault = buildNames(o.root);
       }
     } catch (e) {
       if (!(e instanceof RollbackConflict)) throw e;

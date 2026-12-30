@@ -7,25 +7,21 @@
 // Nothing here writes to the vault; it returns what to write.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { AgentItemError, NO_ACCESS, type AgentProvider, type Stage, type VaultAccess } from "./agent/provider.ts";
-import { readIndex, noteFromText } from "../know/adapters/disk.ts";
+import {
+  AgentItemError, asKind, askVault, buildPrompt, dataLine, draftSchema, FOLD_SCHEMA, HUB_END, HUB_START, KIND_SECTIONS, MAX_REVISIONS, MAX_TOPICS,
+  NO_ACCESS, noteFromText, OVERLAP_THRESHOLD, parseRawOutput, PLACE_SCHEMA, PLAN_SCHEMA, principlesOf, READ_LIMITS, renderAnswers, REVIEW_SCHEMA,
+  SearchIndex, validateDraft, validateFold, validatePlace, validatePlan, validateReview, type AgentProvider, type BuiltPrompt, type CitedAnswer,
+  type Draft, type Fold, type Kind, type KnowIndex, type KnowNote, type Nonces, type Placement, type Plan, type Principle, type PrinciplePlacement,
+  type Question, type Review, type Stage, type Validation, type VaultAccess, type VaultIndex,
+} from "../notes/index.ts";
+import { readIndex, vaultFiles } from "../notes/adapters.ts";
 import { checkIndex, similarity, typesDiffer, words } from "../know/application/check.ts";
-import { askVault, READ_LIMITS, renderAnswers, type CitedAnswer, type Question } from "../know/application/ask.ts";
-import { SearchIndex } from "../know/application/search.ts";
-import { asKind, HUB_END, HUB_START, KIND_SECTIONS, OVERLAP_THRESHOLD, principlesOf, type KnowIndex, type KnowNote } from "../know/domain/model.ts";
 import type { AskDetails, SideAsk } from "./asks.ts";
 import type { ItemRecord } from "./ledger.ts";
-import { buildPrompt, dataLine, type BuiltPrompt } from "./prompt.ts";
 import { resourceSlugBase, renderNote, sanitize, type NoteInput } from "./render.ts";
 import { FOLD_ARCHIVE_DIR, archiveCopy, buildFold } from "./fold.ts";
 import { declarePrinciple, linkForm, linkNote, openPrinciples, relink } from "./principles.ts";
 import type { ResearchedSource, ResearchPort, ResearchStats } from "./research.ts";
-import {
-  FOLD_SCHEMA, MAX_REVISIONS, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA,
-  MAX_TOPICS, draftSchema, parseRawOutput, validateDraft, validateFold, validatePlace, validatePlan, validateReview,
-  type Draft, type Fold, type Kind, type Nonces, type Placement, type Plan, type Principle, type PrinciplePlacement, type Review, type Validation,
-} from "./stages.ts";
-import type { VaultIndex } from "./vault.ts";
 
 /** Per-call limits: more room than the old single call, since each step now does one job. */
 export const STAGE_LIMITS: Record<Stage, { maxTurns: number; timeoutMs: number }> = {
@@ -235,7 +231,7 @@ async function readVault(i: ComposeInput, t: Tally, questions: readonly Question
   t.calls++;
   t.stages["read"] = (t.stages["read"] ?? 0) + 1;
   try {
-    const r = await askVault(i.provider, access, questions);
+    const r = await askVault(i.provider, vaultFiles(access.root), access, questions);
     count(i, t, "read", r);
     if (r.injectionSuspected) t.injection = true;
     for (const a of r.answers) i.log(`  read ${a.id}: ${String(a.answer.length)} chars, cites ${a.cites.map((c) => c.slug).join(", ") || "none"}`);

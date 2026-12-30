@@ -1,9 +1,9 @@
 // The research step (#53): query screening, config, limits, and isolation. All text is fictional.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FakeProvider, structured } from "../../src/ingest/agent/fake.ts";
-import { AgentItemError, checkAccess, STAGE_ACCESS, type AgentRequest, type Stage } from "../../src/ingest/agent/provider.ts";
-import { ClaudeCodeProvider } from "../../src/ingest/agent/claude-code.ts";
+import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
+import { AgentItemError, checkAccess, STAGE_ACCESS, type AgentRequest, type Stage } from "../../src/notes/application/ports.ts";
+import { ClaudeCodeProvider } from "../../src/notes/adapters/claude-code.ts";
 import { DEFAULT_LIMITS, Researcher, loadResearchConfig, screenQuery, type ResearchConfig } from "../../src/ingest/research.ts";
 import { canaryOf } from "../helpers/staged.ts";
 import { tempVault } from "../helpers/vault.ts";

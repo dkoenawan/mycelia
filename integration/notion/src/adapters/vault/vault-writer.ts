@@ -4,7 +4,7 @@ import { open } from "node:fs/promises";
 import path from "node:path";
 import { INBOX_DIR } from "../../../../../src/ingest/asks.ts";
 import { CAPTURE_DIR } from "../../../../../src/ingest/capture.ts";
-import { VaultIndex } from "../../../../../src/ingest/vault.ts";
+import { buildNames } from "../../../../../src/notes/adapters.ts";
 import { appendDaily } from "../../../../../src/lib/daily.ts";
 import type { VaultWriter } from "../../application/ports.ts";
 import { isIgnored } from "../config/yaml-config.ts";
@@ -37,7 +37,7 @@ export class FsVaultWriter implements VaultWriter {
   }
 
   uniqueAskStem(base: string): Promise<string> {
-    return Promise.resolve(VaultIndex.build(this.root).uniqueStem(base));
+    return Promise.resolve(buildNames(this.root).uniqueStem(base));
   }
 
   async writeAsk(stem: string, content: string): Promise<string> {

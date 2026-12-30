@@ -5,17 +5,16 @@
 import { existsSync, readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
-import { AgentItemError, NO_ACCESS, type AgentProvider } from "../ingest/agent/provider.ts";
+import {
+  AgentItemError, buildPrompt, dataLine, NO_ACCESS, parseRawOutput, parseWikilinks, PLAN_SCHEMA, validatePlan, type AgentProvider, type KnowNote,
+  type VaultIndex,
+} from "../notes/index.ts";
 import { ARCHIVE_CAPTURE_DIR } from "../ingest/asks.ts";
 import { atomicWrite, sha256 } from "../ingest/journal.ts";
 import { gate } from "../ingest/notes.ts";
-import { buildPrompt, dataLine } from "../ingest/prompt.ts";
 import { loadResearchConfig, screenQuery } from "../ingest/research.ts";
-import { parseRawOutput, PLAN_SCHEMA, validatePlan } from "../ingest/stages.ts";
-import { parseWikilinks, VaultIndex } from "../ingest/vault.ts";
-import { readIndex } from "../know/adapters/disk.ts";
+import { buildNames, readIndex } from "../notes/adapters.ts";
 import { checkIndex } from "../know/application/check.ts";
-import type { KnowNote } from "../know/domain/model.ts";
 import { inboundFiles } from "./links.ts";
 import { needsQuestions, parsePlan, PLAN_REL, PLAN_VERSION, renderPlan, type MigrationPlan, type PlanBranch, type PlanEntry } from "./model.ts";
 
@@ -80,7 +79,7 @@ export interface PlanInput {
 
 export async function buildPlan(i: PlanInput): Promise<MigrationPlan> {
   const index = readIndex(i.root);
-  const vault = VaultIndex.build(i.root);
+  const vault = buildNames(i.root);
   const existingFolders = new Set(index.folders.map((f) => f.path.replace(/^30-resources\//, "")));
   const areaSlugs = new Set(index.notes.filter((n) => n.kind !== "resource").map((n) => n.slug.toLowerCase()));
   const resources = index.notes.filter((n) => n.kind === "resource" && !isHub(n)).sort((a, b) => (a.path < b.path ? -1 : 1));

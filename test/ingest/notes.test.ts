@@ -9,12 +9,11 @@ import { Journal } from "../../src/ingest/journal.ts";
 import { checkAdditive } from "../../src/ingest/fold.ts";
 import { DEFAULT_LIMITS, FakeResearch, Researcher } from "../../src/ingest/research.ts";
 import { processItem, runIngest, EXIT, LEDGER_REL } from "../../src/ingest/run.ts";
-import { readIndex } from "../../src/know/adapters/disk.ts";
+import { buildNames, readIndex } from "../../src/notes/adapters/vault-files.ts";
 import { checkIndex } from "../../src/know/application/check.ts";
-import { VaultIndex } from "../../src/ingest/vault.ts";
 import { Ledger } from "../../src/ingest/ledger.ts";
-import { FakeProvider } from "../../src/ingest/agent/fake.ts";
-import type { AgentRequest } from "../../src/ingest/agent/provider.ts";
+import { FakeProvider } from "../../src/notes/adapters/fake.ts";
+import type { AgentRequest } from "../../src/notes/application/ports.ts";
 import { tempVault } from "../helpers/vault.ts";
 import { BOOTSTRAP_AREA, makeContext } from "../helpers/pipeline.ts";
 import { canaryOf, prose, splitBody, staged, type Script } from "../helpers/staged.ts";
@@ -41,7 +40,7 @@ async function only(root: string, name: string): Promise<Awaited<ReturnType<type
 }
 
 function problems(root: string): string[] {
-  const vi = VaultIndex.build(root);
+  const vi = buildNames(root);
   return checkIndex(readIndex(root), { resolves: (t) => vi.resolves(t) }).map((f) => `${f.code}:${f.path}`);
 }
 

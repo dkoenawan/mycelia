@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ClaudeCodeProvider, MSG_NOT_LOGGED_IN } from "../../src/ingest/agent/claude-code.ts";
-import { ProviderNotReady } from "../../src/ingest/agent/provider.ts";
+import { ClaudeCodeProvider, MSG_NOT_LOGGED_IN } from "../../src/notes/adapters/claude-code.ts";
+import { ProviderNotReady } from "../../src/notes/application/ports.ts";
 import { resolveClaude } from "../../src/lib/claude-bin.ts";
 
 const bin = resolveClaude();
