@@ -65,12 +65,12 @@ The Claude project and Notion differ only in steps 1, 2 and 10. Everything betwe
 | **2a** | `save` takes the brief, or text from a terminal | [`capture/cli.ts`](../../src/capture/cli.ts) |
 | **2b** | The row becomes a capture of the same shape | [`capture-core.ts`](../../integration/notion/src/adapters/core/capture-core.ts) |
 | **3** | The capture is saved. One that is already known is not saved again | [`use-cases.ts`](../../src/capture/application/use-cases.ts) |
-| **4** | The drafting job applies decisions made while it was busy, then takes up what is waiting | [`use-cases.ts`](../../src/capture/application/use-cases.ts), [`run.ts`](../../src/ingest/run.ts) |
-| **5** | The model plans, writes and reviews the notes. [The ingest pipeline](ingest-pipeline.md) has the detail | [`notes.ts`](../../src/ingest/notes.ts) |
-| **6** | The run stops and keeps the draft. No note has changed | [`run.ts`](../../src/ingest/run.ts), [`review.ts`](../../src/ingest/review.ts) |
+| **4** | The drafting job applies decisions made while it was busy, then takes up what is waiting | [`use-cases.ts`](../../src/capture/application/use-cases.ts), [`run.ts`](../../src/capture/application/run.ts) |
+| **5** | The model plans, writes and reviews the notes. [The ingest pipeline](ingest-pipeline.md) has the detail | [`compose.ts`](../../src/notes/application/compose.ts) |
+| **6** | The run stops and keeps the draft. No note has changed | [`process.ts`](../../src/capture/application/process.ts), [`drafts.ts`](../../src/capture/adapters/drafts.ts) |
 | **7** | The operator approves, changes or drops it. A change goes back to step 4. A dropped capture goes to the archive | [`use-cases.ts`](../../src/capture/application/use-cases.ts) |
-| **8** | An approval of any other draft is refused. A draft that no longer fits goes back to step 4 | [`engine.ts`](../../src/capture/adapters/engine.ts), [`run.ts`](../../src/ingest/run.ts) |
-| **9** | The notes are written and checked. Any problem puts every file back | [`run.ts`](../../src/ingest/run.ts) |
+| **8** | An approval of any other draft is refused. A draft that no longer fits goes back to step 4 | [`engine.ts`](../../src/capture/adapters/engine.ts), [`draft.ts`](../../src/capture/application/draft.ts) |
+| **9** | The notes are written and checked. Any problem puts every file back | [`process.ts`](../../src/capture/application/process.ts), [`transact.ts`](../../src/notes/application/transact.ts) |
 | **10** | The command's reply tells the Claude project what was filed. Notion's row is updated at its next pull | [`capture/cli.ts`](../../src/capture/cli.ts), [`pull-inbox.ts`](../../integration/notion/src/application/pull-inbox.ts) |
 
 ## Rules the code enforces

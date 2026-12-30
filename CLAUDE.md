@@ -56,8 +56,8 @@ findings. A fragment of a topic an existing note owns is **folded in**, additive
 existing line survives unchanged, the earlier version goes to `40-archive/notes/`, and a
 `type: feedback` note is never folded into. Research for a thin capture is off by
 default, and when on it is done by code, never by a call that can read the vault: **no call has both vault tools and web tools** (ADR-0006
-amendment). Never weaken the gate (`src/ingest/notes.ts`), the additive check
-(`src/ingest/fold.ts`) or that isolation to make a capture land; fix the capture or the
+amendment). Never weaken the gate (`src/notes/application/compose.ts`), the additive check
+(`src/notes/domain/fold.ts`) or that isolation to make a capture land; fix the capture or the
 prompt. Pipeline and rules: [`docs/reference/ingest-pipeline.md`](docs/reference/ingest-pipeline.md).
 
 **Nothing is filed without the operator's approval (#90).** Every channel saves through

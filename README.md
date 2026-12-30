@@ -51,7 +51,7 @@ mycelia/
 ├── daily/          # agent-written daily notes
 ├── control/        # the estate registry, the areas manifest, and their schemas
 ├── scripts/        # bash runners, and the shared library they build on
-├── src/            # TypeScript runners (capture, the ingester, year goals, the `mycelia` command) and their shared library
+├── src/            # TypeScript runners (notes, capture, year goals, the `mycelia` command) and their shared library
 ├── test/           # tests for src/, run by `task check:node`
 ├── plugin/         # the Mycelia plugin for Claude: skills for your project and your machine
 ├── integration/    # optional third-party connectors (Notion phone capture), with their tests
