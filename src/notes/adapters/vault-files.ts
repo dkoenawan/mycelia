@@ -1,6 +1,6 @@
 // Reads the vault from disk. readIndex reads resources, areas and projects on
-// every call (no cache): the parent of a resource note is its folder; nothing
-// else is stored (ADR-0011).
+// every call (no cache). What follows from a note's `parent` is worked out from
+// this in domain/tree.ts; nothing else is stored (ADR-0012).
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { open, readdir } from "node:fs/promises";
 import path from "node:path";

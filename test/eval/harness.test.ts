@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
 import { tempVault } from "../helpers/vault.ts";
-import { know } from "../helpers/know.ts";
+import { checkApartFromParents } from "../helpers/know.ts";
 import { placing } from "../helpers/pipeline.ts";
 import { CAPTURES, seedFiles } from "../live/eval/captures.ts";
 import { runNewFormat } from "../live/eval/arms.ts";
@@ -15,8 +15,7 @@ test("the six captures cover the cases the issue lists, and the seed vault passe
   assert.equal(CAPTURES.filter((c) => c.questionsFrom === "topic").map((c) => c.id).join(), "one-liner,fold-fragment");
   const v = tempVault(seedFiles());
   try {
-    const r = await know(v.root, "check");
-    assert.equal(r.code, 0, r.lines.join("\n"));
+    assert.deepEqual(await checkApartFromParents(v.root), []);
   } finally { v.done(); }
 });
 

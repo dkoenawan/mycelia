@@ -14,9 +14,8 @@ import { LEDGER_REL } from "../../src/notes/domain/layout.ts";
 import { flatVault, harness, itemOf, responder, snapshot } from "../helpers/migrate.ts";
 import { canaryOf } from "../helpers/staged.ts";
 import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
-import { know } from "../helpers/know.ts";
+import { checkApartFromParents } from "../helpers/know.ts";
 import { parsePlan, PLAN_REL } from "../../src/migrate/model.ts";
-import { readIndex } from "../../src/notes/adapters/vault-files.ts";
 
 const THIN = { thin: ["ledger-habits"] };
 
@@ -125,7 +124,7 @@ test("apply: know check is clean and no link that resolved before is broken", as
     const code = await run(["migrate", "apply"], h);
     assert.equal(code, 0, `${h.stdout.join("\n")}\n${h.stderr.join("\n")}`);
     for (const k of unresolvedLinks(v.root)) assert.ok(unresolvedBefore.has(k), `broken: ${k}`);
-    assert.deepEqual((await know(v.root, "check")).lines, [`know check: ${String(readIndex(v.root).notes.filter((n) => n.kind === "resource").length)} resource notes, 0 problems`]);
+    assert.deepEqual(await checkApartFromParents(v.root), []);
     const after = snapshot(v.root);
     // Old versions are kept, byte for byte, under a name that doesn't clash.
     assert.equal(after["40-archive/notes/agentic-planning-2026-12-03.md"], original["30-resources/agentic-planning.md"]);

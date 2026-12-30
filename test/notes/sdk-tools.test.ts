@@ -30,7 +30,7 @@ test("the server lists map, find, near and open, and each answers", async () => 
   assert.deepEqual(tools, ["find", "map", "near", "open"]);
   assert.match(text(await client.callTool({ name: "map", arguments: {} })), /baking/);
   assert.match(text(await client.callTool({ name: "find", arguments: { words: "levain" } })), /sourdough-starter/);
-  assert.match(text(await client.callTool({ name: "near", arguments: { slug: "loaf-shaping" } })), /parent: bread/);
+  assert.match(text(await client.callTool({ name: "near", arguments: { slug: "loaf-shaping" } })), /in the folder baking\/bread/);
   const opened = await client.callTool({ name: "open", arguments: { slug: "oven-steam" } });
   assert.match(text(opened), /Preheat a dutch oven/);
   await done();

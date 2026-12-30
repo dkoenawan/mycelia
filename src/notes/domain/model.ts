@@ -40,7 +40,12 @@ export interface Finding {
 
 export type FindingCode =
   | "frontmatter" | "scope" | "sections" | "link" | "related"
-  | "cross-branch" | "duplicate" | "overlap" | "depth" | "crowded" | "unfiled";
+  | "cross-branch" | "duplicate" | "overlap" | "depth" | "crowded" | "unfiled" | TreeCode;
+
+/** What `know check` says about a note's place in the tree (ADR-0012). */
+export const TREE_CODES = ["parent", "no-parent", "no-area", "folder"] as const;
+export type TreeCode = (typeof TREE_CODES)[number];
+export const isTreeCode = (code: FindingCode): code is TreeCode => (TREE_CODES as readonly string[]).includes(code);
 
 /** An L2 folder holds at most this many notes (hubs and READMEs aren't counted). */
 export const MAX_L2_NOTES = 20;

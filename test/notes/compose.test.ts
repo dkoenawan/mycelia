@@ -42,9 +42,10 @@ async function only(root: string, name: string): Promise<Awaited<ReturnType<type
   return it;
 }
 
+/** Every `know check` finding but `no-parent`: a capture writes no parent before #117. */
 function problems(root: string): string[] {
   const vi = buildNames(root);
-  return checkIndex(readIndex(root), { resolves: (t) => vi.resolves(t) }).map((f) => `${f.code}:${f.path}`);
+  return checkIndex(readIndex(root), { resolves: (t) => vi.resolves(t) }).filter((f) => f.code !== "no-parent").map((f) => `${f.code}:${f.path}`);
 }
 
 const read = (root: string, rel: string): string => readFileSync(path.join(root, rel), "utf8");
@@ -856,4 +857,19 @@ test("a lexical search hit is offered to the drafter but is not linked unless th
   } finally {
     v.done();
   }
+});
+
+test("a capture lands beside a hub and notes whose parents go round in a loop (#115)", async () => {
+  const hubRel = "30-resources/baking/baking.md";
+  const withParent = (text: string, parent: string): string => text.replace(/^type: .*$/m, (l) => `${l}\nparent: "[[${parent}]]"`);
+  const v = vault({ "00-inbox/capture/post.md": POST });
+  try {
+    v.write(hubRel, withParent(read(v.root, hubRel), "bread-crumb"));
+    v.write("30-resources/baking/bread-crumb.md", withParent(read(v.root, "30-resources/baking/bread-crumb.md"), "baking"));
+    const ctx = await makeContext(v.root, staged({ topics: [{ title: "Reading ledgers" }], places: [{ branch: "baking", targets: ["career"], neighbours: ["bread-crumb"] }] }));
+    const out = await processItem(ctx, await only(v.root, "post.md"));
+    assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
+    assert.doesNotMatch(read(v.root, "30-resources/baking/reading-ledgers.md"), /^parent:/m);
+    assert.match(read(v.root, hubRel), /\[\[reading-ledgers\]\]/);
+  } finally { v.done(); }
 });

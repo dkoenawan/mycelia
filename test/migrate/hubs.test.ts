@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fillChildren } from "../../src/notes/domain/hubs.ts";
 import { tempVault } from "../helpers/vault.ts";
-import { hub, know, resource } from "../helpers/know.ts";
+import { checkApartFromParents, hub, know, resource } from "../helpers/know.ts";
 
 const R = "30-resources";
 const snapshot = (root: string): Record<string, string> => {
@@ -89,11 +89,11 @@ test("unknown subcommand and extra arguments exit 2", async () => {
   assert.match(d.stderr.join("\n"), /usage: mycelia know/);
 });
 
-test("hubs then check: a freshly scaffolded branch is clean except the operator's missing scope", async () => {
+test("hubs then check: a freshly scaffolded branch is clean except the operator's missing scope and the parents", async () => {
   const v = tempVault({ [`${R}/a/x.md`]: resource("x") });
   try {
     await know(v.root, "hubs");
-    const r = await know(v.root, "check");
-    assert.deepEqual(r.lines, [`${R}/a/a.md: scope: missing \`scope\`: one line saying what it covers, and what it leaves out and which slug owns that`, "know check: 2 resource notes, 1 problem"]);
+    assert.deepEqual(await checkApartFromParents(v.root), [`${R}/a/a.md: scope: missing \`scope\`: one line saying what it covers, and what it leaves out and which slug owns that`]);
+    assert.equal((await know(v.root, "check")).lines.at(-1), "know check: 2 resource notes, 3 problems", "the hub and the note have no parent yet");
   } finally { v.done(); }
 });

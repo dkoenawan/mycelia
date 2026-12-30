@@ -11,7 +11,11 @@ export interface Opts {
   created?: string;
   /** The note type; `explanation` by default, null for a note with none. */
   kind?: string | null;
+  /** The slug of the broader note, or a raw frontmatter value that starts with a quote or bracket. */
+  parent?: string;
 }
+
+const parentLine = (parent: string | undefined): string[] => (parent === undefined ? [] : [`parent: ${/^["'[]/.test(parent) ? parent : `"[[${parent}]]"`}`]);
 
 /** Six words that no other note's defaults share, so default notes never trip the overlap check. */
 const uniq = (name: string, tag: string): string => Array.from({ length: 6 }, (_, i) => `${name}${tag}${i}`).join(" ");
@@ -27,14 +31,14 @@ export function resource(name: string, opts: Opts = {}): string {
   if (kind !== null) fm.push(`kind: ${kind}`);
   if (opts.scope !== null) fm.push(`scope: ${opts.scope ?? uniq(name, "scope")}`);
   if (opts.related) fm.push(`related: [${opts.related.join(", ")}]`);
-  fm.push("---", "");
+  fm.push(...parentLine(opts.parent), "---", "");
   const body = (opts.sections ?? SECTIONS).map((s) => `## ${s}\n\nText for ${s}.\n`).join("\n");
   return `${fm.join("\n")}\n${body}${opts.extra ?? ""}`;
 }
 
-export function hub(name: string, children = "", scope = "Covers the branch. Leaves out other branches."): string {
+export function hub(name: string, children = "", scope = "Covers the branch. Leaves out other branches.", parent?: string): string {
   return [
-    "---", `name: ${name}`, `description: Hub for ${name}.`, "type: hub", "created: 2026-09-01", "updated: 2026-09-01", `scope: ${scope}`, "---", "",
+    "---", `name: ${name}`, `description: Hub for ${name}.`, "type: hub", "created: 2026-09-01", "updated: 2026-09-01", `scope: ${scope}`, ...parentLine(parent), "---", "",
     "## Scope", "", scope, "", "## Children", "", "<!-- know:children:start -->", children, "<!-- know:children:end -->", "", "## Known gaps", "", "None.", "",
   ].join("\n");
 }
@@ -52,4 +56,9 @@ export async function know(root: string, cmd: string): Promise<{ code: number; l
   const d = deps(root);
   const code = await run([cmd], d);
   return { code, lines: d.stdout };
+}
+
+/** What `know check` reports, without the summary line and without "no parent yet": nothing writes a parent before #117. */
+export async function checkApartFromParents(root: string): Promise<string[]> {
+  return (await know(root, "check")).lines.slice(0, -1).filter((l) => !l.includes(": no-parent: "));
 }

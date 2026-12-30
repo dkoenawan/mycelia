@@ -19,9 +19,9 @@ export function createKnowServer(reader: KnowReader): ReturnType<typeof createSd
     name: SERVER_NAME,
     version: "0.1.0",
     tools: [
-      tool("map", "List the vault's subjects and topics with short labels. Pass a subject to see its topics.", { l1: z.string().optional() }, (a) => Promise.resolve(asResult(reader.map(a.l1)))),
-      tool("find", "Search notes by words. Returns up to 8 notes (slug, branch, description, matched field), never their text.", { words: z.string() }, (a) => Promise.resolve(asResult(reader.find(a.words)))),
-      tool("near", "Show a note's parent, siblings or children, related notes and links.", { slug: z.string() }, (a) => Promise.resolve(asResult(reader.near(a.slug)))),
+      tool("map", "List the vault's areas and subjects with short labels and counts. Pass an area, subject or note to see what sits directly inside it.", { l1: z.string().optional() }, (a) => Promise.resolve(asResult(reader.map(a.l1)))),
+      tool("find", "Search notes by words. Returns up to 8 notes (slug, path of broader notes above it or its folder, description, matched field), never their text.", { words: z.string() }, (a) => Promise.resolve(asResult(reader.find(a.words)))),
+      tool("near", "Show a note's path from its area, its broader parent, the notes next to it and inside it, related notes and links.", { slug: z.string() }, (a) => Promise.resolve(asResult(reader.near(a.slug)))),
       tool("open", "Read one note whole, or one section of it by heading.", { slug: z.string(), heading: z.string().optional() }, (a) => Promise.resolve(asResult(reader.open(a.slug, a.heading)))),
     ],
   });

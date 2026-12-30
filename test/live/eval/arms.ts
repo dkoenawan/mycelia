@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import type { AgentProvider } from "../../../src/notes/application/ports.ts";
 import { runIngest } from "../../../src/capture/adapters/run.ts";
-import { know } from "../../helpers/know.ts";
+import { checkApartFromParents, know } from "../../helpers/know.ts";
 import { approveAll } from "../../helpers/review.ts";
 import { tempVault } from "../../helpers/vault.ts";
 import { seedFiles, type EvalCapture } from "./captures.ts";
@@ -25,7 +25,7 @@ export interface NewArmResult {
 export async function runNewFormat(provider: AgentProvider, c: EvalCapture): Promise<NewArmResult> {
   const v = tempVault(seedFiles());
   try {
-    const seedCheck = await know(v.root, "check");
+    const seedCheckProblems = await checkApartFromParents(v.root);
     writeFileSync(path.join(v.root, "00-inbox/capture", `${c.id}.md`), c.text);
     const before = snapshot(v.root);
     const log: string[] = [];
@@ -38,7 +38,7 @@ export async function runNewFormat(provider: AgentProvider, c: EvalCapture): Pro
     const held = Object.keys(after).some((p) => p.startsWith("00-inbox/") && !p.startsWith("00-inbox/capture/") && !(p in before) && /ask|held/i.test(after[p] ?? ""));
     return {
       exit, log, noteText: produced.map((x) => `# FILE ${x.path}\n${x.after ?? ""}`).join("\n\n"), files: produced.map((x) => x.path), outcome,
-      checkCode: check.code, checkLines: check.lines, held, seedCheckProblems: seedCheck.code === 0 ? [] : seedCheck.lines,
+      checkCode: check.code, checkLines: check.lines, held, seedCheckProblems,
     };
   } finally {
     v.done();

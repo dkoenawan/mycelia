@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { buildNames, readIndex, sha256File } from "../notes/adapters.ts";
 import {
-  addBacklink, ARCHIVE_CAPTURE_DIR, checkIndex, composeNotes, extractUrls, hubOps, INBOX_DIR, isThin, itemStem, noteFromText, ProviderUnavailable,
+  addBacklink, ARCHIVE_CAPTURE_DIR, checkIndex, checkTree, composeNotes, extractUrls, hubOps, INBOX_DIR, isThin, isTreeCode, itemStem, noteFromText, ProviderUnavailable,
   renderAsk, renderSideAsk, RESOURCES_DIR, RunAbort, transact, type AskDetails, type Composed,
   type ItemRecord, type JournalOp, type KnowNote, type PlannedNote, type PlanOp, type ResearchPort, type ResearchRequest, type Source,
   type WriteContext,
@@ -139,13 +139,25 @@ export function withRedirect(root: string, ops: PlanOp[], files: readonly string
   return out;
 }
 
+/** The resource notes among `files` as they read once their links to `slug` point at `to`, for the hubs that list them. */
+function retargeted(root: string, files: readonly string[], slug: string, to: string): { rel: string; text: string }[] {
+  return files.filter((f) => f.startsWith(`${RESOURCES_DIR}/`)).map((f) => ({ rel: f, text: retarget(readFileSync(path.join(root, f), "utf8"), slug, to) }));
+}
+
+/** The two problems with a parent that a write may not add. Keyed by the note's name, which a move keeps. */
+interface ParentProblem { slug: string; code: string; message: string }
+function parentProblems(root: string): ParentProblem[] {
+  return checkTree(readIndex(root)).filter((f) => f.code === "parent" || f.code === "folder")
+    .map((f) => ({ slug: path.posix.basename(f.path, ".md"), code: f.code, message: `standard (${f.code}): ${f.path}: ${f.message}` }));
+}
+
 function planRetire(env: EntryEnv, e: PlanEntry): Outcome {
   const { ctx, plan } = env;
   const links = redirectTargets(ctx, e.slug, [e.path], e.redirect);
   if ("blocked" in links) return blocked(links.blocked);
   const arch = archiveFor(ctx, e.slug);
   ctx.vault.add(arch.rel);
-  const ops = withRedirect(ctx.root, [{ op: "move", src: e.path, dst: arch.rel }, ...hubOps(ctx.files, { added: [], removed: [e.path], reach: "tree", branches: plan.branches }, today(ctx))], links.files, e.slug, links.to);
+  const ops = withRedirect(ctx.root, [{ op: "move", src: e.path, dst: arch.rel }, ...hubOps(ctx.files, { added: [], removed: [e.path], edited: retargeted(ctx.root, links.files, e.slug, links.to), reach: "tree", branches: plan.branches }, today(ctx))], links.files, e.slug, links.to);
   return {
     kind: "ops",
     built: { ops, written: [], archived: arch.rel },
@@ -240,7 +252,8 @@ async function planCompose(env: EntryEnv, e: PlanEntry, research: ResearchPort):
     ? { op: "create", path: archives.get(r)?.rel ?? "", content: readFileSync(path.join(ctx.root, r)) }
     : { op: "move", src: r, dst: archives.get(r)?.rel ?? "" }));
   for (const n of notes) ops.push(inPlace.has(n.rel) ? { op: "modify", path: n.rel, content: n.text } : { op: "create", path: n.rel, content: n.text });
-  ops.push(...hubOps(ctx.files, { added: notes, removed, reach: "tree", branches: plan.branches }, today(ctx)));
+  const edited = redirect === null ? [] : retargeted(ctx.root, redirect.files, redirect.slug, redirect.to);
+  ops.push(...hubOps(ctx.files, { added: notes, removed, edited, reach: "tree", branches: plan.branches }, today(ctx)));
   const chosen = new Map<string, string[]>();
   for (const n of notes) for (const slug of n.targets) {
     const t = ctx.targets.bySlug(slug);
@@ -313,6 +326,7 @@ export async function applyEntry(env: EntryEnv, e: PlanEntry): Promise<EntryResu
   const clash = branchClash(ctx, e);
   if (clash !== null) return done("blocked", clash);
   const before = unresolvedLinks(ctx.root);
+  const parentsBefore = parentProblems(ctx.root);
   let outcome: Outcome;
   switch (e.action) {
     case "move": outcome = planMove(env, e); break;
@@ -339,11 +353,14 @@ export async function applyEntry(env: EntryEnv, e: PlanEntry): Promise<EntryResu
       const problems = await verifyOps(ctx.root, txn.journal.ops);
       const now = unresolvedLinks(ctx.root);
       for (const k of now) if (!before.has(k)) problems.push(`a link that resolved no longer does: [[${k.split("\0")[1] ?? ""}]] in ${k.split("\0")[0] ?? ""}`);
+      // A note whose parent was unusable before may show another problem now; that isn't this entry's doing.
+      const known = (p: ParentProblem): boolean => parentsBefore.some((b) => b.slug === p.slug && (b.code === "parent" || b.code === p.code));
+      problems.push(...parentProblems(ctx.root).filter((p) => !known(p)).map((p) => p.message));
       if (built.written.length > 0) {
         const index = readIndex(ctx.root);
         const vault = buildNames(ctx.root);
         for (const f of checkIndex(index, { resolves: (t) => vault.resolves(t) })) {
-          if (built.written.includes(f.path) && !["overlap", "unfiled", "crowded"].includes(f.code)) problems.push(`standard (${f.code}): ${f.message}`);
+          if (built.written.includes(f.path) && !isTreeCode(f.code) && !["overlap", "unfiled", "crowded"].includes(f.code)) problems.push(`standard (${f.code}): ${f.message}`);
         }
       }
       return problems;

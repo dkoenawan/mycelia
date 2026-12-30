@@ -1,8 +1,10 @@
-// `mycelia know hubs`: rebuild each hub's children list (ADR-0011). Only the
+// `mycelia know hubs`: rebuild each hub's children list (ADR-0011, ADR-0012). Only the
 // text between the markers is generated; the scope and known-gaps sections, and
 // everything else in the hub, belong to the operator and are never touched.
 import path from "node:path";
-import { HUB_END, HUB_START, type KnowIndex, type KnowNote } from "./model.ts";
+import { HUB_END, HUB_START, type KnowIndex } from "./model.ts";
+import { noteFromText } from "./note.ts";
+import { NoteTree, pagePath } from "./tree.ts";
 
 export interface HubWrite {
   path: string;
@@ -36,29 +38,24 @@ export function fillChildren(text: string, lines: readonly string[]): string | n
 
 /**
  * One hub per L1 and L2 folder, at `<folder>/<folder name>.md`. Existing hubs
- * keep everything outside the markers; a missing hub is scaffolded. Pure.
+ * keep everything outside the markers; a missing hub is scaffolded. A hub lists
+ * the notes that name it as parent, and those in its folder with no usable parent. Pure.
  */
 export function planHubs(index: KnowIndex, read: (rel: string) => string | null, today: string): HubWrite[] {
   const folders = index.folders.filter((f) => f.depth <= 2);
-  const hubPath = (f: string): string => `${f}/${path.posix.basename(f)}.md`;
-  const byPath = new Map<string, KnowNote>(index.notes.map((n) => [n.path, n]));
+  const fresh = (dir: string): string => scaffold(path.posix.basename(dir), today);
+  // A hub this run creates counts already, so that a second run changes nothing.
+  const known = new Set(index.notes.map((n) => n.path));
+  const missing = folders.filter((f) => !known.has(pagePath(f.path)))
+    .map((f) => noteFromText(pagePath(f.path), read(pagePath(f.path)) ?? fresh(f.path), "resource", f.path.split("/").slice(1)));
+  const tree = new NoteTree([...index.notes, ...missing]);
   const writes: HubWrite[] = [];
   for (const f of folders) {
-    const hp = hubPath(f.path);
+    const hp = pagePath(f.path);
     const existing = read(hp);
-    const base = existing ?? scaffold(path.posix.basename(f.path), today);
-
-    const entries: { slug: string; description: string }[] = [];
-    for (const n of index.notes) {
-      if (n.kind !== "resource" || n.path === hp || path.posix.dirname(n.path) !== f.path) continue;
-      entries.push({ slug: n.slug, description: oneLine(n.fm?.["description"]) });
-    }
-    for (const sub of folders) {
-      if (path.posix.dirname(sub.path) !== f.path) continue;
-      const hub = byPath.get(hubPath(sub.path));
-      entries.push({ slug: path.posix.basename(sub.path), description: hub ? oneLine(hub.fm?.["description"]) : `Hub for the ${path.posix.basename(sub.path)} branch.` });
-    }
-    entries.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0));
+    const base = existing ?? fresh(f.path);
+    const entries = tree.listOf(f.path).map((n) => ({ slug: n.slug, depth: n.folders.length, description: oneLine(n.fm?.["description"]) }));
+    entries.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : a.depth - b.depth));
     const lines = entries.map((x) => (x.description ? `- [[${x.slug}]] — ${x.description}` : `- [[${x.slug}]]`));
 
     const next = fillChildren(base, lines);

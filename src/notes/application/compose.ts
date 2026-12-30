@@ -8,7 +8,7 @@
 import path from "node:path";
 import { checkIndex, similarity, typesDiffer, words } from "../domain/check.ts";
 import { archiveCopy, buildFold, FOLD_ARCHIVE_DIR } from "../domain/fold.ts";
-import { asKind, HUB_END, HUB_START, KIND_SECTIONS, OVERLAP_THRESHOLD, principlesOf, type Kind, type KnowIndex, type KnowNote } from "../domain/model.ts";
+import { asKind, HUB_END, HUB_START, isTreeCode, KIND_SECTIONS, OVERLAP_THRESHOLD, principlesOf, type Kind, type KnowIndex, type KnowNote } from "../domain/model.ts";
 import type { VaultIndex } from "../domain/names.ts";
 import { noteFromText } from "../domain/note.ts";
 import { declarePrinciple, linkForm, linkNote, openPrinciples, relink } from "../domain/principles.ts";
@@ -650,12 +650,15 @@ interface DraftJob {
   principle?: boolean;
 }
 
-/** The standard's gate in code: know check on the rendered note. No length floor: a short capture makes a short note (#73). */
+/**
+ * The standard's gate in code: know check on the rendered note. No length floor: a short capture makes a short note (#73).
+ * Its place in the tree doesn't count here: no draft names a parent yet (#117).
+ */
 export function gate(rel: string, text: string, folders: string[], job: { index: KnowIndex; accepted: readonly KnowNote[]; vault: VaultIndex }): string[] {
   const cand = noteFromText(rel, text, "resource", folders);
   const idx: KnowIndex = { notes: [...job.index.notes, ...job.accepted, cand], folders: job.index.folders };
   const found = checkIndex(idx, { resolves: (t) => job.vault.resolves(t) })
-    .filter((f) => (f.path === rel || f.message.includes(rel)) && !(f.code === "unfiled" && folders.length === 0));
+    .filter((f) => (f.path === rel || f.message.includes(rel)) && !(f.code === "unfiled" && folders.length === 0) && !isTreeCode(f.code));
   const out = found.map((f) => `standard (${f.code}): ${f.message}`);
   return out;
 }

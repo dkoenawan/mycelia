@@ -118,6 +118,7 @@ type: resource
 kind: explanation
 created: 2026-12-01
 updated: 2026-12-01
+parent: "[[baking]]"
 scope: Covers what a starter is and how it works. Leaves out the feeding steps (see [[feeding-a-sourdough-starter]]) and flour chemistry (see flour-basics).
 related: [flour-basics]
 aliases: [levain]
@@ -149,6 +150,7 @@ type: resource
 kind: how-to
 created: 2026-12-01
 updated: 2026-12-01
+parent: "[[sourdough-starter]]"
 scope: Covers feeding a starter. Leaves out how it works (see [[sourdough-starter]]).
 ---
 
@@ -186,6 +188,7 @@ description: Hub for the baking branch.
 type: hub
 created: 2026-12-01
 updated: 2026-12-01
+parent: "[[cooking]]"
 scope: Covers bread and the cultures that leaven it. Leaves out pastry (see the pastry branch) and cooking in general.
 ---
 
@@ -199,7 +202,6 @@ cooking in general.
 ## Children
 
 <!-- know:children:start -->
-- [[feeding-a-sourdough-starter]] — The steps I follow to feed my starter and to tell when it is ready.
 - [[sourdough-starter]] — What a sourdough starter is and why feeding it changes how fast it peaks.
 <!-- know:children:end -->
 
