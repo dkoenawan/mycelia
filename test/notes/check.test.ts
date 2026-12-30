@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { checkIndex, similarity, words } from "../../src/notes/domain/check.ts";
 import { buildNames, readIndex } from "../../src/notes/adapters/vault-files.ts";
 import { tempVault } from "../helpers/vault.ts";
-import { hub, know, resource, SECTIONS } from "./fixtures.ts";
+import { hub, know, resource, SECTIONS } from "../helpers/know.ts";
 
 /** The check findings for a vault holding `files`, as `code:path` strings. */
 function findings(files: Record<string, string>): string[] {

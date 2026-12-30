@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import type { AgentProvider } from "../../../src/notes/application/ports.ts";
 import { runIngest } from "../../../src/capture/adapters/run.ts";
-import { know } from "../../know/fixtures.ts";
+import { know } from "../../helpers/know.ts";
 import { approveAll } from "../../helpers/review.ts";
 import { tempVault } from "../../helpers/vault.ts";
 import { seedFiles, type EvalCapture } from "./captures.ts";

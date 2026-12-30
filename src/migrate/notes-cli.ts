@@ -1,4 +1,4 @@
-// The upkeep commands of the `know` group (ADR-0011), called by src/know.ts:
+// The commands that check the notes and rebuild their hubs (ADR-0011), called by src/know.ts:
 //
 //   mycelia know check     report problems against the note standard (changes nothing)
 //   mycelia know hubs      rebuild each hub's generated children list

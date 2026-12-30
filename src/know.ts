@@ -2,17 +2,17 @@
 // routes, and loads a command's module when that command runs:
 //
 //   mycelia know ask | map | find | near | open   src/ask
-//   mycelia know check | hubs                     src/know
-//   mycelia know migrate plan | apply             src/migrate (#54)
+//   mycelia know check | hubs                     src/migrate/notes-cli.ts
+//   mycelia know migrate plan | apply             src/migrate/cli.ts (#54)
 //
 // Exit codes: 0 clean; 1 problems found (check), a hub skipped (hubs), or a read
 // that found nothing; 2 usage error; 4 the model is unavailable (ask). `migrate`
 // has its own, in src/migrate/cli.ts. Never runs git add or commit.
 import type { AskDeps } from "./ask/cli.ts";
-import type { CheckDeps } from "./know/cli.ts";
 import { utcDate } from "./lib/dates.ts";
 import { REPO_ROOT } from "./lib/paths.ts";
 import type { MigrateDeps } from "./migrate/cli.ts";
+import type { CheckDeps } from "./migrate/notes-cli.ts";
 
 const EXIT_USAGE = 2;
 
@@ -41,7 +41,7 @@ export async function run(args: string[], deps: KnowDeps = defaultDeps()): Promi
   const [cmd, ...rest] = args;
   switch (cmd) {
     case "ask": case "map": case "find": case "near": case "open": return (await import("./ask/cli.ts")).run(cmd, rest, deps);
-    case "check": case "hubs": return (await import("./know/cli.ts")).run(cmd, rest, deps);
+    case "check": case "hubs": return (await import("./migrate/notes-cli.ts")).run(cmd, rest, deps);
     case "migrate": return (await import("./migrate/cli.ts")).run(rest, deps);
     default:
       deps.err(USAGE);

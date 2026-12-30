@@ -14,7 +14,7 @@ import { LEDGER_REL } from "../../src/notes/domain/layout.ts";
 import { flatVault, harness, itemOf, responder, snapshot } from "../helpers/migrate.ts";
 import { canaryOf } from "../helpers/staged.ts";
 import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
-import { know } from "../know/fixtures.ts";
+import { know } from "../helpers/know.ts";
 import { parsePlan, PLAN_REL } from "../../src/migrate/model.ts";
 import { readIndex } from "../../src/notes/adapters/vault-files.ts";
 

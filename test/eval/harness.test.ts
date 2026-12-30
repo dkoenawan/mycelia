@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
 import { tempVault } from "../helpers/vault.ts";
-import { know } from "../know/fixtures.ts";
+import { know } from "../helpers/know.ts";
 import { placing } from "../helpers/pipeline.ts";
 import { CAPTURES, seedFiles } from "../live/eval/captures.ts";
 import { runNewFormat } from "../live/eval/arms.ts";
