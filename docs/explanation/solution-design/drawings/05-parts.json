@@ -107,26 +107,6 @@
       ]
     },
     {
-      "id": "ing",
-      "type": "backend",
-      "label": "Ingester",
-      "icon": "none",
-      "pos": [
-        310,
-        300
-      ],
-      "size": [
-        180,
-        56
-      ],
-      "sublabel": "T3, T4, T5, T15",
-      "sources": [
-        {
-          "path": "src/ingest/run.ts"
-        }
-      ]
-    },
-    {
       "id": "no",
       "type": "backend",
       "label": "Notion connector",
@@ -182,7 +162,7 @@
         180,
         56
       ],
-      "sublabel": "agent provider, T2, T7",
+      "sublabel": "T2 to T5, T7, T15",
       "sources": [
         {
           "path": "src/notes/index.ts"
@@ -288,14 +268,6 @@
       "toSide": "left"
     },
     {
-      "id": "e4",
-      "from": "kn",
-      "to": "ing",
-      "fromSide": "bottom",
-      "toSide": "top",
-      "label": "use each other"
-    },
-    {
       "id": "e8",
       "from": "gl",
       "to": "ap",
@@ -316,13 +288,6 @@
       "to": "ap",
       "fromSide": "right",
       "toSide": "left"
-    },
-    {
-      "id": "e11",
-      "from": "ing",
-      "to": "ap",
-      "fromSide": "right",
-      "toSide": "bottom"
     },
     {
       "id": "e12",
@@ -371,8 +336,8 @@
     {
       "id": "e14",
       "from": "cap",
-      "to": "ing",
-      "fromSide": "top",
+      "to": "ap",
+      "fromSide": "right",
       "toSide": "bottom",
       "label": "drafts, files"
     }

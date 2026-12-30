@@ -23,7 +23,6 @@
 - How to keep building Mycelia apart from using it is open. Today it is two checkouts, one for each.
 - No capability covers the roadmap's model routing.
 - No health check yet, so failures are not pushed and G7 is not met.
-- The note model and the ingester import each other ([#86](https://github.com/dkoenawan/mycelia/issues/86)).
 - The Notion pull is live but to be retired ([#78](https://github.com/dkoenawan/mycelia/issues/78)).
 - D16, if agreed, removes the terminal app from the README's roadmap (proposed).
 - Projects, areas and archives have little built beyond folders and rules.

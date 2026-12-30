@@ -2,7 +2,7 @@
 // git-ignored state folder.
 import { mkdir, readFile, readdir, rm } from "node:fs/promises";
 import path from "node:path";
-import { atomicWrite } from "../../ingest/journal.ts";
+import { atomicWrite } from "../../notes/adapters.ts";
 import type { DecisionQueue } from "../application/ports.ts";
 import type { Decision } from "../domain/outcome.ts";
 

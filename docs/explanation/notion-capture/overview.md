@@ -159,14 +159,15 @@ connectors. Its `src/` is layered, and ESLint enforces the direction of imports:
   knows the capture core (`adapters/core/capture-core.ts`).
 - `cli.ts`: the composition root, and the only place adapters are built.
 
-Only adapters and `cli.ts` import from the repo's `src/`, and nothing in `src/` imports from
+Only adapters and `cli.ts` import from the repo's `src/`, and only `src/lib/` and the entry files
+of `src/capture/` and `src/notes/`. Nothing in `src/` imports from
 `integration/`. The connector is Notion-only. The interface it shares with other
 channels is the capture core.
 
 ## Dependencies
 
-- **Internal:** the capture core (`src/capture/`), the vault index from `src/notes/`,
-  the lock and paths from `src/ingest/`, and `src/lib/` (daily notes, logging, paths).
+- **Internal:** the capture core (`src/capture/`), the vault index, the lock and the
+  paths from `src/notes/`, and `src/lib/` (daily notes, logging, paths).
 - **External:** the Notion public API (`Notion-Version: 2025-09-03`) and outbound HTTPS
   to `api.notion.com`; Node.js 22.18 or later; go-task. The connector adds no runtime npm dependencies: it uses
   built-in `fetch` and the existing `yaml` package.

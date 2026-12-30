@@ -10,7 +10,7 @@ layers, journal, rollback and ledger are unchanged from
 ## Steps
 
 Each model step is a separate call through the provider seam, and each answer is validated in
-code before it is used (`src/notes/application/stages.ts`). The orchestration is `src/ingest/notes.ts`.
+code before it is used (`src/notes/application/stages.ts`). The orchestration is `src/notes/application/compose.ts`.
 
 | # | Step | Who | Sees | Output |
 |---|---|---|---|---|
@@ -54,7 +54,7 @@ leave the reasons to it (#73).
 
 The explanation is drafted, gated and reviewed on its own, so it never holds or fails the capture.
 If it doesn't pass, the link stays open, and when the capture had something to say a
-`principle` ask carries the findings. Links are written by code (`src/ingest/principles.ts`). An
+`principle` ask carries the findings. Links are written by code (`src/notes/domain/principles.ts`). An
 existing note that only gains a link is not archived; the post-apply check verifies its exact text.
 Research pages for a principle are listed only on its explanation. The ledger records each
 principle's `outcome` and the `linked` notes. A migration writes no links into other notes: a
@@ -95,7 +95,7 @@ principle the old note explains becomes its own explanation note.
   ([note-format.md](note-format.md#atomic-notes)).
 - **Research is off by default (#73).** With `enabled: true` in the config, a capture the plan
   marks thin is researched (as is a new [principle explanation](#shared-principles)): code
-  researches it (`src/ingest/research.ts`), per topic:
+  researches it (`src/notes/adapters/research.ts`), per topic:
   1. Each question is **screened** first. One with an email address, an IP address, a URL with
      credentials, a filesystem path or a term of the block list is dropped and logged by reason
      (never the text), and costs no search.
@@ -131,7 +131,7 @@ principle the old note explains becomes its own explanation note.
 ## The pause for review
 
 The pipeline stops with every change of one capture worked out and checked, and keeps it as a draft
-(`src/ingest/review.ts`). No note is touched. A run writes only its draft, the ledger, its block in the
+(`src/capture/adapters/drafts.ts`). No note is touched. A run writes only its draft, the ledger, its block in the
 day's note, the list of drafts in `00-inbox/` and, when a capture is held, its ask. When the operator approves that draft, it is filed as one transaction:
 
 - The draft holds the new notes and the new text of any note it folds into, with what that

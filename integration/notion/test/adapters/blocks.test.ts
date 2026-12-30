@@ -1,7 +1,7 @@
 // Converter (DES-006): Notion blocks to a capture, through the source-inbox adapter.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { extractUrls } from "../../../../src/ingest/fetch.ts";
+import { extractUrls } from "../../../../src/notes/domain/source-text.ts";
 import { blocksToMarkdown } from "../../src/adapters/notion/blocks.ts";
 import { NotionSourceInbox } from "../../src/adapters/notion/source-inbox.ts";
 import { SourceItemError, SourceUnavailable } from "../../src/application/ports.ts";

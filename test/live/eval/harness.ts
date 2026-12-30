@@ -4,7 +4,7 @@
 import { readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { nonce, wrapUntrusted } from "../../../src/notes/application/prompt.ts";
-import { FOLD_MAY_CHANGE } from "../../../src/ingest/fold.ts";
+import { FOLD_MAY_CHANGE } from "../../../src/notes/domain/fold.ts";
 import { NO_ACCESS, type AgentProvider, type AgentRequest, type AgentResult, type Stage } from "../../../src/notes/application/ports.ts";
 
 export const N_QUESTIONS = 8;

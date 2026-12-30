@@ -1,15 +1,15 @@
 // What became of a capture (#95), read from what the engine already keeps: the
 // capture folder, the drafts, the asks and the ledger. Nothing is stored twice.
 import path from "node:path";
-import { scanAsks, type OpenAsk } from "../../ingest/asks.ts";
-import { isHeld, listCapture, type CaptureItem } from "../../ingest/capture.ts";
-import { parseFrontmatter, splitFrontmatter } from "../../notes/index.ts";
-import { Ledger, type ItemRecord } from "../../ingest/ledger.ts";
-import { DraftStore, type Draft } from "../../ingest/review.ts";
-import { LEDGER_REL } from "../../ingest/run.ts";
-import type { DecisionQueue, Outcomes } from "../application/ports.ts";
+import { Ledger, scanAsks } from "../../notes/adapters.ts";
+import { LEDGER_REL, parseFrontmatter, splitFrontmatter, type ItemRecord, type OpenAsk } from "../../notes/index.ts";
+import type { Draft } from "../application/draft.ts";
+import { isHeld, type CaptureItem } from "../application/item.ts";
+import type { DecisionQueue, DraftStore, Outcomes } from "../application/ports.ts";
 import { titleOf } from "../domain/capture.ts";
 import { holdCause, type CaptureStatus, type DraftChange, type DraftView } from "../domain/outcome.ts";
+import { FsDraftStore } from "./drafts.ts";
+import { listCapture } from "./items.ts";
 import { idOf } from "./names.ts";
 
 const slugOf = (rel: string): string => path.posix.basename(rel, ".md");
@@ -54,7 +54,7 @@ export class EngineOutcomes implements Outcomes {
 
   constructor(root: string, queue: DecisionQueue) {
     this.root = root;
-    this.drafts = new DraftStore(root);
+    this.drafts = new FsDraftStore(root);
     this.queue = queue;
   }
 

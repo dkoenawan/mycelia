@@ -2,9 +2,8 @@
 // else: its asks and its daily block. Captures are saved by the capture core.
 import { open } from "node:fs/promises";
 import path from "node:path";
-import { INBOX_DIR } from "../../../../../src/ingest/asks.ts";
-import { CAPTURE_DIR } from "../../../../../src/ingest/capture.ts";
 import { buildNames } from "../../../../../src/notes/adapters.ts";
+import { CAPTURE_DIR, INBOX_DIR } from "../../../../../src/notes/index.ts";
 import { appendDaily } from "../../../../../src/lib/daily.ts";
 import type { VaultWriter } from "../../application/ports.ts";
 import { isIgnored } from "../config/yaml-config.ts";

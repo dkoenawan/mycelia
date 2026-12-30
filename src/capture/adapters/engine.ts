@@ -1,19 +1,18 @@
-// The filing engine behind the core's port (#95): the one file that opens an
-// ingest session. Everything that changes notes goes through the engine's own
+// The filing engine behind the core's port (#95): the one file that opens a
+// run over the captures. Everything that changes notes goes through the engine's own
 // lock, journal, check and undo.
 import path from "node:path";
-import { ProviderUnavailable, type AgentProvider } from "../../notes/index.ts";
-import { ARCHIVE_CAPTURE_DIR, scanAsks } from "../../ingest/asks.ts";
-import { isHeld, listCapture } from "../../ingest/capture.ts";
-import { Journal, moveNoClobber } from "../../ingest/journal.ts";
-import { LockHeld, acquireLock } from "../../ingest/lock.ts";
-import { DraftStore } from "../../ingest/review.ts";
-import { EXIT, STATE_DIR, runIngest, type ItemOutcome } from "../../ingest/run.ts";
-import { openIngestSession, type IngestSession } from "../../ingest/session.ts";
-import { buildNames } from "../../notes/adapters.ts";
+import { acquireLock, buildNames, Journal, moveNoClobber, scanAsks } from "../../notes/adapters.ts";
+import { ARCHIVE_CAPTURE_DIR, EXIT, LockHeld, ProviderUnavailable, STATE_DIR, type AgentProvider } from "../../notes/index.ts";
+import { isHeld } from "../application/item.ts";
 import type { FilingEngine } from "../application/ports.ts";
+import type { ItemOutcome } from "../application/process.ts";
+import type { CaptureRun } from "../application/run.ts";
 import type { Decision, DecisionResult } from "../domain/outcome.ts";
+import { FsDraftStore } from "./drafts.ts";
+import { listCapture } from "./items.ts";
 import { idOf } from "./names.ts";
+import { openCaptureRun, preflightRun, runIngest } from "./run.ts";
 
 export interface EngineOptions {
   root: string;
@@ -53,7 +52,7 @@ export class IngestEngine implements FilingEngine {
     this.o = o;
   }
 
-  private async applyIn(session: IngestSession, decisions: readonly Decision[]): Promise<DecisionResult[]> {
+  private async applyIn(run: CaptureRun, decisions: readonly Decision[]): Promise<DecisionResult[]> {
     const results: DecisionResult[] = [];
     for (const d of decisions) {
       const item = (await listCapture(this.o.root)).find((i) => idOf(i.name) === d.id);
@@ -62,12 +61,12 @@ export class IngestEngine implements FilingEngine {
         continue;
       }
       if (d.action === "drop") {
-        results.push(toResult(d.id, await session.drop(item, d.reason)));
+        results.push(toResult(d.id, await run.drop(item, d.reason)));
         continue;
       }
-      const draft = await session.drafts.current(item);
+      const draft = await run.drafts.current(item);
       // The approval names one draft. Any other text was never seen by the operator.
-      if (draft?.id === d.draft) results.push(toResult(d.id, await session.land(item, draft)));
+      if (draft?.id === d.draft) results.push(toResult(d.id, await run.land(item, draft)));
       else results.push({ id: d.id, result: "refused", reason: draft ? `that draft is out of date: the current one is ${draft.id}` : "it has no draft to approve now" });
     }
     return results;
@@ -88,17 +87,17 @@ export class IngestEngine implements FilingEngine {
 
   async apply(decisions: readonly Decision[]): Promise<DecisionResult[] | "busy"> {
     const { root, now, log, env, signals } = this.o;
-    const session = await this.patiently(() => openIngestSession({ root, provider: noModel, now, log, env: env ?? process.env, signals: signals ?? false }));
-    if (session === "busy") return "busy";
+    const run = await this.patiently(() => openCaptureRun({ root, provider: noModel, now, log, env: env ?? process.env, signals: signals ?? false }));
+    if (run === "busy") return "busy";
     try {
-      const results = await this.applyIn(session, decisions);
-      await session.close();
+      const results = await this.applyIn(run, decisions);
+      await run.close();
       return results;
     } catch (e) {
-      session.markAborted();
+      run.markAborted();
       throw e;
     } finally {
-      await session.dispose();
+      await run.dispose();
     }
   }
 
@@ -112,7 +111,7 @@ export class IngestEngine implements FilingEngine {
       if (new Journal(root, stateDir).read() !== null) return "busy";
       const item = (await listCapture(root)).find((i) => idOf(i.name) === id);
       if (!item) return "ok";
-      await new DraftStore(root).remove(item.name);
+      await new FsDraftStore(root).remove(item.name);
       const vault = buildNames(root);
       for (const a of (await scanAsks(root)).filter((x) => x.item === item.name)) {
         const stem = vault.uniqueStem(slug(a.rel), [a.rel]);
@@ -129,7 +128,7 @@ export class IngestEngine implements FilingEngine {
   private async work(): Promise<boolean> {
     const { root } = this.o;
     if (new Journal(root, path.join(root, STATE_DIR)).read() !== null) return true;
-    const drafts = new DraftStore(root);
+    const drafts = new FsDraftStore(root);
     const asks = await scanAsks(root);
     for (const i of await listCapture(root)) if (!isHeld(i, asks) && !(await drafts.current(i))) return true;
     return false;
@@ -137,7 +136,7 @@ export class IngestEngine implements FilingEngine {
 
   /** Forget drafts whose capture was deleted from the folder by hand. */
   private async prune(): Promise<void> {
-    const drafts = new DraftStore(this.o.root);
+    const drafts = new FsDraftStore(this.o.root);
     const here = new Set((await listCapture(this.o.root)).map((i) => i.name));
     for (const n of await drafts.items()) if (!here.has(n)) await drafts.remove(n);
   }
@@ -146,7 +145,7 @@ export class IngestEngine implements FilingEngine {
     const { root, now, log, env, signals } = this.o;
     await this.prune();
     if (!decisions && !(await this.work())) return EXIT.ok; // no ledger lines from an idle job that runs all day
-    const exit = await runIngest({ root, provider: this.o.provider(), now, log, env: env ?? process.env, signals: signals ?? false, between: (s) => between((d) => this.applyIn(s, d)) });
+    const exit = await runIngest({ root, provider: this.o.provider(), now, log, env: env ?? process.env, signals: signals ?? false, between: (run) => between((d) => this.applyIn(run, d)) });
     if (exit !== EXIT.locked) return exit;
     log("the run in progress will draft what is waiting");
     return EXIT.ok;
@@ -154,6 +153,6 @@ export class IngestEngine implements FilingEngine {
 
   /** Can a drafting run start? Changes nothing. */
   preflight(): Promise<number> {
-    return runIngest({ root: this.o.root, provider: this.o.provider(), log: this.o.log, preflightOnly: true });
+    return preflightRun(this.o.root, this.o.provider(), this.o.log);
   }
 }

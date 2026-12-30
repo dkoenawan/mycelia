@@ -7,8 +7,7 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { buildNames, readIndex } from "../notes/adapters.ts";
-import { checkIndex } from "./application/check.ts";
-import { planHubs } from "./application/hubs.ts";
+import { checkIndex, planHubs } from "../notes/index.ts";
 
 const EXIT = { ok: 0, problems: 1, usage: 2 } as const;
 

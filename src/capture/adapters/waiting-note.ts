@@ -1,10 +1,9 @@
 // Writes 00-inbox/captures-to-review.md (#96), and removes it when nothing waits.
 import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
-import { INBOX_DIR } from "../../ingest/asks.ts";
-import { parseFrontmatter, splitFrontmatter } from "../../notes/index.ts";
-import { atomicWrite } from "../../ingest/journal.ts";
 import { utcDate } from "../../lib/dates.ts";
+import { atomicWrite } from "../../notes/adapters.ts";
+import { INBOX_DIR, parseFrontmatter, splitFrontmatter } from "../../notes/index.ts";
 import type { Clock, WaitingList } from "../application/ports.ts";
 import { WAITING_NOTE, renderWaitingNote, type WaitingEntry } from "../domain/waiting-note.ts";
 

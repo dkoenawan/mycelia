@@ -1,7 +1,7 @@
 // `mycelia know check`: each rule has a failing and a passing fixture (#50).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { checkIndex, similarity, words } from "../../src/know/application/check.ts";
+import { checkIndex, similarity, words } from "../../src/notes/domain/check.ts";
 import { buildNames, readIndex } from "../../src/notes/adapters/vault-files.ts";
 import { tempVault } from "../helpers/vault.ts";
 import { hub, know, resource, SECTIONS } from "./fixtures.ts";

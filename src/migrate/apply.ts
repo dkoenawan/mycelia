@@ -3,19 +3,13 @@
 // (composeNotes). Nothing here chooses a path or writes a file except through a journaled plan.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { noteFromText, ProviderUnavailable, RESOURCES_DIR, splitFrontmatter, type KnowIndex, type KnowNote } from "../notes/index.ts";
-import { ARCHIVE_CAPTURE_DIR, INBOX_DIR, itemStem, renderAsk, renderSideAsk, type AskDetails } from "../ingest/asks.ts";
-import { addBacklink } from "../ingest/backlinks.ts";
-import { extractUrls, fetchSources, isThin } from "../ingest/fetch.ts";
-import { setFrontmatterKey } from "../ingest/fold.ts";
-import { sha256File, type JournalOp, type PlanOp } from "../ingest/journal.ts";
-import { composeNotes, type Composed, type PlannedNote, type Source } from "../ingest/notes.ts";
-import { noResearch, type ResearchPort, type ResearchRequest } from "../ingest/research.ts";
-import { transact, RunAbort, type ItemContext } from "../ingest/run.ts";
-import type { ItemRecord } from "../ingest/ledger.ts";
-import { buildNames, readIndex } from "../notes/adapters.ts";
-import { checkIndex } from "../know/application/check.ts";
-import { planHubs, scaffold } from "../know/application/hubs.ts";
+import { buildNames, readIndex, sha256File } from "../notes/adapters.ts";
+import {
+  addBacklink, ARCHIVE_CAPTURE_DIR, checkIndex, composeNotes, extractUrls, INBOX_DIR, isThin, itemStem, noteFromText, planHubs, ProviderUnavailable,
+  renderAsk, renderSideAsk, RESOURCES_DIR, RunAbort, scaffold, setFrontmatterKey, splitFrontmatter, transact, type AskDetails, type Composed,
+  type ItemRecord, type JournalOp, type KnowIndex, type KnowNote, type PlannedNote, type PlanOp, type ResearchPort, type ResearchRequest, type Source,
+  type WriteContext,
+} from "../notes/index.ts";
 import { inboundFiles, retarget, unresolvedLinks } from "./links.ts";
 import { MODEL_ACTIONS, type MigrationPlan, type PlanBranch, type PlanEntry } from "./model.ts";
 
@@ -107,20 +101,20 @@ async function verifyOps(root: string, ops: readonly JournalOp[]): Promise<strin
 }
 
 export interface EntryEnv {
-  ctx: ItemContext;
+  ctx: WriteContext;
   plan: MigrationPlan;
   /** Which entries of this run have been applied, for the summary. */
   log: (msg: string) => void;
 }
 
-const today = (ctx: ItemContext): string => ctx.runDate;
+const today = (ctx: WriteContext): string => ctx.runDate;
 
 function readNote(root: string, rel: string): KnowNote {
   return noteFromText(rel, readFileSync(path.join(root, rel), "utf8"), "resource", rel.split("/").slice(1, -1));
 }
 
 /** One archived-note path nothing else uses: `40-archive/notes/<slug>-<date>[-N].md`. */
-function archiveFor(ctx: ItemContext, slug: string): { rel: string; stem: string } {
+function archiveFor(ctx: WriteContext, slug: string): { rel: string; stem: string } {
   const stem = ctx.vault.uniqueStem(`${slug}-${today(ctx)}`);
   return { rel: `${ARCHIVE_NOTES_DIR}/${stem}.md`, stem };
 }
@@ -162,7 +156,7 @@ function planMove(env: EntryEnv, e: PlanEntry): Outcome {
  * The notes that link to `slug`, to be pointed at `to`: blocked when some exist and there's nowhere
  * to point them. The rewrite itself is `withRedirect`, applied once the entry's other ops are known.
  */
-function redirectTargets(ctx: ItemContext, slug: string, selfPaths: readonly string[], to: string | undefined): { files: string[]; to: string } | { blocked: string } {
+function redirectTargets(ctx: WriteContext, slug: string, selfPaths: readonly string[], to: string | undefined): { files: string[]; to: string } | { blocked: string } {
   const files = inboundFiles(ctx.root, slug, selfPaths);
   if (files.length === 0) return { files, to: to ?? "" };
   if (to === undefined) return { blocked: `${files.length === 1 ? "1 note links" : `${String(files.length)} notes link`} to [[${slug}]] (${files.slice(0, 3).join(", ")}); set \`redirect\` to a slug to point them at, or change the action` };
@@ -250,7 +244,7 @@ async function planCompose(env: EntryEnv, e: PlanEntry, research: ResearchPort):
     archivedRel = e.capture;
     archivedLinkTarget = /\.md$/i.test(itemName) ? itemName.slice(0, -3) : itemName;
     if (isThin(itemText)) {
-      const fetched = await fetchSources(extractUrls(itemText), ctx.env);
+      const fetched = await ctx.web.fetch(extractUrls(itemText));
       if (fetched.failures.length > 0) { undoReserved(); return { kind: "stop", status: "failed", reason: `couldn't fetch the capture's pages (${String(fetched.failures.length)} failed); try again later` }; }
       sources.push(...fetched.sources);
     }
@@ -270,7 +264,7 @@ async function planCompose(env: EntryEnv, e: PlanEntry, research: ResearchPort):
   let composed: Composed;
   try {
     composed = await composeNotes({
-      root: ctx.root, runDate: ctx.runDate, provider: ctx.provider, vault: ctx.vault, research,
+      files: ctx.files, runDate: ctx.runDate, provider: ctx.provider, vault: ctx.vault, research,
       vaultAccess: ctx.targets.vaultAccess(), itemName, itemStem: itemStem(itemName), itemText, sources, targets: ctx.targets.targets(),
       fixedTargets: [], archivedRel, archivedLinkTarget, urls: extractUrls(itemText), log: ctx.log,
       migrate: { branch: folder, reuseSlug: keepSlug, removed },
@@ -332,7 +326,7 @@ async function planCompose(env: EntryEnv, e: PlanEntry, research: ResearchPort):
 }
 
 /** A new branch's hub is named for its folder; another note with that name would make `[[name]]` ambiguous. */
-function branchClash(ctx: ItemContext, e: PlanEntry): string | null {
+function branchClash(ctx: WriteContext, e: PlanEntry): string | null {
   if (e.to === undefined) return null;
   const parts = e.to.split("/");
   for (let k = 1; k <= parts.length; k++) {
@@ -372,8 +366,7 @@ export async function applyEntry(env: EntryEnv, e: PlanEntry): Promise<EntryResu
     case "move": outcome = planMove(env, e); break;
     case "retire": outcome = planRetire(env, e); break;
     default: {
-      const base = ctx.research ?? noResearch;
-      outcome = await planCompose(env, e, e.questions !== undefined ? approvedResearch(base, e.questions) : base);
+      outcome = await planCompose(env, e, e.questions !== undefined ? approvedResearch(ctx.research, e.questions) : ctx.research);
     }
   }
   if (outcome.kind === "held") return holdEntry(env, e, outcome.details, outcome.extra);

@@ -9,19 +9,14 @@
 // file was edited after an interrupted run). Never runs git add or commit.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { ProviderUnavailable, type AgentProvider } from "../notes/index.ts";
-import type { ResearchPort } from "../ingest/research.ts";
-import { LockHeld } from "../ingest/lock.ts";
-import { EXIT as INGEST_EXIT, RunAbort } from "../ingest/run.ts";
-import { CantStart, openIngestSession } from "../ingest/session.ts";
-import { buildNames, readIndex } from "../notes/adapters.ts";
-import { checkIndex } from "../know/application/check.ts";
 import { utcDate } from "../lib/dates.ts";
+import { buildNames, openWriteSession, readIndex } from "../notes/adapters.ts";
+import { CantStart, checkIndex, EXIT as RUN_EXIT, LockHeld, ProviderUnavailable, RunAbort, type AgentProvider, type ResearchPort } from "../notes/index.ts";
 import { applyEntry, ARCHIVE_NOTES_DIR, type EntryResult } from "./apply.ts";
 import { buildPlan, planFile, readPreviousPlan, summarise, writePlan } from "./plan.ts";
 import { parsePlan, PLAN_REL, type MigrationPlan, type PlanEntry } from "./model.ts";
 
-export const EXIT = { ok: 0, entries: 1, usage: 2, locked: INGEST_EXIT.locked, stopped: INGEST_EXIT.abort } as const;
+export const EXIT = { ok: 0, entries: 1, usage: 2, locked: RUN_EXIT.locked, stopped: RUN_EXIT.abort } as const;
 
 export const USAGE = [
   "usage: mycelia know migrate <command>",
@@ -138,14 +133,14 @@ async function cmdApply(args: string[], deps: MigrateDeps): Promise<number> {
   const log = (m: string): void => { deps.out(m); };
   let session;
   try {
-    session = await openIngestSession({ root: deps.root, provider, ...(deps.env ? { env: deps.env } : {}), now, log, signals: deps.provider === undefined });
+    session = await openWriteSession({ root: deps.root, provider, ...(deps.env ? { env: deps.env } : {}), now, log, signals: deps.provider === undefined });
   } catch (e) {
     if (e instanceof CantStart) { deps.err(`know migrate: ${e.message}`); return EXIT.usage; }
     if (e instanceof LockHeld) { deps.err(`know migrate: ${e.message} (the ingester holds its lock). Nothing was changed; wait for it, or pause the capture job.`); return EXIT.locked; }
     if (e instanceof RunAbort) { deps.err(`know migrate: ${e.message}`); return EXIT.stopped; }
     throw e;
   }
-  const ctx = session.context;
+  const { ctx } = session;
   if (deps.onApplyStep) ctx.onApplyStep = deps.onApplyStep;
   if (deps.research) ctx.research = deps.research;
   const results: EntryResult[] = [];
@@ -167,8 +162,7 @@ async function cmdApply(args: string[], deps: MigrateDeps): Promise<number> {
       }
     }
   } finally {
-    if (stopped) session.markAborted();
-    await session.dispose();
+    await session.end({ exit: stopped ? RUN_EXIT.abort : RUN_EXIT.ok, counts: {}, skippedHeld: 0 });
   }
   const n = (s: string): number => results.filter((r) => r.status === s).length;
   deps.out(`know migrate apply: ${String(n("applied"))} applied, ${String(n("already"))} already done, ${String(n("kept"))} kept, ${String(n("held"))} held, ${String(n("blocked"))} blocked, ${String(n("failed"))} failed`);

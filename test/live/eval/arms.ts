@@ -2,7 +2,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import type { AgentProvider } from "../../../src/notes/application/ports.ts";
-import { runIngest } from "../../../src/ingest/run.ts";
+import { runIngest } from "../../../src/capture/adapters/run.ts";
 import { know } from "../../know/fixtures.ts";
 import { approveAll } from "../../helpers/review.ts";
 import { tempVault } from "../../helpers/vault.ts";

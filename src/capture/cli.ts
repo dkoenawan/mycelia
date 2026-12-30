@@ -12,11 +12,11 @@
 // `draft` keeps the drafting run's own: 0 done, 1 an item failed, 2 can't start,
 // 4 stopped, which decide returns too. Never runs git add, commit or checkout.
 import { parseArgs } from "node:util";
-import { CaptureFolderMissing } from "../ingest/capture.ts";
-import { RunAbort } from "../ingest/run.ts";
-import { CantStart, gitIgnoreProbes } from "../ingest/session.ts";
 import { log } from "../lib/log.ts";
 import { REPO_ROOT } from "../lib/paths.ts";
+import { gitIgnoreProbes } from "../notes/adapters.ts";
+import { CantStart, RunAbort } from "../notes/index.ts";
+import { CaptureFolderMissing } from "./application/item.ts";
 import { decide, draftWaiting, openCaptures, revise, save, status } from "./application/use-cases.ts";
 import { captureCore } from "./core.ts";
 import type { CaptureLink } from "./domain/capture.ts";

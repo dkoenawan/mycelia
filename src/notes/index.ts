@@ -1,22 +1,29 @@
 // What the rest of Mycelia may use of the notes module: its rules and its
 // application steps. Loads no adapter. The other two entry files are adapters.ts
 // and claude.ts; nothing else in src/notes/ may be imported from outside (ESLint).
-export { parseFrontmatter, renderFrontmatter, splitFrontmatter } from "./domain/frontmatter.ts";
-export { READ_EXCLUDED, RESOURCES_DIR, TARGET_DIRS } from "./domain/layout.ts";
+export { addBacklink } from "./domain/backlinks.ts";
+export { sha256, type JournalOp, type PlanOp } from "./domain/change.ts";
+export { checkIndex } from "./domain/check.ts";
+export { setFrontmatterKey } from "./domain/fold.ts";
+export { parseFrontmatter, splitFrontmatter } from "./domain/frontmatter.ts";
+export { planHubs, scaffold } from "./domain/hubs.ts";
+export { ARCHIVE_CAPTURE_DIR, CAPTURE_DIR, INBOX_DIR, LEDGER_REL, READ_EXCLUDED, RESOURCES_DIR, STATE_DIR, TARGET_DIRS } from "./domain/layout.ts";
 export { parseWikilinks, stripCode } from "./domain/links.ts";
-export {
-  asKind, CODE_SECTIONS, HUB_END, HUB_SECTIONS, HUB_START, KIND_SECTIONS, MAX_L2_NOTES, NOTE_KINDS, NOTE_TYPES, OVERLAP_THRESHOLD,
-  principlesOf, REQUIRED_FIELDS, type Finding, type FindingCode, type Kind, type KnowIndex, type KnowNote,
-} from "./domain/model.ts";
-export { VaultIndex } from "./domain/names.ts";
+export type { KnowIndex, KnowNote } from "./domain/model.ts";
+export type { VaultIndex } from "./domain/names.ts";
 export { noteFromText } from "./domain/note.ts";
-export { askVault, READ_LIMITS, renderAnswers, type CitedAnswer, type Question } from "./application/ask.ts";
-export { AgentItemError, NO_ACCESS, ProviderNotReady, ProviderUnavailable, type AgentProvider, type Stage, type VaultAccess } from "./application/ports.ts";
-export { buildPrompt, dataLine, type BuiltPrompt } from "./application/prompt.ts";
-export { KnowReader } from "./application/reader.ts";
-export { SearchIndex } from "./application/search.ts";
+export { EXIT, type ItemRecord, type OpenAsk } from "./domain/record.ts";
+export { archiveBase } from "./domain/render.ts";
+export { countWords, extractUrls, isThin, keptUrls } from "./domain/source-text.ts";
+export { askVault } from "./application/ask.ts";
+export { itemLink, itemStem, planAsk, planResolvedAsks, renderAsk, renderSideAsk, type AskDetails } from "./application/asks.ts";
+export { checkHold, checkIngest } from "./application/check-written.ts";
+export { composeNotes, gate, type Composed, type PlannedNote, type Source } from "./application/compose.ts";
 export {
-  draftSchema, FOLD_SCHEMA, MAX_REVISIONS, MAX_TOPICS, parseRawOutput, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, SEARCH_SCHEMA, validateDraft,
-  validateFold, validatePlace, validatePlan, validateReview, validateSearch, type Draft, type Fold, type Nonces, type Placement, type Plan,
-  type Principle, type PrinciplePlacement, type Review, type Validation,
-} from "./application/stages.ts";
+  AgentItemError, CantStart, LockHeld, NO_ACCESS, ProviderNotReady, ProviderUnavailable, readOrNull, type AgentProvider, type ResearchPort,
+  type ResearchRequest, type SourcesResult, type Target, type TargetIndex, type WriteContext, type WriteSession,
+} from "./application/ports.ts";
+export { buildPrompt, dataLine } from "./application/prompt.ts";
+export { KnowReader } from "./application/reader.ts";
+export { parseRawOutput, PLAN_SCHEMA, validatePlan } from "./application/stages.ts";
+export { RunAbort, transact } from "./application/transact.ts";

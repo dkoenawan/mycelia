@@ -3,22 +3,10 @@
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { READ_EXCLUDED, TARGET_DIRS } from "../domain/layout.ts";
-import type { VaultAccess } from "../application/ports.ts";
+import type { Target, TargetIndex, VaultAccess } from "../application/ports.ts";
 import { oneLine } from "../domain/frontmatter.ts";
 import { readFrontmatter } from "./vault-files.ts";
 import type { VaultIndex } from "../domain/names.ts";
-
-export interface Target {
-  slug: string;
-  kind: "area" | "project";
-  relPath: string;
-  description: string;
-}
-
-export interface TargetIndex {
-  targets(): Target[];
-  vaultAccess(): VaultAccess;
-}
 
 /** MVP implementation: notes directly inside 20-areas/ and 10-projects/, frontmatter only. */
 export class FlatTargetIndex implements TargetIndex {

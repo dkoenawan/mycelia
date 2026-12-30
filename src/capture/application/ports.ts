@@ -1,6 +1,10 @@
 // The ports of the capture core (#95). Channels call the use cases in
-// use-cases.ts; the use cases reach the vault only through these.
+// use-cases.ts; the use cases reach the vault only through these. The run over the
+// captures (run.ts, process.ts) has its own, at the end.
+import type { WriteContext } from "../../notes/index.ts";
 import type { CaptureStatus, Decision, DecisionResult } from "../domain/outcome.ts";
+import type { Draft } from "./draft.ts";
+import type { CaptureItem } from "./item.ts";
 
 /** The capture folder. A name here is a capture's ID. */
 export interface CaptureFolder {
@@ -60,4 +64,37 @@ export interface CaptureDeps {
   waiting: WaitingList;
   clock: Clock;
   log: (message: string) => void;
+}
+
+/** The files a run takes from the capture folder. */
+export interface CaptureItems {
+  /** Throws CaptureFolderMissing. */
+  list(): Promise<CaptureItem[]>;
+  /** The item's content hash now, or null when it's gone (D13 re-hash). */
+  sha(item: CaptureItem): Promise<string | null>;
+}
+
+/** Drafts waiting for review, one per capture, outside the notes (#96). */
+export interface DraftStore {
+  /** The draft of this capture as it is now, or null when there is none or the capture has changed since. */
+  current(item: Pick<CaptureItem, "name" | "sha">): Promise<Draft | null>;
+  save(d: Draft): Promise<void>;
+  remove(item: string): Promise<void>;
+}
+
+/** The daily note. */
+export interface DailyLog {
+  /** Append a block to the day's note, creating the note when it's missing. */
+  append(date: string, block: string): Promise<void>;
+}
+
+/** What one capture is processed in: the write session's context, the folder and the drafts. */
+export interface CaptureContext extends WriteContext {
+  items: CaptureItems;
+  /**
+   * Where a finished draft waits for the operator's approval (#96). Every run sets it, so
+   * nothing a run processes lands unapproved. Null files straight away: only the pipeline's
+   * own unit tests do that.
+   */
+  review: DraftStore | null;
 }
