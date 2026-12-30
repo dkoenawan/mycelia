@@ -98,7 +98,7 @@ export default tseslint.config(
     rules: restrict({ patterns: [{ regex: NOTES_INSIDE, message: NOTES_MESSAGE }] }),
   },
   {
-    files: ["integration/*/src/{adapters/**/*.ts,cli.ts}"],
+    files: ["integration/*/src/{adapters/**/*.ts,*.ts}"],
     rules: restrict({ patterns: [{ regex: CONNECTOR_OUT, message: "A connector uses src/ only through lib/, capture/index.ts, notes/index.ts and notes/adapters.ts (#99)." }] }),
   },
   ...Object.entries(MAY_USE).map(([module, allowed]) => {
