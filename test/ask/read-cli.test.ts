@@ -6,7 +6,7 @@ import { tempVault } from "../helpers/vault.ts";
 import { run } from "../../src/know.ts";
 import { dispatch, GROUPS } from "../../src/mycelia.ts";
 import { corpusFiles } from "../notes/corpus.ts";
-import { deps } from "../know/fixtures.ts";
+import { deps } from "../helpers/know.ts";
 import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
 import { canaryOf } from "../helpers/staged.ts";
 

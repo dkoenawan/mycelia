@@ -14,7 +14,7 @@ import { buildNames, readIndex, vaultFiles } from "../../src/notes/adapters/vaul
 import { BOOTSTRAP_AREA, makeContext } from "../helpers/pipeline.ts";
 import { canaryOf, staged, type Script } from "../helpers/staged.ts";
 import { tempVault } from "../helpers/vault.ts";
-import { hub, resource } from "../know/fixtures.ts";
+import { hub, resource } from "../helpers/know.ts";
 
 const POST = "Toast the bun under the grill; sugar and butter brown fast, so look early. ".repeat(6);
 const BUN = "30-resources/baking/toasting-a-bun.md";

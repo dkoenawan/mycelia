@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { REPO_ROOT } from "../../src/lib/paths.ts";
 import { tempVault } from "../helpers/vault.ts";
-import { know } from "./fixtures.ts";
+import { know } from "../helpers/know.ts";
 
 const doc = readFileSync(path.join(REPO_ROOT, "docs/reference/note-format.md"), "utf8");
 const blocks = [...doc.matchAll(/````markdown\n([\s\S]*?)\n````/g)].map((m) => `${m[1] ?? ""}\n`);

@@ -99,7 +99,7 @@
           "path": "src/ask/cli.ts"
         },
         {
-          "path": "src/know/cli.ts"
+          "path": "src/migrate/notes-cli.ts"
         },
         {
           "path": "src/migrate/cli.ts"

@@ -16,9 +16,8 @@ const FEATURE_OUT_EXCEPT_NOTES = `${FEATURE_OUT}(?!notes/index\\.ts$)`;
 // entry files, and no module uses another feature; focus is part of goals.
 const NOTES_INSIDE = "(^|/)notes/(?!(index|adapters|claude)\\.ts$)";
 const NOTES_MESSAGE = "Use src/notes through index.ts, adapters.ts or claude.ts (#99).";
-// know holds only its commands, until step 3 of #99.
-const ALL_MODULES = ["notes", "capture", "ask", "migrate", "goals", "focus", "know"];
-const MAY_USE = { notes: [], ask: [], goals: [], focus: ["goals"], capture: [], migrate: [], know: [] };
+const ALL_MODULES = ["notes", "capture", "ask", "migrate", "goals", "focus"];
+const MAY_USE = { notes: [], ask: [], goals: [], focus: ["goals"], capture: [], migrate: [] };
 // A connector reaches src/ only through lib/, the capture core's entry file and the notes module's.
 const CONNECTOR_OUT = `${REPO_SRC}(?!lib/|capture/index\\.ts$|notes/(index|adapters)\\.ts$)`;
 

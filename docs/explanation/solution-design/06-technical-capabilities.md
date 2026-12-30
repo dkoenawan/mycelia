@@ -9,7 +9,7 @@
 | | **T4** | One run at a time, journalled, with rollback | `src/notes` | F1, F3 | live |
 | | **T5** | Plan, draft and review notes | `src/notes` | F1, F3 | live |
 | | **T15** | Research a thin capture on the web, off by default | `src/notes` | F1, F3 | partly |
-| Note commands | **T6** | Check notes and rebuild hubs | `src/notes`, with its commands in `src/know` | F1, F3 | live |
+| Note commands | **T6** | Check notes and rebuild hubs | `src/notes`, with its commands in `src/migrate` | F1, F3 | live |
 | Capture core | **T19** | Save, draft, show, change and decide captures the same way for every channel | `src/capture` | F1 | live |
 | Notion connector | **T8** | Turn Notion rows into captures and write the outcome back | `integration/notion` | F1 | live |
 | Goals | **T10** | Hold a conversation that can only save a draft | `src/goals`, Claude Code | F5 | live |

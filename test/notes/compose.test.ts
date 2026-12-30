@@ -20,7 +20,7 @@ import type { AgentRequest } from "../../src/notes/application/ports.ts";
 import { tempVault } from "../helpers/vault.ts";
 import { BOOTSTRAP_AREA, makeContext } from "../helpers/pipeline.ts";
 import { canaryOf, prose, splitBody, staged, type Script } from "../helpers/staged.ts";
-import { hub, resource } from "../know/fixtures.ts";
+import { hub, resource } from "../helpers/know.ts";
 
 const POST = "Pasted text about reading ledgers and planting gardens in plain words. ".repeat(10);
 const NOW = new Date("2026-10-01T06:00:04Z");

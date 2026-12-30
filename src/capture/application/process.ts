@@ -4,9 +4,9 @@
 // step is model-driven, and it is composeNotes in src/notes.
 import path from "node:path";
 import {
-  addBacklink, ARCHIVE_CAPTURE_DIR, archiveBase, checkHold, checkIngest, composeNotes, extractUrls, INBOX_DIR, isThin, itemStem, keptUrls, noteFromText,
-  parseWikilinks, planAsk, planHubs, planResolvedAsks, readOrNull, renderSideAsk, setFrontmatterKey, sha256, splitFrontmatter, transact, type AskDetails,
-  type ItemRecord, type OpenAsk, type PlannedNote, type PlanOp, type SourcesResult, type Target, type TargetIndex, type VaultIndex,
+  addBacklink, ARCHIVE_CAPTURE_DIR, archiveBase, checkHold, checkIngest, composeNotes, extractUrls, hubOps, INBOX_DIR, isThin, itemStem, keptUrls,
+  parseWikilinks, planAsk, planResolvedAsks, renderSideAsk, setFrontmatterKey, sha256, splitFrontmatter, transact, type AskDetails,
+  type ItemRecord, type OpenAsk, type PlanOp, type SourcesResult, type Target, type TargetIndex, type VaultIndex,
 } from "../../notes/index.ts";
 import { newDraft, outOfDate, type Draft, type Ready } from "./draft.ts";
 import type { CaptureItem } from "./item.ts";
@@ -79,22 +79,12 @@ async function fail(ctx: CaptureContext, item: CaptureItem, reason: string, stri
   return { kind: "failed", record };
 }
 
-/** Create-op paths of the hubs the new notes belong to, rewritten between their markers (`know hubs`, same transaction). */
-function hubOps(ctx: CaptureContext, notes: readonly PlannedNote[]): PlanOp[] {
-  const index = ctx.files.notes();
-  const added = notes.map((n) => noteFromText(n.rel, n.text, "resource", n.branch ? n.branch.split("/") : []));
-  const touched = new Set(notes.filter((n) => n.branch !== "").map((n) => path.posix.dirname(n.rel)));
-  return planHubs({ notes: [...index.notes, ...added], folders: index.folders }, (rel) => readOrNull(ctx.files, rel), ctx.runDate)
-    .filter((w) => w.action === "updated" && w.text !== undefined && touched.has(path.posix.dirname(w.path)))
-    .map((w): PlanOp => ({ op: "modify", path: w.path, content: w.text ?? "" }));
-}
-
 async function ingest(ctx: CaptureContext, item: CaptureItem, composed: Ready, archivedRel: string, archivedLinkTarget: string, undo: () => void, noteDate = ctx.runDate): Promise<ItemOutcome> {
   const { notes, folds, links } = composed;
   const added: string[] = [];
   const reg = (rel: string): void => { ctx.vault.add(rel); added.push(rel); };
   const plan: PlanOp[] = notes.map((n) => ({ op: "create", path: n.rel, content: n.text }));
-  const hubs = hubOps(ctx, notes);
+  const hubs = hubOps(ctx.files, { added: notes, reach: "own" }, ctx.runDate);
   plan.push(...hubs);
   // Folds: the owner is rewritten (additively) and its earlier version kept in 40-archive/, in the same transaction.
   for (const f of folds) {

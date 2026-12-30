@@ -5,7 +5,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { fillChildren } from "../../src/notes/domain/hubs.ts";
 import { tempVault } from "../helpers/vault.ts";
-import { hub, know, resource } from "./fixtures.ts";
+import { hub, know, resource } from "../helpers/know.ts";
 
 const R = "30-resources";
 const snapshot = (root: string): Record<string, string> => {
@@ -81,7 +81,7 @@ test("fillChildren: empty list, and missing or reversed markers", () => {
 
 test("unknown subcommand and extra arguments exit 2", async () => {
   const { run } = await import("../../src/know.ts");
-  const { deps } = await import("./fixtures.ts");
+  const { deps } = await import("../helpers/know.ts");
   const d = deps("/nonexistent");
   assert.equal(await run(["bogus"], d), 2);
   assert.equal(await run(["check", "extra"], d), 2);

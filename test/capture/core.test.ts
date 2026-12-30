@@ -18,7 +18,7 @@ import { REPO_ROOT } from "../../src/lib/paths.ts";
 import { BOOTSTRAP_AREA, placing, thinCapture } from "../helpers/pipeline.ts";
 import { staged } from "../helpers/staged.ts";
 import { tempVault, type TempVault } from "../helpers/vault.ts";
-import { hub, know } from "../know/fixtures.ts";
+import { hub, know } from "../helpers/know.ts";
 
 const TEXT = "Pasted text about designing agentic workflows and planning. ".repeat(15);
 const NOTE = "30-resources/designing-agentic-workflows.md";

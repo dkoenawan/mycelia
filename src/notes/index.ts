@@ -6,7 +6,7 @@ export { sha256, type JournalOp, type PlanOp } from "./domain/change.ts";
 export { checkIndex } from "./domain/check.ts";
 export { setFrontmatterKey } from "./domain/fold.ts";
 export { parseFrontmatter, splitFrontmatter } from "./domain/frontmatter.ts";
-export { planHubs, scaffold } from "./domain/hubs.ts";
+export { planHubs } from "./domain/hubs.ts";
 export { ARCHIVE_CAPTURE_DIR, CAPTURE_DIR, INBOX_DIR, LEDGER_REL, READ_EXCLUDED, RESOURCES_DIR, STATE_DIR, TARGET_DIRS } from "./domain/layout.ts";
 export { parseWikilinks, stripCode } from "./domain/links.ts";
 export type { KnowIndex, KnowNote } from "./domain/model.ts";
@@ -26,4 +26,4 @@ export {
 export { buildPrompt, dataLine } from "./application/prompt.ts";
 export { KnowReader } from "./application/reader.ts";
 export { parseRawOutput, PLAN_SCHEMA, validatePlan } from "./application/stages.ts";
-export { RunAbort, transact } from "./application/transact.ts";
+export { hubOps, RunAbort, transact, type HubBranch, type HubChange } from "./application/transact.ts";
