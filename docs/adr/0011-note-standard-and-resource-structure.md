@@ -15,6 +15,9 @@ deciders: [operator]
 > [typed by Diátaxis](#amendment-atomic-notes-typed-by-diátaxis-73); the seven-section standard
 > in the outcome is withdrawn.
 
+> **Amended (#111, 2026-12-31):** "The parent is the folder" is replaced by a `parent` link in each
+> note ([ADR-0012](0012-parent-in-each-note.md)). The folder levels and limits stay.
+
 ## Context
 
 Resource notes are shallow, don't stand alone, overlap, and sit in one flat folder, so an

@@ -22,7 +22,7 @@ code before it is used (`src/notes/application/stages.ts`). The orchestration is
 | 4b | **Principles** | code, research, draft, review | per principle the how-tos rest on | Explanation reused, written, or left as an open link ([below](#shared-principles)) |
 | 5a | **Draft** (standalone, widen) | model, **no tools** | the capture, the reader's answer on its topic, the neighbours' and siblings' scopes, the branch, research pages | A note of its type: description, scope, that type's sections only, aliases |
 | 5b | **Fold** (fold) | model, **no tools** | the owner note whole (read by code), the capture, research pages | The owner's whole body with the new lines added, contradictions, a scope and `related` |
-| 6 | **Gate** | code | the rendered note, or the folded note | `know check`, which holds each note to its type's sections (for a fold, only what it adds); the additive check for folds. No length floor |
+| 6 | **Gate** | code | the rendered note, or the folded note | `know check`, which holds each note to its type's sections (for a fold, only what it adds); the additive check for folds. No length floor. A missing parent doesn't count ([#117](https://github.com/dkoenawan/mycelia/issues/117)) |
 | 7 | **Review** | model, **no tools**, a separate call | the source, the draft or the added lines, neighbours' scopes | Findings against the standard: unsupported claims, missing content, mixed types, reliance on the source, overlap, contradiction, scope |
 | 8 | **Revise** | model | the draft and its findings | A new full draft or body. At most twice |
 
@@ -146,7 +146,7 @@ day's note, the list of drafts in `00-inbox/` and, when a capture is held, its a
 When a draft is filed, all notes of one capture, their hubs, the area and project back-links, any side asks and the
 archive move are one journalled transaction. The post-apply check runs `know check` over the
 vault and fails the item on any problem in a path it wrote (the expected `unfiled` finding of a
-deliberately unfiled note is allowed), then re-checks sources, links, exact back-link diffs and
+deliberately unfiled note is allowed, and so is anything about [parents](note-format.md#parent), which a capture doesn't write yet), then re-checks sources, links, exact back-link diffs and
 the write set. Any failure rolls every file back together.
 
 ## Containment (ADR-0006, kept)

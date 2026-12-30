@@ -163,13 +163,14 @@ Origin: #36
 
 ## Knowledge notes
 
-Resource notes in `30-resources/` follow a note standard and a one-parent folder structure
-(subject, optional topic, then notes). `mycelia know check` reports what doesn't meet it and
+Resource notes in `30-resources/` follow a note standard, in folders by subject and optional
+topic. Each names the broader note it sits inside, up to an area. `mycelia know check` reports what doesn't meet it and
 `mycelia know hubs` regenerates each branch's hub. Agents look things up with
 `mycelia know ask "<question>"`, a reader call that reads in its own context and returns a short
 answer citing its notes (see the [vault reader](docs/reference/know-reader.md)). See the [note
 format](docs/reference/note-format.md) and
-[ADR-0011](docs/adr/0011-note-standard-and-resource-structure.md).
+[ADR-0011](docs/adr/0011-note-standard-and-resource-structure.md) and
+[ADR-0012](docs/adr/0012-parent-in-each-note.md).
 
 ## Capture
 

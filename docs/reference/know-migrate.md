@@ -52,7 +52,13 @@ ingester run. Each entry is one transaction:
   day rewrites that ask. When the entry later lands, its asks move to `40-archive/capture/`.
 - The old version goes to `40-archive/notes/<slug>-<date>.md` (`-2`, `-3` if taken), byte for byte.
 - Checked before commit, rolled back on any failure: every planned write landed as planned, no link
-  that resolved before is broken (wikilinks and `related:`), and the new notes pass `know check`.
+  that resolved before is broken (wikilinks, `related:` and `parent`), and the new notes pass `know check`.
+- **Parents.** A note's [parent](note-format.md#parent) counts as a link to it: retiring the parent needs a
+  `redirect`, which then becomes its children's parent. An entry is rolled back when it would leave a note
+  with a parent that can't be used, or outside its parent's folder. A note without a parent is never a
+  reason to refuse. Setting parents through a plan, and keeping the parent of a note that is rebuilt,
+  rewritten, merged into or split, are not built yet ([#116](https://github.com/dkoenawan/mycelia/issues/116)): the new note has none, and the old
+  version in the archive still shows it.
 - No links are written into other notes: a [shared principle](ingest-pipeline.md#shared-principles) the old note
   explains becomes its own explanation note, and one an existing note owns is only linked from the rewrite.
 - Recorded in the ingest ledger as item `migrate:<slug>` with the plan's hash and its action; an
