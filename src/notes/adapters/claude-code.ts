@@ -53,21 +53,14 @@ import { promisify } from "node:util";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { CanUseTool, HookCallback, Options, SDKMessage, SDKResultMessage } from "@anthropic-ai/claude-agent-sdk";
 import { resolveClaude } from "../../lib/claude-bin.ts";
-import { readerIndex } from "../../know/application/ask.ts";
-import { KnowReader } from "../../know/application/reader.ts";
-import { createKnowServer, KNOW_TOOLS, SERVER_NAME } from "../../know/adapters/sdk-tools.ts";
+import { vaultFiles } from "./vault-files.ts";
+import { readerIndex } from "../application/ask.ts";
+import { KnowReader } from "../application/reader.ts";
+import { createKnowServer, KNOW_TOOLS, SERVER_NAME } from "./sdk-tools.ts";
 import {
-  AgentItemError,
-  ProviderNotReady,
-  ProviderUnavailable,
-  type Access,
-  type AgentProvider,
-  checkAccess,
-  type AgentRequest,
-  type AgentResult,
-  NO_ACCESS,
-  type ToolCall,
-} from "./provider.ts";
+  AgentItemError, checkAccess, NO_ACCESS, ProviderNotReady, ProviderUnavailable, type Access, type AgentProvider, type AgentRequest,
+  type AgentResult, type ToolCall,
+} from "../application/ports.ts";
 
 const execFileP = promisify(execFile);
 
@@ -245,7 +238,7 @@ export class ClaudeCodeProvider implements AgentProvider {
       bin, systemPrompt: req.systemPrompt, prompt: req.userPrompt, tools: a.kind === "web" ? [...WEB_TOOLS] : [], access: a,
       outputSchema: req.outputSchema, maxTurns: req.maxTurns, timeoutMs: req.timeoutMs,
       // The vault reaches a call only as the know tools, over the index its access allows (#66).
-      ...(a.kind === "vault" ? { know: createKnowServer(new KnowReader(readerIndex(a))) } : {}),
+      ...(a.kind === "vault" ? { know: createKnowServer(new KnowReader(readerIndex(vaultFiles(a.root), a))) } : {}),
     });
   }
 

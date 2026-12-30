@@ -540,12 +540,12 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
           <text data-detail="context" x="42" y="600" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="162">T12, setup</text>
         </g>
 
-        <g id="node-kn" data-node-id="kn" data-node-label="Note model" tabindex="0" role="button" aria-label="Focus Note model, T6, T7, migration, Architecture component" aria-pressed="false" data-node-kind="backend" data-node-sublabel="T6, T7, migration" data-node-context="Architecture component" data-node-card="">
-          <title>Note model · T6, T7, migration · Architecture component</title>
+        <g id="node-kn" data-node-id="kn" data-node-label="Note commands" tabindex="0" role="button" aria-label="Focus Note commands, ask, T6, migration, Architecture component" aria-pressed="false" data-node-kind="backend" data-node-sublabel="ask, T6, migration" data-node-context="Architecture component" data-node-card="">
+          <title>Note commands · ask, T6, migration · Architecture component</title>
           <rect x="310" y="170" width="180" height="56" rx="8" class="c-mask"/>
           <rect x="310" y="170" width="180" height="56" rx="8" class="c-backend" data-animate="node" style="--step:2" stroke-width="1.5"/>
-          <text data-node-label="" data-detail-anchor="" x="322" y="193.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="162">Note model</text>
-          <text data-detail="context" x="322" y="210" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="162">T6, T7, migration</text>
+          <text data-node-label="" data-detail-anchor="" x="322" y="193.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="162">Note commands</text>
+          <text data-detail="context" x="322" y="210" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="162">ask, T6, migration</text>
         </g>
 
         <g id="node-ing" data-node-id="ing" data-node-label="Ingester" tabindex="0" role="button" aria-label="Focus Ingester, T3, T4, T5, T15, Architecture component" aria-pressed="false" data-node-kind="backend" data-node-sublabel="T3, T4, T5, T15" data-node-context="Architecture component" data-node-card="">
@@ -572,12 +572,12 @@ svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-fram
           <text data-detail="context" x="612" y="80" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="162">T10, T11</text>
         </g>
 
-        <g id="node-ap" data-node-id="ap" data-node-label="Agent provider" tabindex="0" role="button" aria-label="Focus Agent provider, T2, Architecture component" aria-pressed="false" data-node-kind="backend" data-node-sublabel="T2" data-node-context="Architecture component" data-node-card="">
-          <title>Agent provider · T2 · Architecture component</title>
+        <g id="node-ap" data-node-id="ap" data-node-label="Notes" tabindex="0" role="button" aria-label="Focus Notes, agent provider, T2, T7, Architecture component" aria-pressed="false" data-node-kind="backend" data-node-sublabel="agent provider, T2, T7" data-node-context="Architecture component" data-node-card="">
+          <title>Notes · agent provider, T2, T7 · Architecture component</title>
           <rect x="600" y="170" width="180" height="56" rx="8" class="c-mask"/>
           <rect x="600" y="170" width="180" height="56" rx="8" class="c-backend" data-animate="node" style="--step:5" stroke-width="1.5"/>
-          <text data-node-label="" data-detail-anchor="" x="612" y="193.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="162">Agent provider</text>
-          <text data-detail="context" x="612" y="210" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="162">T2</text>
+          <text data-node-label="" data-detail-anchor="" x="612" y="193.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="162">Notes</text>
+          <text data-detail="context" x="612" y="210" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="162">agent provider, T2, T7</text>
         </g>
 
         <g id="node-cl" data-node-id="cl" data-node-label="Claude" tabindex="0" role="button" aria-label="Focus Claude, Architecture component" aria-pressed="false" data-node-kind="external" data-node-context="Architecture component" data-node-card="">

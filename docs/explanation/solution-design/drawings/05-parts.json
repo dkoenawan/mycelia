@@ -22,7 +22,7 @@
     },
     "repository": {
       "url": "https://github.com/dkoenawan/mycelia",
-      "revision": "3e35fa7458519ebfb827bee72b2eefc9270960b6"
+      "revision": "85f6ca659b42b7962211bc965741ae106d1a9f2f"
     }
   },
   "components": [
@@ -83,7 +83,7 @@
     {
       "id": "kn",
       "type": "backend",
-      "label": "Note model",
+      "label": "Note commands",
       "icon": "none",
       "pos": [
         310,
@@ -93,8 +93,11 @@
         180,
         56
       ],
-      "sublabel": "T6, T7, migration",
+      "sublabel": "ask, T6, migration",
       "sources": [
+        {
+          "path": "src/ask/cli.ts"
+        },
         {
           "path": "src/know/cli.ts"
         },
@@ -169,7 +172,7 @@
     {
       "id": "ap",
       "type": "backend",
-      "label": "Agent provider",
+      "label": "Notes",
       "icon": "none",
       "pos": [
         600,
@@ -179,10 +182,16 @@
         180,
         56
       ],
-      "sublabel": "T2",
+      "sublabel": "agent provider, T2, T7",
       "sources": [
         {
-          "path": "src/ingest/agent/provider.ts"
+          "path": "src/notes/index.ts"
+        },
+        {
+          "path": "src/notes/adapters.ts"
+        },
+        {
+          "path": "src/notes/claude.ts"
         }
       ]
     },

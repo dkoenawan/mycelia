@@ -10,11 +10,9 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { isIP } from "node:net";
 import { parse } from "yaml";
-import { AgentItemError, type AgentProvider } from "./agent/provider.ts";
+import { AgentItemError, buildPrompt, dataLine, SEARCH_SCHEMA, validateSearch, type AgentProvider } from "../notes/index.ts";
 import { fetchUrl, type FetchResult } from "./fetch.ts";
 import { MAX_CHARS_PER_URL, MAX_CHARS_TOTAL, capText } from "./html-text.ts";
-import { buildPrompt, dataLine } from "./prompt.ts";
-import { SEARCH_SCHEMA, validateSearch } from "./stages.ts";
 
 export interface ResearchRequest {
   /** What each planned topic must answer. */

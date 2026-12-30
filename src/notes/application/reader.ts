@@ -6,7 +6,8 @@
 import path from "node:path";
 import { aliasesOf, SearchIndex } from "./search.ts";
 import { capText, label, oneLine, sanitiseBlock } from "./text.ts";
-import { RESOURCES_DIR, type KnowIndex, type KnowNote } from "../domain/model.ts";
+import { RESOURCES_DIR } from "../domain/layout.ts";
+import type { KnowIndex, KnowNote } from "../domain/model.ts";
 
 /** Caps on the final text of the listing replies, in tokens (characters / 4). `open` has none. */
 export const CAPS = { map: 2500, find: 500, near: 500 } as const;

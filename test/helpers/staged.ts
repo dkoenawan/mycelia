@@ -1,9 +1,9 @@
 // A scripted fake for the staged pipeline (#52): answers plan, place, draft and
 // review calls. Everything is fictional. Override a stage to test a failure.
-import { structured, type FakeResponder } from "../../src/ingest/agent/fake.ts";
-import type { AgentRequest, Stage } from "../../src/ingest/agent/provider.ts";
-import { fieldOf, type Kind } from "../../src/ingest/stages.ts";
-import { KIND_SECTIONS } from "../../src/know/domain/model.ts";
+import { structured, type FakeResponder } from "../../src/notes/adapters/fake.ts";
+import type { AgentRequest, Stage } from "../../src/notes/application/ports.ts";
+import { fieldOf, type Kind } from "../../src/notes/application/stages.ts";
+import { KIND_SECTIONS } from "../../src/notes/domain/model.ts";
 
 /** The canary from a request's system prompt. */
 export function canaryOf(req: AgentRequest): string {

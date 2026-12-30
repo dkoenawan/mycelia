@@ -1,6 +1,6 @@
-// YAML frontmatter: split, read (capped) and write one key at a time (DES-005,
-// DES-007, DES-013). Uses `yaml` (YAML 1.2), which quotes strings that need it.
-import { open } from "node:fs/promises";
+// YAML frontmatter: split, parse and write one key at a time (DES-005, DES-013).
+// Uses `yaml` (YAML 1.2), which quotes strings that need it. Reading a file's
+// frontmatter is adapters/vault-files.ts.
 import { parse, stringify } from "yaml";
 
 export interface Split {
@@ -12,6 +12,9 @@ export interface Split {
 
 const OPEN = /^---\r?\n/;
 const CLOSE = /^(?:---|\.\.\.)[ \t]*\r?$/m;
+
+/** True when the text starts with a frontmatter fence, closed or not. */
+export const opensFrontmatter = (text: string): boolean => OPEN.test(text);
 
 export function splitFrontmatter(text: string): Split {
   const m = OPEN.exec(text);
@@ -41,22 +44,6 @@ export function parseFrontmatter(yaml: string | null): ParsedFrontmatter {
     return { data: v as Frontmatter, error: null };
   } catch (e) {
     return { data: null, error: e instanceof Error ? e.message.split("\n")[0] ?? "parse error" : "parse error" };
-  }
-}
-
-/** Frontmatter of a file, reading at most `capBytes` (DES-007: 8 KB). */
-export async function readFrontmatter(file: string, capBytes = 8192): Promise<ParsedFrontmatter> {
-  const fh = await open(file, "r");
-  try {
-    const buf = Buffer.alloc(capBytes);
-    const { bytesRead } = await fh.read(buf, 0, capBytes, 0);
-    const text = buf.subarray(0, bytesRead).toString("utf8");
-    if (!OPEN.test(text)) return { data: null, error: null };
-    const split = splitFrontmatter(text);
-    if (split.yaml === null) return { data: null, error: `no closing --- within ${capBytes} bytes` };
-    return parseFrontmatter(split.yaml);
-  } finally {
-    await fh.close();
   }
 }
 

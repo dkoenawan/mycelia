@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { FakeProvider, type FakeResponder } from "../../../../src/ingest/agent/fake.ts";
+import { FakeProvider, type FakeResponder } from "../../../../src/notes/adapters/fake.ts";
 import { acquireLock } from "../../../../src/ingest/lock.ts";
 import { approveAll } from "../../../../test/helpers/review.ts";
 import { STATE_DIR } from "../../../../src/ingest/run.ts";

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { ClaudeCodeProvider, MSG_NOT_FOUND, MSG_NOT_LOGGED_IN, DEFAULT_MODEL, classifyFault, resolveModel, rateLimitDetail, searchBudget } from "../../../src/ingest/agent/claude-code.ts";
-import { ProviderNotReady } from "../../../src/ingest/agent/provider.ts";
-import { FakeProvider, structured } from "../../../src/ingest/agent/fake.ts";
+import { classifyFault, ClaudeCodeProvider, DEFAULT_MODEL, MSG_NOT_FOUND, MSG_NOT_LOGGED_IN, rateLimitDetail, resolveModel, searchBudget } from "../../src/notes/adapters/claude-code.ts";
+import { ProviderNotReady } from "../../src/notes/application/ports.ts";
+import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
 
 function fakeClaude(authJson: string, authExit: number): { dir: string; bin: string } {
   const dir = mkdtempSync(path.join(os.tmpdir(), "mycelia-fakeclaude-"));

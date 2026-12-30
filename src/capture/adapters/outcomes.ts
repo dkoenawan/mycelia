@@ -3,7 +3,7 @@
 import path from "node:path";
 import { scanAsks, type OpenAsk } from "../../ingest/asks.ts";
 import { isHeld, listCapture, type CaptureItem } from "../../ingest/capture.ts";
-import { parseFrontmatter, splitFrontmatter } from "../../ingest/frontmatter.ts";
+import { parseFrontmatter, splitFrontmatter } from "../../notes/index.ts";
 import { Ledger, type ItemRecord } from "../../ingest/ledger.ts";
 import { DraftStore, type Draft } from "../../ingest/review.ts";
 import { LEDGER_REL } from "../../ingest/run.ts";

@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { archiveCopy, buildFold, checkAdditive, setFrontmatterKey, withSources } from "../../src/ingest/fold.ts";
-import { splitFrontmatter } from "../../src/ingest/frontmatter.ts";
+import { splitFrontmatter } from "../../src/notes/domain/frontmatter.ts";
 
 const NOTE = [
   "---", "name: bread-crumb", "description: how crumb structure forms", "type: resource", "kind: concept", "created: 2026-09-01", "updated: 2026-09-01",

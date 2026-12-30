@@ -9,14 +9,13 @@
 // file was edited after an interrupted run). Never runs git add or commit.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { ProviderUnavailable, type AgentProvider } from "../ingest/agent/provider.ts";
+import { ProviderUnavailable, type AgentProvider } from "../notes/index.ts";
 import type { ResearchPort } from "../ingest/research.ts";
 import { LockHeld } from "../ingest/lock.ts";
 import { EXIT as INGEST_EXIT, RunAbort } from "../ingest/run.ts";
 import { CantStart, openIngestSession } from "../ingest/session.ts";
-import { readIndex } from "../know/adapters/disk.ts";
+import { buildNames, readIndex } from "../notes/adapters.ts";
 import { checkIndex } from "../know/application/check.ts";
-import { VaultIndex } from "../ingest/vault.ts";
 import { utcDate } from "../lib/dates.ts";
 import { applyEntry, ARCHIVE_NOTES_DIR, type EntryResult } from "./apply.ts";
 import { buildPlan, planFile, readPreviousPlan, summarise, writePlan } from "./plan.ts";
@@ -46,7 +45,7 @@ export interface MigrateDeps {
 }
 
 async function defaultProvider(): Promise<AgentProvider> {
-  const { ClaudeCodeProvider } = await import("../ingest/agent/claude-code.ts");
+  const { ClaudeCodeProvider } = await import("../notes/claude.ts");
   return new ClaudeCodeProvider();
 }
 
@@ -173,7 +172,7 @@ async function cmdApply(args: string[], deps: MigrateDeps): Promise<number> {
   }
   const n = (s: string): number => results.filter((r) => r.status === s).length;
   deps.out(`know migrate apply: ${String(n("applied"))} applied, ${String(n("already"))} already done, ${String(n("kept"))} kept, ${String(n("held"))} held, ${String(n("blocked"))} blocked, ${String(n("failed"))} failed`);
-  const vault = VaultIndex.build(deps.root);
+  const vault = buildNames(deps.root);
   const findings = checkIndex(readIndex(deps.root), { resolves: (t) => vault.resolves(t) });
   deps.out(`know check afterwards: ${String(findings.length)} problem(s)${findings.length > 0 ? "; run `mycelia know check` to list them" : ""}`);
   if (stopped) return EXIT.stopped;

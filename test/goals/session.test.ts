@@ -9,7 +9,7 @@ import { saveDraft } from "../../src/goals/application/use-cases.ts";
 import { run, type CliDeps } from "../../src/goals/cli.ts";
 import { parse } from "../../src/goals/domain/parse.ts";
 import { validate } from "../../src/goals/domain/validate.ts";
-import { ProviderNotReady } from "../../src/ingest/agent/provider.ts";
+import { ProviderNotReady } from "../../src/notes/application/ports.ts";
 import { REPO_ROOT } from "../../src/lib/paths.ts";
 import { note, tempVault } from "../helpers/vault.ts";
 import { FakeProbe, FixedClock, MemoryVault, StaticAreas } from "./fakes.ts";

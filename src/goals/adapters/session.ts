@@ -40,8 +40,8 @@
 import { spawn as nodeSpawn } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { ClaudeCodeProvider } from "../../ingest/agent/claude-code.ts";
-import { ProviderNotReady } from "../../ingest/agent/provider.ts";
+import { ClaudeCodeProvider } from "../../notes/claude.ts";
+import { ProviderNotReady } from "../../notes/index.ts";
 import { resolveClaude } from "../../lib/claude-bin.ts";
 import type { AreaIndex, IgnoreProbe, VisionVault } from "../application/ports.ts";
 import { parse } from "../domain/parse.ts";

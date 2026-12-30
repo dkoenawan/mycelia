@@ -2,7 +2,7 @@
 // the judge calls get only what they should see, and the arm runner reports an outcome.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { FakeProvider, structured } from "../../src/ingest/agent/fake.ts";
+import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
 import { tempVault } from "../helpers/vault.ts";
 import { know } from "../know/fixtures.ts";
 import { placing } from "../helpers/pipeline.ts";

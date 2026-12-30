@@ -2,9 +2,11 @@
 // validator's allow-list and the source of the reader call's vault access.
 import { lstatSync, readdirSync, realpathSync } from "node:fs";
 import path from "node:path";
-import type { VaultAccess } from "./agent/provider.ts";
-import { oneLine, readFrontmatter } from "./frontmatter.ts";
-import type { VaultIndex } from "./vault.ts";
+import { READ_EXCLUDED, TARGET_DIRS } from "../domain/layout.ts";
+import type { VaultAccess } from "../application/ports.ts";
+import { oneLine } from "../domain/frontmatter.ts";
+import { readFrontmatter } from "./vault-files.ts";
+import type { VaultIndex } from "../domain/names.ts";
 
 export interface Target {
   slug: string;
@@ -17,9 +19,6 @@ export interface TargetIndex {
   targets(): Target[];
   vaultAccess(): VaultAccess;
 }
-
-export const TARGET_DIRS: readonly [string, Target["kind"]][] = [["20-areas", "area"], ["10-projects", "project"]];
-export const READ_EXCLUDED = ["control", ".state", "node_modules"];
 
 /** MVP implementation: notes directly inside 20-areas/ and 10-projects/, frontmatter only. */
 export class FlatTargetIndex implements TargetIndex {

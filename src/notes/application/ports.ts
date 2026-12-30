@@ -1,5 +1,13 @@
-// Agent-provider seam (DES-009, ADR-0007). The ingester's one model-driven step
-// goes through this interface; #19 adds providers and configuration behind it.
+// What the application needs from outside: the vault's files, and a model.
+//
+// Agent-provider seam (DES-009, ADR-0007). Every model-driven step goes through
+// AgentProvider; #19 adds providers and configuration behind it.
+import type { KnowIndex } from "../domain/model.ts";
+
+export interface VaultFiles {
+  /** Resources, areas and projects, read fresh on every call. */
+  notes(): KnowIndex;
+}
 
 export type JsonSchema = Record<string, unknown>;
 

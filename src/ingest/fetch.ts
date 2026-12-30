@@ -9,7 +9,7 @@ import { BlockList, isIP, type LookupFunction } from "node:net";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import type { Readable } from "node:stream";
 import { countWords } from "./capture.ts";
-import { parseFrontmatter, splitFrontmatter } from "./frontmatter.ts";
+import { parseFrontmatter, splitFrontmatter } from "../notes/index.ts";
 import { MAX_CHARS_TOTAL, capText, htmlToText, plainToText, sniffCharset } from "./html-text.ts";
 
 export const MAX_URLS_FETCHED = 3;

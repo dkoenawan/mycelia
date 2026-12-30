@@ -5,10 +5,9 @@
 // the tools read, so what reaches a caller is bounded and traceable however large
 // the vault or a note is.
 import path from "node:path";
-import { AgentItemError, type AgentProvider, type ToolCall, type VaultAccess } from "../../ingest/agent/provider.ts";
-import { buildPrompt, type BuiltPrompt } from "../../ingest/prompt.ts";
-import { parseRawOutput, type Validation } from "../../ingest/stages.ts";
-import { readIndex } from "../adapters/disk.ts";
+import { AgentItemError, type AgentProvider, type ToolCall, type VaultAccess, type VaultFiles } from "./ports.ts";
+import { buildPrompt, type BuiltPrompt } from "./prompt.ts";
+import { parseRawOutput, type Validation } from "./stages.ts";
 import type { KnowIndex } from "../domain/model.ts";
 import { KnowReader } from "./reader.ts";
 
@@ -63,8 +62,8 @@ const isInside = (child: string, parent: string): boolean => {
 };
 
 /** The index the reader's tools serve: the vault's notes minus anything the access excludes. */
-export function readerIndex(access: VaultAccess): KnowIndex {
-  const index = readIndex(access.root);
+export function readerIndex(files: Pick<VaultFiles, "notes">, access: VaultAccess): KnowIndex {
+  const index = files.notes();
   return { ...index, notes: index.notes.filter((n) => !access.excluded.some((ex) => isInside(path.join(access.root, n.path), ex))) };
 }
 
@@ -133,11 +132,11 @@ export interface ReadResult {
 }
 
 /** Ask the vault. Throws AgentItemError when the reader fails or its answer is invalid; ProviderUnavailable passes through. */
-export async function askVault(provider: AgentProvider, access: VaultAccess, questions: readonly Question[]): Promise<ReadResult> {
+export async function askVault(provider: AgentProvider, files: Pick<VaultFiles, "notes">, access: VaultAccess, questions: readonly Question[]): Promise<ReadResult> {
   if (questions.length === 0) return { answers: [], injectionSuspected: false, usage: {}, toolCalls: [] };
   if (questions.length > MAX_QUESTIONS) throw new Error(`askVault: at most ${String(MAX_QUESTIONS)} questions per call`);
   const built = readPrompt(questions);
-  const reader = new KnowReader(readerIndex(access));
+  const reader = new KnowReader(readerIndex(files, access));
   const res = await provider.run({ stage: "read", systemPrompt: built.systemPrompt, userPrompt: built.userPrompt, outputSchema: READ_SCHEMA, access, ...READ_LIMITS });
   const v = validateRead(res.output ?? parseRawOutput(res.rawText), { canary: built.canary, all: [built.canary, built.blockNonce], ids: questions.map((q) => q.id), slugOf: (s) => reader.slugOf(s) });
   if (!v.ok) throw new AgentItemError(`read: the reader's answer is invalid: ${v.problems.join("; ")}`);

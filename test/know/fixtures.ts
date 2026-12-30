@@ -1,5 +1,5 @@
 // Fictional notes for the know tests. Nothing here is real vault content.
-import { run, type KnowDeps } from "../../src/know/cli.ts";
+import { run, type KnowDeps } from "../../src/know.ts";
 
 export interface Opts {
   desc?: string;

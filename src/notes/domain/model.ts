@@ -46,7 +46,6 @@ export type FindingCode =
 export const MAX_L2_NOTES = 20;
 /** Two notes whose name, description and scope word sets overlap by at least this much (Jaccard) are flagged. */
 export const OVERLAP_THRESHOLD = 0.5;
-export const RESOURCES_DIR = "30-resources";
 export const HUB_START = "<!-- know:children:start -->";
 export const HUB_END = "<!-- know:children:end -->";
 

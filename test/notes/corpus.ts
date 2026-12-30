@@ -1,6 +1,6 @@
 // A fictional vault for the reader tests: 34 notes in four branches, plus the
 // 20 questions the ranking is judged on. Nothing here is real vault content.
-import { SECTIONS } from "./fixtures.ts";
+import { SECTIONS } from "../know/fixtures.ts";
 
 export interface N {
   name: string;

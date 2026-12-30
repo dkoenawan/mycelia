@@ -24,7 +24,7 @@ export const GROUPS: Readonly<Record<string, GroupEntry>> = {
   capture: { summary: "captures: save, status, revise, decide, and draft (the scheduled job)", load: () => import("./capture/cli.ts") },
   goals: { summary: "year goals: validate, session, save-draft, sign-off", load: () => import("./goals/cli.ts") },
   focus: { summary: "quarterly focus: draft, confirm, show", load: () => import("./focus/cli.ts") },
-  know: { summary: "knowledge notes: check, hubs, ask, the reader tools (map, find, near, open) and migrate", load: () => import("./know/cli.ts") },
+  know: { summary: "knowledge notes: check, hubs, ask, the reader tools (map, find, near, open) and migrate", load: () => import("./know.ts") },
 };
 
 export const EXIT_USAGE = 2;

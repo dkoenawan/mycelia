@@ -4,15 +4,14 @@
 import { readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
-import { ProviderUnavailable, type AgentProvider } from "./agent/provider.ts";
+import { noteFromText, parseWikilinks, ProviderUnavailable, splitFrontmatter, type AgentProvider, type VaultIndex } from "../notes/index.ts";
 import { ARCHIVE_CAPTURE_DIR, INBOX_DIR, itemStem, planAsk, planResolvedAsks, renderSideAsk, type AskDetails, type OpenAsk } from "./asks.ts";
 import { addBacklink } from "./backlinks.ts";
 import { currentSha, listCapture, select, type CaptureItem } from "./capture.ts";
 import { checkHold, checkIngest } from "./check.ts";
 import { extractUrls, fetchSources, isThin, keptUrls, type SourcesResult } from "./fetch.ts";
 import { setFrontmatterKey } from "./fold.ts";
-import { splitFrontmatter } from "./frontmatter.ts";
-import { noteFromText, readIndex } from "../know/adapters/disk.ts";
+import { readIndex, type FlatTargetIndex, type Target } from "../notes/adapters.ts";
 import { planHubs } from "../know/application/hubs.ts";
 import { RollbackConflict, sha256, type Journal, type PlanOp, type Txn } from "./journal.ts";
 import type { ItemRecord, Ledger } from "./ledger.ts";
@@ -22,8 +21,6 @@ import { archiveBase } from "./render.ts";
 import { noResearch, type ResearchPort } from "./research.ts";
 import { newDraft, outOfDate, type Draft, type DraftStore, type Ready } from "./review.ts";
 import { CantStart, ingestPreflight, openIngestSession, type IngestSession } from "./session.ts";
-import type { FlatTargetIndex, Target } from "./targets.ts";
-import { parseWikilinks, type VaultIndex } from "./vault.ts";
 
 export const STRIKES_FOR_ASK = 3;
 

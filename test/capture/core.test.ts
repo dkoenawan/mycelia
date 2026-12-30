@@ -9,7 +9,7 @@ import { run, type Deps } from "../../src/capture/cli.ts";
 import { captureCore } from "../../src/capture/core.ts";
 import { addedLines } from "../../src/capture/adapters/outcomes.ts";
 import type { CaptureStatus } from "../../src/capture/domain/outcome.ts";
-import { FakeProvider, type FakeResponder } from "../../src/ingest/agent/fake.ts";
+import { FakeProvider, type FakeResponder } from "../../src/notes/adapters/fake.ts";
 import { Ledger } from "../../src/ingest/ledger.ts";
 import { acquireLock } from "../../src/ingest/lock.ts";
 import { LEDGER_REL, STATE_DIR } from "../../src/ingest/run.ts";

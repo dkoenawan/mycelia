@@ -3,15 +3,13 @@
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { addBacklink } from "./backlinks.ts";
-import { readIndex } from "../know/adapters/disk.ts";
+import { readIndex } from "../notes/adapters.ts";
 import { checkIndex } from "../know/application/check.ts";
-import { principlesOf } from "../know/domain/model.ts";
-import { parseFrontmatter, splitFrontmatter } from "./frontmatter.ts";
+import { parseFrontmatter, parseWikilinks, principlesOf, splitFrontmatter, type VaultIndex } from "../notes/index.ts";
 import { sha256File, writtenPaths, type JournalOp } from "./journal.ts";
 import { scanAsks } from "./asks.ts";
 import { checkAdditive } from "./fold.ts";
 import { relink } from "./principles.ts";
-import { parseWikilinks, type VaultIndex } from "./vault.ts";
 
 export interface CheckedNote {
   rel: string;

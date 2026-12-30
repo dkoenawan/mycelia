@@ -4,9 +4,10 @@
 // per-call canary goes in the system prompt only, so a planted answer echoed
 // from the material fails validation.
 import { randomBytes } from "node:crypto";
+// eslint-disable-next-line no-restricted-imports -- the one I/O in application/: this module reads its own prompt files when it loads; they are part of the code.
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import type { Stage } from "./agent/provider.ts";
+import type { Stage } from "./ports.ts";
 
 const PROMPTS = path.join(import.meta.dirname, "prompts");
 const COMMON = readFileSync(path.join(PROMPTS, "common.txt"), "utf8");

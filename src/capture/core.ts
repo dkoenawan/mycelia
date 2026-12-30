@@ -1,8 +1,8 @@
 // Puts the capture core together (#95): the use cases with their real adapters.
 // Channels in this repository get the core here; every other channel runs the
 // `mycelia capture` commands, which do the same.
-import { ClaudeCodeProvider } from "../ingest/agent/claude-code.ts";
-import type { AgentProvider } from "../ingest/agent/provider.ts";
+import { ClaudeCodeProvider } from "../notes/claude.ts";
+import type { AgentProvider } from "../notes/index.ts";
 import { IngestEngine } from "./adapters/engine.ts";
 import { FsCaptureFolder } from "./adapters/folder.ts";
 import { EngineOutcomes } from "./adapters/outcomes.ts";

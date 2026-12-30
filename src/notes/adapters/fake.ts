@@ -1,6 +1,6 @@
 // Test double for AgentProvider (DES-009): returns canned results, including
 // hostile ones, and records every request it was given.
-import { checkAccess, type AgentProvider, type AgentRequest, type AgentResult } from "./provider.ts";
+import { checkAccess, type AgentProvider, type AgentRequest, type AgentResult } from "../application/ports.ts";
 
 export type FakeResponder = (req: AgentRequest, call: number) => AgentResult | Promise<AgentResult>;
 

@@ -6,7 +6,7 @@ import type { AddressInfo } from "node:net";
 import path from "node:path";
 import { listCapture } from "../../src/ingest/capture.ts";
 import { processItem, RunAbort } from "../../src/ingest/run.ts";
-import { AgentItemError, ProviderUnavailable } from "../../src/ingest/agent/provider.ts";
+import { AgentItemError, ProviderUnavailable } from "../../src/notes/application/ports.ts";
 import { sha256 } from "../../src/ingest/journal.ts";
 import { tempVault } from "../helpers/vault.ts";
 import { BOOTSTRAP_AREA, makeContext, placing, thinCapture } from "../helpers/pipeline.ts";

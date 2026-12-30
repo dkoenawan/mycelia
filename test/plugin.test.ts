@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
 import { USAGE } from "../src/capture/cli.ts";
-import { parseFrontmatter, splitFrontmatter } from "../src/ingest/frontmatter.ts";
+import { parseFrontmatter, splitFrontmatter } from "../src/notes/domain/frontmatter.ts";
 import { REPO_ROOT } from "../src/lib/paths.ts";
 import { GROUPS } from "../src/mycelia.ts";
 

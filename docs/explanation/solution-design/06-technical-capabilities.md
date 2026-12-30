@@ -3,13 +3,13 @@
 | Part | | Capability | Provided by | Supports | Status |
 |---|---|---|---|---|---|
 | Vault | **T1** | Keep notes as plain files that git ignores | Folders, `.gitignore` | F1 to F13 | live |
-| Agent provider | **T2** | Run a model with only that step's tools | Claude Agent SDK | F1 to F3, F5 | live |
+| Notes | **T2** | Run a model with only that step's tools, through the agent provider | `src/notes`, Claude Agent SDK | F1 to F3, F5 | live |
+| | **T7** | Search and read the vault in a separate context | `src/notes`, with its commands in `src/ask` | F1 to F3 | live |
 | Ingester | **T3** | Fetch a page, never a private address | `src/ingest` | F1, F3 | live |
 | | **T4** | One run at a time, journalled, with rollback | `src/ingest` | F1, F3 | live |
 | | **T5** | Plan, draft and review notes | `src/ingest` | F1, F3 | live |
 | | **T15** | Research a thin capture on the web, off by default | `src/ingest` | F1, F3 | partly |
-| Note model | **T6** | Check notes and rebuild hubs | `src/know` | F1, F3 | live |
-| | **T7** | Search and read the vault in a separate context | `src/know` | F1 to F3 | live |
+| Note commands | **T6** | Check notes and rebuild hubs | `src/know` | F1, F3 | live |
 | Capture core | **T19** | Save, show, change and decide captures the same way for every channel | `src/capture` | F1 | live |
 | Notion connector | **T8** | Turn Notion rows into captures and write the outcome back | `integration/notion` | F1 | live |
 | Goals | **T10** | Hold a conversation that can only save a draft | `src/goals`, Claude Code | F5 | live |

@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { symlinkSync } from "node:fs";
 import path from "node:path";
 import { tempVault } from "../helpers/vault.ts";
-import { readIndex } from "../../src/know/adapters/disk.ts";
-import { KnowReader, CAPS } from "../../src/know/application/reader.ts";
-import { tokenCount } from "../../src/know/application/text.ts";
+import { readIndex } from "../../src/notes/adapters/vault-files.ts";
+import { CAPS, KnowReader } from "../../src/notes/application/reader.ts";
+import { tokenCount } from "../../src/notes/application/text.ts";
 import { corpusFiles, render, type N } from "./corpus.ts";
 
 const BODY_MARK = "ZEBRAFINGERPRINT";

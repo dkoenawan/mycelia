@@ -5,8 +5,8 @@ import path from "node:path";
 import { listCapture, select } from "../../src/ingest/capture.ts";
 import { itemLink, planAsk, planResolvedAsks, renderAsk, scanAsks } from "../../src/ingest/asks.ts";
 import { Ledger } from "../../src/ingest/ledger.ts";
-import { parseFrontmatter, splitFrontmatter } from "../../src/ingest/frontmatter.ts";
-import { VaultIndex } from "../../src/ingest/vault.ts";
+import { parseFrontmatter, splitFrontmatter } from "../../src/notes/domain/frontmatter.ts";
+import { buildNames } from "../../src/notes/adapters/vault-files.ts";
 import { tempVault } from "../helpers/vault.ts";
 
 const contentOf = (op: { op: string } & Partial<{ content: string | Buffer }>): string => String(op.content ?? "");
@@ -85,7 +85,7 @@ test("asks: rendering, scanning, rewrite in place, ownership, archive on resolve
   try {
     mkdirSync(path.join(v.root, ".state"), { recursive: true });
     const ledger = new Ledger(path.join(v.root, ".state/ledger.jsonl"));
-    const vault = VaultIndex.build(v.root);
+    const vault = buildNames(v.root);
     const details = { reason: "no-fit" as const, closest: ["career", "health"] };
     const first = planAsk({ item: "sourdough.md", sha: "s1", runDate: "2026-10-01", details, asks: await scanAsks(v.root), ledger, vault });
     assert.equal(first.rel, "00-inbox/2026-10-01-ingest-sourdough.md");

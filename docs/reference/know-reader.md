@@ -18,7 +18,7 @@ prints the answer and then one line per cited note (`- slug (heading)`). Exit co
 with at least one cited note, 1 the vault has nothing on it or the answer was refused, 2 usage,
 4 the model is unavailable.
 
-Code bounds the call, not a prompt (`src/know/application/ask.ts`):
+Code bounds the call, not a prompt (`src/notes/application/ask.ts`):
 
 - One provider call, stage `read`, the only stage whose access may be the vault, and only as the
   in-process `know` server's tools (`map`, `find`, `near`, `open`). No Read, Glob, Grep, web or
@@ -60,7 +60,7 @@ the word)`), exact match in full and prefix match (3+ letters) at half. Field we
 name 6, alias 6, description 3, scope 2, heading 2, body 1. A note's score is scaled by the
 square of the share of query words it matches. Ties break by slug.
 
-`test/know/ranking.test.ts` judges it on 20 plain-words questions over 34 fictional notes: the
+`test/notes/ranking.test.ts` judges it on 20 plain-words questions over 34 fictional notes: the
 expected note must be in the top 3 for at least 90%. The result is printed in the test output.
 
 ## Scope and safety
@@ -77,7 +77,7 @@ expected note must be in the top 3 for at least 90%. The result is printed in th
 
 ## As SDK tools
 
-`src/know/adapters/sdk-tools.ts` serves the four tools in-process (`createSdkMcpServer`), over
+`src/notes/adapters/sdk-tools.ts` serves the four tools in-process (`createSdkMcpServer`), over
 the index the call's vault access allows. It was a spike in #51
 ([findings](../research/know-reader-as-sdk-tools.md)); #65 and #66 made it the reader call's
 only tools.

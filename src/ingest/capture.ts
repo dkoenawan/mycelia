@@ -1,7 +1,7 @@
 // Capture listing, classification, holds and ordering (DES-004).
 import { lstat, readFile, readdir, readlink, stat } from "node:fs/promises";
 import path from "node:path";
-import { splitFrontmatter } from "./frontmatter.ts";
+import { splitFrontmatter } from "../notes/index.ts";
 import { sha256 } from "./journal.ts";
 import type { OpenAsk } from "./asks.ts";
 

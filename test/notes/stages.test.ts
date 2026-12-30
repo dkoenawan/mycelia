@@ -1,12 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  draftSchema, FOLD_SCHEMA, SECTION_MAX, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, SEARCH_SCHEMA, parseRawOutput,
-  validateDraft, validateFold, validatePlace, validatePlan, validateReview, validateSearch, type PlaceContext,
-} from "../../src/ingest/stages.ts";
-import { buildPrompt, wrapUntrusted } from "../../src/ingest/prompt.ts";
+  draftSchema, FOLD_SCHEMA, parseRawOutput, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, SEARCH_SCHEMA, SECTION_MAX, validateDraft, validateFold,
+  validatePlace, validatePlan, validateReview, validateSearch, type PlaceContext,
+} from "../../src/notes/application/stages.ts";
+import { buildPrompt, wrapUntrusted } from "../../src/notes/application/prompt.ts";
 import { htmlToText } from "../../src/ingest/html-text.ts";
-import { FakeProvider, structured } from "../../src/ingest/agent/fake.ts";
+import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
 import { schemaAccepts } from "../helpers/schema.ts";
 import { tempVault } from "../helpers/vault.ts";
 import { prose } from "../helpers/staged.ts";

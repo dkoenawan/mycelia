@@ -2,8 +2,8 @@
 // pointing links at another note. Pure text and disk reads; writes go through the journal.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { parseFrontmatter, splitFrontmatter } from "../ingest/frontmatter.ts";
-import { parseWikilinks, stripCode, VaultIndex } from "../ingest/vault.ts";
+import { parseFrontmatter, parseWikilinks, splitFrontmatter, stripCode } from "../notes/index.ts";
+import { buildNames } from "../notes/adapters.ts";
 
 const SKIP_DIRS = new Set(["node_modules", "40-archive"]);
 
@@ -45,7 +45,7 @@ export function linkTargets(text: string): string[] {
  * so a note that moves keeps its identity. The archive isn't scanned; it is history.
  */
 export function unresolvedLinks(root: string): Set<string> {
-  const vault = VaultIndex.build(root);
+  const vault = buildNames(root);
   const out = new Set<string>();
   for (const rel of listMarkdown(root)) {
     let text: string;
