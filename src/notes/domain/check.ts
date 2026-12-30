@@ -1,9 +1,10 @@
 // `mycelia know check`: the note standard as code (ADR-0011). Pure: takes the
 // index and a link resolver, returns findings. Report only, it changes nothing.
+import { parseWikilinks, stripCode } from "./links.ts";
 import {
-  asKind, CODE_SECTIONS, HUB_END, HUB_SECTIONS, HUB_START, KIND_SECTIONS, MAX_L2_NOTES, NOTE_KINDS, NOTE_TYPES, OVERLAP_THRESHOLD, parseWikilinks,
-  principlesOf, REQUIRED_FIELDS, stripCode, type Finding, type FindingCode, type KnowIndex, type KnowNote,
-} from "../../notes/index.ts";
+  asKind, CODE_SECTIONS, HUB_END, HUB_SECTIONS, HUB_START, KIND_SECTIONS, MAX_L2_NOTES, NOTE_KINDS, NOTE_TYPES, OVERLAP_THRESHOLD,
+  principlesOf, REQUIRED_FIELDS, type Finding, type FindingCode, type KnowIndex, type KnowNote,
+} from "./model.ts";
 
 export interface CheckDeps {
   /** True when a wikilink target or `related` slug names a file in the vault (Obsidian's rule). */

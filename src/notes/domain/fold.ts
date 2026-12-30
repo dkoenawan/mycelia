@@ -5,7 +5,7 @@
 // the model added is sanitised line by line, and the earlier version of the
 // note is kept in 40-archive/.
 import { parse } from "yaml";
-import { renderFrontmatter, splitFrontmatter } from "../notes/index.ts";
+import { renderFrontmatter, splitFrontmatter } from "./frontmatter.ts";
 import { sanitize } from "./render.ts";
 
 /** Frontmatter keys a fold may change. */

@@ -16,9 +16,11 @@ const FEATURE_OUT_EXCEPT_NOTES = `${FEATURE_OUT}(?!notes/index\\.ts$)`;
 // entry files, and no module uses another feature; focus is part of goals.
 const NOTES_INSIDE = "(^|/)notes/(?!(index|adapters|claude)\\.ts$)";
 const NOTES_MESSAGE = "Use src/notes through index.ts, adapters.ts or claude.ts (#99).";
-const ALL_MODULES = ["notes", "capture", "ask", "migrate", "goals", "focus", "ingest", "know"];
-// ingest and know go in steps 2 and 3 of #99; until then capture and migrate still use them.
-const MAY_USE = { notes: [], ask: [], goals: [], focus: ["goals"], capture: ["ingest", "know"], migrate: ["ingest", "know"] };
+// know holds only its commands, until step 3 of #99.
+const ALL_MODULES = ["notes", "capture", "ask", "migrate", "goals", "focus", "know"];
+const MAY_USE = { notes: [], ask: [], goals: [], focus: ["goals"], capture: [], migrate: [], know: [] };
+// A connector reaches src/ only through lib/, the capture core's entry file and the notes module's.
+const CONNECTOR_OUT = `${REPO_SRC}(?!lib/|capture/index\\.ts$|notes/(index|adapters)\\.ts$)`;
 
 /** Ban module specifiers in `import`, `export … from`, `import()` and `import("…")` types alike. */
 function restrict({ paths = [], patterns }) {
@@ -92,8 +94,12 @@ export default tseslint.config(
   // The module rule (#99). It comes before the layer rule: a later block replaces the
   // same rule for the same file, and the layer rule is the stricter one.
   {
-    files: ["src/*.ts", "src/{ingest,know,lib}/**/*.ts", "integration/*/src/{adapters/**/*.ts,cli.ts}"],
+    files: ["src/*.ts", "src/lib/**/*.ts"],
     rules: restrict({ patterns: [{ regex: NOTES_INSIDE, message: NOTES_MESSAGE }] }),
+  },
+  {
+    files: ["integration/*/src/{adapters/**/*.ts,cli.ts}"],
+    rules: restrict({ patterns: [{ regex: CONNECTOR_OUT, message: "A connector uses src/ only through lib/, capture/index.ts, notes/index.ts and notes/adapters.ts (#99)." }] }),
   },
   ...Object.entries(MAY_USE).map(([module, allowed]) => {
     const banned = ALL_MODULES.filter((m) => m !== module && m !== "notes" && !allowed.includes(m));
@@ -133,7 +139,7 @@ export default tseslint.config(
       rules: restrict({
         paths: ioBan("application/ does no I/O: depend on a port in ports.ts."),
         patterns: [
-          { regex: "(^|/)adapters/|(^|/)(cli|core|adapters|claude)\\.ts$", message: "application/ may not import adapters/ or the files that load them; depend on a port in ports.ts (D5)." },
+          { regex: "(^|/)adapters/|(^|/)(cli|core|adapters|claude)\\.ts$|^\\.\\./index\\.ts$", message: "application/ may not import adapters/ or the files that load them; depend on a port in ports.ts (D5)." },
           feature === "notes"
             ? { regex: `${FEATURE_OUT}|(^|/)index\\.ts$`, message: "src/notes/application/ may not import from outside src/notes/, or its own entry files (#99)." }
             : { regex: FEATURE_OUT_EXCEPT_NOTES, message: `application/ may import only notes/index.ts from outside src/${feature}/ (D5, #99).` },

@@ -6,15 +6,10 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import path from "node:path";
 import {
-  AgentItemError, buildPrompt, dataLine, NO_ACCESS, parseRawOutput, parseWikilinks, PLAN_SCHEMA, validatePlan, type AgentProvider, type KnowNote,
-  type VaultIndex,
+  AgentItemError, ARCHIVE_CAPTURE_DIR, buildPrompt, checkIndex, dataLine, gate, NO_ACCESS, parseRawOutput, parseWikilinks, PLAN_SCHEMA, sha256, validatePlan, type AgentProvider,
+  type KnowNote, type VaultIndex,
 } from "../notes/index.ts";
-import { ARCHIVE_CAPTURE_DIR } from "../ingest/asks.ts";
-import { atomicWrite, sha256 } from "../ingest/journal.ts";
-import { gate } from "../ingest/notes.ts";
-import { loadResearchConfig, screenQuery } from "../ingest/research.ts";
-import { buildNames, readIndex } from "../notes/adapters.ts";
-import { checkIndex } from "../know/application/check.ts";
+import { atomicWrite, buildNames, loadResearchConfig, readIndex, screenQuery } from "../notes/adapters.ts";
 import { inboundFiles } from "./links.ts";
 import { needsQuestions, parsePlan, PLAN_REL, PLAN_VERSION, renderPlan, type MigrationPlan, type PlanBranch, type PlanEntry } from "./model.ts";
 

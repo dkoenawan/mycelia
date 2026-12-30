@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
-import { fillChildren } from "../../src/know/application/hubs.ts";
+import { fillChildren } from "../../src/notes/domain/hubs.ts";
 import { tempVault } from "../helpers/vault.ts";
 import { hub, know, resource } from "./fixtures.ts";
 

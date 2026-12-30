@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import { gzipSync } from "node:zlib";
-import { extractUrls, fetchSources, fetchUrl, isBlockedAddress, isThin } from "../../src/ingest/fetch.ts";
-import { capText, htmlToText, normalizeText } from "../../src/ingest/html-text.ts";
+import { extractUrls, isThin } from "../../src/notes/domain/source-text.ts";
+import { fetchSources, fetchUrl, isBlockedAddress } from "../../src/notes/adapters/fetch.ts";
+import { htmlToText, normalizeText, capText } from "../../src/notes/adapters/html-text.ts";
 
 const ALLOW = { MYCELIA_INGEST_ALLOW_PRIVATE: "1" };
 const ARTICLE = `<p>${"Designing agentic workflows means planning each step with care. ".repeat(10)}</p>`;

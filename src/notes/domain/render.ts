@@ -1,7 +1,8 @@
 // Resource-note renderer, sanitiser and slugs (DES-013, injection layer 5).
 // The ingester picks every path; model text is sanitised so the only live
 // links in a resource note are the ones the renderer writes.
-import { KIND_SECTIONS, renderFrontmatter, type Kind } from "../notes/index.ts";
+import { renderFrontmatter } from "./frontmatter.ts";
+import { KIND_SECTIONS, type Kind } from "./model.ts";
 
 const MAX_SLUG = 60;
 

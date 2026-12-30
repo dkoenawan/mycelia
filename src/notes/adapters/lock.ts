@@ -4,13 +4,10 @@ import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { mkdir, open, readFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import { LockHeld } from "../application/ports.ts";
 import { atomicWrite } from "./journal.ts";
 
 export const LOCK_MAX_AGE_MS = 2 * 60 * 60 * 1000;
-
-export class LockHeld extends Error {
-  override name = "LockHeld";
-}
 
 interface LockBody {
   pid: number;

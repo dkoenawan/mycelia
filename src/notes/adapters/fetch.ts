@@ -1,4 +1,4 @@
-// URL extraction, thin detection and the fetcher (DES-008, D6, D11, REQ-010).
+// The fetcher (DES-008, D6, D11, REQ-010).
 // GET only, fixed headers, no cookies or credentials, no environment proxy,
 // http(s) only, at most 5 redirects each re-checked, private addresses refused
 // at connect time (closing DNS rebinding), 15 s, 5 MB after decompression.
@@ -8,46 +8,14 @@ import https from "node:https";
 import { BlockList, isIP, type LookupFunction } from "node:net";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import type { Readable } from "node:stream";
-import { countWords } from "./capture.ts";
-import { parseFrontmatter, splitFrontmatter } from "../notes/index.ts";
+import type { FetchLevel, SourcesResult, WebPort } from "../application/ports.ts";
+import { countWords, THIN_WORDS } from "../domain/source-text.ts";
 import { MAX_CHARS_TOTAL, capText, htmlToText, plainToText, sniffCharset } from "./html-text.ts";
 
 export const MAX_URLS_FETCHED = 3;
 export const MAX_REDIRECTS = 5;
 export const FETCH_TIMEOUT_MS = 15_000;
 export const MAX_BODY_BYTES = 5 * 1024 * 1024;
-export const THIN_WORDS = 50;
-
-const URL_RE = /https?:\/\/[^\s<>()[\]"'`]+/g;
-
-/** Every http(s) URL outside frontmatter, trailing punctuation trimmed, de-duplicated in first-seen order. */
-export function extractUrls(text: string): string[] {
-  const body = splitFrontmatter(text).body;
-  const seen: string[] = [];
-  for (const m of body.matchAll(URL_RE)) {
-    let u = m[0];
-    for (;;) {
-      if (/[.,;:!?]$/.test(u)) u = u.slice(0, -1);
-      else if (u.endsWith(")") && (u.match(/\(/g) ?? []).length < (u.match(/\)/g) ?? []).length) u = u.slice(0, -1);
-      else break;
-    }
-    if (u.length > "https://".length && !seen.includes(u)) seen.push(u);
-  }
-  return seen;
-}
-
-/** Links the capture says to keep but not open (`keep_links` in its frontmatter): a video or reel has no text to read. */
-export function keptUrls(text: string): string[] {
-  const v = parseFrontmatter(splitFrontmatter(text).yaml).data?.["keep_links"];
-  return Array.isArray(v) ? v.flatMap((u) => (typeof u === "string" ? extractUrls(u) : [])) : [];
-}
-
-/** Thin: at least one URL to open and fewer than 50 words once frontmatter and URLs are removed. */
-export function isThin(text: string): boolean {
-  const body = splitFrontmatter(text).body;
-  const kept = keptUrls(text);
-  return extractUrls(text).some((u) => !kept.includes(u)) && countWords(body.replace(URL_RE, " ")) < THIN_WORDS;
-}
 
 const blocked = new BlockList();
 for (const [net, prefix] of [
@@ -66,8 +34,6 @@ export function isBlockedAddress(addr: string): boolean {
   if (fam === 6) return blocked.check(addr, "ipv6");
   return true;
 }
-
-export type FetchLevel = "connection" | "http";
 
 export type FetchResult =
   | { ok: true; url: string; text: string }
@@ -229,12 +195,6 @@ export async function fetchUrl(raw: string, env: NodeJS.ProcessEnv = process.env
   }
 }
 
-export interface SourcesResult {
-  /** Cleaned text per fetched URL, in order. */
-  sources: { url: string; text: string }[];
-  failures: { url: string; error: string; level: FetchLevel }[];
-}
-
 /** Fetch at most the first 3 URLs (D11). Any failure holds the item (REQ-009). */
 export async function fetchSources(urls: readonly string[], env: NodeJS.ProcessEnv = process.env): Promise<SourcesResult> {
   const sources: { url: string; text: string }[] = [];
@@ -255,4 +215,9 @@ export async function fetchSources(urls: readonly string[], env: NodeJS.ProcessE
     sources.length = 0;
   }
   return { sources, failures };
+}
+
+/** The web, for the application layer. Private addresses are refused unless `env` allows them (tests). */
+export function webPages(env: NodeJS.ProcessEnv): WebPort {
+  return { fetch: (urls) => fetchSources(urls, env) };
 }

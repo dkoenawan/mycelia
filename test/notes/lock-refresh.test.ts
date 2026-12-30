@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { acquireLock, LOCK_MAX_AGE_MS, LockHeld } from "../../src/ingest/lock.ts";
+import { acquireLock, LOCK_MAX_AGE_MS } from "../../src/notes/adapters/lock.ts";
+import { LockHeld } from "../../src/notes/application/ports.ts";
 
 test("a refreshed lock stays held past the maximum age, and is still released by its owner", async () => {
   const dir = mkdtempSync(path.join(os.tmpdir(), "mycelia-lock-"));

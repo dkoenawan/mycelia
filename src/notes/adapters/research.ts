@@ -10,54 +10,13 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { isIP } from "node:net";
 import { parse } from "yaml";
-import { AgentItemError, buildPrompt, dataLine, SEARCH_SCHEMA, validateSearch, type AgentProvider } from "../notes/index.ts";
+import {
+  AgentItemError, emptyStats, foundNothing, type AgentProvider, type ResearchedSource, type ResearchPort, type ResearchRequest, type ResearchResult,
+} from "../application/ports.ts";
+import { buildPrompt, dataLine } from "../application/prompt.ts";
+import { SEARCH_SCHEMA, validateSearch } from "../application/stages.ts";
 import { fetchUrl, type FetchResult } from "./fetch.ts";
 import { MAX_CHARS_PER_URL, MAX_CHARS_TOTAL, capText } from "./html-text.ts";
-
-export interface ResearchRequest {
-  /** What each planned topic must answer. */
-  topics: readonly { title: string; questions: readonly string[] }[];
-  /** What the capture leaves unanswered. */
-  openQuestions: readonly string[];
-}
-
-export interface ResearchedSource {
-  url: string;
-  text: string;
-}
-
-/** Every count of one research step, for the ledger. */
-export interface ResearchStats {
-  /** Always 1: a round is one pass over the questions, with no follow-up (#53). */
-  rounds: number;
-  searches: number;
-  pages: number;
-  pagesFailed: number;
-  /** Queries code refused to send, by reason. The query text is never recorded. */
-  queriesDropped: number;
-  droppedReasons: string[];
-  timedOut: boolean;
-}
-
-export interface ResearchResult {
-  sources: ResearchedSource[];
-  stats: ResearchStats;
-  /** Tokens and cost of the search calls, summed. */
-  usage: Record<string, number>;
-  /** Model calls made. */
-  calls: number;
-}
-
-export interface ResearchPort {
-  /** What the research found, with its counts. `sources` is empty when none could be had. Never throws for "nothing found". */
-  research(req: ResearchRequest): Promise<ResearchResult>;
-}
-
-export const emptyStats = (): ResearchStats => ({ rounds: 1, searches: 0, pages: 0, pagesFailed: 0, queriesDropped: 0, droppedReasons: [], timedOut: false });
-
-const nothing = (): ResearchResult => ({ sources: [], stats: emptyStats(), usage: {}, calls: 0 });
-
-export const noResearch: ResearchPort = { research: () => Promise.resolve(nothing()) };
 
 /** Test double: returns canned sources and records every request. */
 export class FakeResearch implements ResearchPort {
@@ -70,7 +29,7 @@ export class FakeResearch implements ResearchPort {
 
   research(req: ResearchRequest): Promise<ResearchResult> {
     this.requests.push(req);
-    if (!this.sources) return Promise.resolve(nothing());
+    if (!this.sources) return Promise.resolve(foundNothing());
     return Promise.resolve({ sources: this.sources, stats: { ...emptyStats(), pages: this.sources.length }, usage: {}, calls: 0 });
   }
 }
@@ -195,7 +154,7 @@ export class Researcher implements ResearchPort {
     let calls = 0;
     if (!config.enabled) {
       log("  research: switched off in the config");
-      return nothing();
+      return foundNothing();
     }
     const now = this.o.now ?? Date.now;
     const fetchPage = this.o.fetch ?? fetchUrl;

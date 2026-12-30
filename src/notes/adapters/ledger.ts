@@ -2,74 +2,10 @@
 // synced after each append. Read for ask ownership, strikes and recovery.
 import { existsSync, readFileSync } from "node:fs";
 import { open } from "node:fs/promises";
-import type { ResearchStats } from "./research.ts";
+import type { LedgerPort } from "../application/ports.ts";
+import type { ItemRecord, LedgerRecord } from "../domain/record.ts";
 
-export type Outcome = "drafted" | "ingested" | "stale" | "dropped" | "held" | "failed" | "recovered";
-
-export interface RunStartRecord {
-  event: "run-start";
-  run: string;
-  provider: string;
-}
-
-export interface ItemRecord {
-  event: "item";
-  run: string;
-  item: string;
-  sha256: string;
-  outcome: Outcome;
-  reason?: string;
-  /** True for failures that count toward the 3-strike ask (DES-016). */
-  strike?: boolean;
-  /** The draft this record is about (#96): written, landed, or refused as out of date. */
-  draft?: string;
-  /** The first note written, kept for the Notion connector's one-resource view. */
-  resource?: string;
-  /** Every note this capture produced (one capture, one to five notes). */
-  resources?: string[];
-  /** Side asks raised while ingesting: an overlap addition or a branch proposal. */
-  asksRaised?: string[];
-  /** Model calls per stage (plan, search, place, fold, draft, review). */
-  stageCalls?: Record<string, number>;
-  /** Research for a thin capture (#53): searches, pages, queries dropped, timeout. Counts only, never a query. */
-  research?: ResearchStats;
-  /** Fragment or thing, per planned topic: the decision and the reason it was given. */
-  scopes?: { topic: string; decision: string; reason: string }[];
-  /** First principles the capture's how-tos rest on (#73): reused, written, or left as an open link. */
-  principles?: { slug: string; outcome: "reused" | "written" | "open"; reason: string; findings?: string[] }[];
-  /** Existing notes that gained or moved a link to a principle's explanation. */
-  linked?: string[];
-  /** Notes an existing note was folded into, and the archived earlier versions. */
-  folds?: string[];
-  foldArchives?: string[];
-  targets?: string[];
-  archived?: string;
-  /** Set by `know migrate apply` (#54): the plan action this record applied. */
-  migrated?: string;
-  ask?: string;
-  /** A hold's findings: what the last review or check found, one line each (#66). */
-  findings?: string[];
-  asksArchived?: string[];
-  reads?: number;
-  denied?: number;
-  injectionSuspected?: boolean;
-  /** Tokens, cost and the number of calls, summed over every model call for this item. */
-  usage?: Record<string, number>;
-}
-
-export interface RunEndRecord {
-  event: "run-end";
-  run: string;
-  counts: Record<string, number>;
-  skippedHeld: number;
-  targetsExcluded: number;
-  preflightMs: number;
-  exit: number;
-}
-
-export type LedgerRecord = RunStartRecord | ItemRecord | RunEndRecord;
-
-export class Ledger {
+export class Ledger implements LedgerPort {
   readonly file: string;
   private cache: LedgerRecord[];
 

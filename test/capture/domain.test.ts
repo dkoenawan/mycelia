@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { captureId, refusal, renderCapture, reviseCapture, sameCapture, slugify, targetSlug, titleOf, type NewCapture } from "../../src/capture/domain/capture.ts";
 import { renderWaitingNote } from "../../src/capture/domain/waiting-note.ts";
-import { extractUrls, isThin, keptUrls } from "../../src/ingest/fetch.ts";
+import { extractUrls, isThin, keptUrls } from "../../src/notes/domain/source-text.ts";
 
 const base: NewCapture = { channel: "claude-project", sourceId: null, title: "Putting drill", body: "Three balls, one gate.", links: [], areaOrProject: "Recreation", capturedAt: "2026-10-12T06:00:00Z" };
 

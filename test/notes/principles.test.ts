@@ -3,14 +3,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { listCapture } from "../../src/ingest/capture.ts";
-import { composeNotes } from "../../src/ingest/notes.ts";
-import { declarePrinciple, linkNote, relink } from "../../src/ingest/principles.ts";
-import { FakeResearch } from "../../src/ingest/research.ts";
-import { processItem } from "../../src/ingest/run.ts";
+import { listCapture } from "../../src/capture/adapters/items.ts";
+import { composeNotes } from "../../src/notes/application/compose.ts";
+import { declarePrinciple, linkNote, relink } from "../../src/notes/domain/principles.ts";
+import { FakeResearch } from "../../src/notes/adapters/research.ts";
+import { processItem } from "../../src/capture/application/process.ts";
+import { checkIndex } from "../../src/notes/domain/check.ts";
 import { retarget } from "../../src/migrate/links.ts";
-import { buildNames, readIndex } from "../../src/notes/adapters/vault-files.ts";
-import { checkIndex } from "../../src/know/application/check.ts";
+import { buildNames, readIndex, vaultFiles } from "../../src/notes/adapters/vault-files.ts";
 import { BOOTSTRAP_AREA, makeContext } from "../helpers/pipeline.ts";
 import { canaryOf, staged, type Script } from "../helpers/staged.ts";
 import { tempVault } from "../helpers/vault.ts";
@@ -206,7 +206,7 @@ test("a migration writes no links into other notes: a stated principle becomes i
     const ctx = await makeContext(v.root, staged(script()));
     ctx.vault.add("40-archive/notes/old.md");
     const out = await composeNotes({
-      root: v.root, runDate: ctx.runDate, provider: ctx.provider, vault: ctx.vault, research: new FakeResearch(null), vaultAccess: ctx.targets.vaultAccess(),
+      files: vaultFiles(v.root), runDate: ctx.runDate, provider: ctx.provider, vault: ctx.vault, research: new FakeResearch(null), vaultAccess: ctx.targets.vaultAccess(),
       itemName: "old.md", itemStem: "old", itemText: POST, sources: [], targets: ctx.targets.targets(), fixedTargets: [], archivedRel: "40-archive/notes/old.md", archivedLinkTarget: "old", urls: [], log: ctx.log,
       migrate: { branch: "baking", reuseSlug: "", removed: [] },
     });
@@ -289,7 +289,7 @@ async function migrateCompose(root: string, s: Script, removed: string[] = [], r
   ctx.vault.add("40-archive/notes/old.md");
   for (const r of removed) ctx.vault.remove(r);
   const out = await composeNotes({
-    root, runDate: ctx.runDate, provider: ctx.provider, vault: ctx.vault, research: new FakeResearch(null), vaultAccess: ctx.targets.vaultAccess(),
+    files: vaultFiles(root), runDate: ctx.runDate, provider: ctx.provider, vault: ctx.vault, research: new FakeResearch(null), vaultAccess: ctx.targets.vaultAccess(),
     itemName: "old.md", itemStem: "old", itemText: POST, sources: [], targets: ctx.targets.targets(), fixedTargets: [], archivedRel: "40-archive/notes/old.md", archivedLinkTarget: "old", urls: [], log: ctx.log,
     migrate: { branch: "baking", reuseSlug, removed },
   });

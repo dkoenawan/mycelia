@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { copyFileSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { scanAsks } from "../../../../src/ingest/asks.ts";
+import { scanAsks } from "../../../../src/notes/adapters/vault-files.ts";
 import { REPO_ROOT } from "../../../../src/lib/paths.ts";
 import { tempVault } from "../../../../test/helpers/vault.ts";
 import { FsVaultWriter } from "../../src/adapters/vault/vault-writer.ts";

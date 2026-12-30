@@ -4,8 +4,8 @@
 //   killAt = "0".."2" : after that operation
 //   killAt = "ledger" : after the ledger append, before the journal is dropped
 import path from "node:path";
-import { Journal } from "../../src/ingest/journal.ts";
-import { Ledger } from "../../src/ingest/ledger.ts";
+import { Journal } from "../../src/notes/adapters/journal.ts";
+import { Ledger } from "../../src/notes/adapters/ledger.ts";
 import { readFileSync } from "node:fs";
 
 const [root, stateDir, killAt] = process.argv.slice(2) as [string, string, string];
@@ -16,7 +16,7 @@ const die = (): never => {
 const journal = new Journal(root, stateDir);
 const ledger = new Ledger(path.join(stateDir, "ledger.jsonl"));
 const item = "00-inbox/capture/post.md";
-const itemSha = (await import("../../src/ingest/journal.ts")).sha256(readFileSync(path.join(root, item)));
+const itemSha = (await import("../../src/notes/domain/change.ts")).sha256(readFileSync(path.join(root, item)));
 const career = readFileSync(path.join(root, "20-areas/career.md"), "utf8");
 const txn = await journal.begin({ run: "2026-10-01T06:00:00Z", item: "post.md", itemSha }, [
   { op: "create", path: "30-resources/post-summary.md", content: "resource\n" },

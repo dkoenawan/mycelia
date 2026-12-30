@@ -3,15 +3,11 @@
 import { randomUUID } from "node:crypto";
 import { link, mkdir, open, readFile, rm } from "node:fs/promises";
 import path from "node:path";
-import { ARCHIVE_CAPTURE_DIR } from "../../ingest/asks.ts";
-import { listCapture } from "../../ingest/capture.ts";
-import { atomicWrite } from "../../ingest/journal.ts";
-import { Ledger } from "../../ingest/ledger.ts";
-import { LEDGER_REL } from "../../ingest/run.ts";
-import { TARGET_DIRS } from "../../notes/index.ts";
-import { buildNames } from "../../notes/adapters.ts";
+import { atomicWrite, buildNames, Ledger } from "../../notes/adapters.ts";
+import { ARCHIVE_CAPTURE_DIR, CAPTURE_DIR, LEDGER_REL, TARGET_DIRS } from "../../notes/index.ts";
 import type { CaptureFolder } from "../application/ports.ts";
-import { CAPTURE_DIR, idOf } from "./names.ts";
+import { listCapture } from "./items.ts";
+import { idOf } from "./names.ts";
 
 /** Never overwrites, and never leaves half a file: a capture cut short by a full disk would count as saved. */
 async function createExclusive(abs: string, content: string): Promise<void> {

@@ -1,8 +1,6 @@
 // The capture core behind the connector's port (#97). This is the one file that
 // knows both sides: a Notion row becomes a capture here, and nowhere else.
-import { save, status } from "../../../../../src/capture/application/use-cases.ts";
-import { captureCore } from "../../../../../src/capture/core.ts";
-import type { NewCapture } from "../../../../../src/capture/domain/capture.ts";
+import { captureCore, save, status, type NewCapture } from "../../../../../src/capture/index.ts";
 import type { CaptureCore } from "../../application/ports.ts";
 import { bodyWithOmissions, type Capture, type SavedState, type SourceRow } from "../../domain/capture.ts";
 

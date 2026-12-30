@@ -1,14 +1,16 @@
-// Builds an ItemContext over a temp vault with a FakeProvider.
+// Builds a CaptureContext over a temp vault with a FakeProvider.
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { FakeProvider, type FakeResponder } from "../../src/notes/adapters/fake.ts";
 import { staged } from "./staged.ts";
-import { scanAsks } from "../../src/ingest/asks.ts";
-import { Journal } from "../../src/ingest/journal.ts";
-import { Ledger } from "../../src/ingest/ledger.ts";
-import type { ItemContext } from "../../src/ingest/run.ts";
+import { Journal } from "../../src/notes/adapters/journal.ts";
+import { Ledger } from "../../src/notes/adapters/ledger.ts";
+import type { CaptureContext } from "../../src/capture/application/ports.ts";
 import { FlatTargetIndex } from "../../src/notes/adapters/targets.ts";
-import { buildNames } from "../../src/notes/adapters/vault-files.ts";
+import { captureItems } from "../../src/capture/adapters/items.ts";
+import { webPages } from "../../src/notes/adapters/fetch.ts";
+import { noResearch } from "../../src/notes/application/ports.ts";
+import { buildNames, scanAsks, vaultFiles } from "../../src/notes/adapters/vault-files.ts";
 
 export const BOOTSTRAP_AREA = (slug: string, description: string): string => [
   "---", `name: ${slug}`, `description: ${description}`, "type: area", "created: 2026-09-27", "updated: 2026-09-27", "---", "",
@@ -30,17 +32,18 @@ export function thinCapture(): FakeResponder {
   return staged({ thin: true, review: () => ({ verdict: "fail", findings: [{ type: "missing-content", detail: "The source says too little to teach the topic." }] }) });
 }
 
-export async function makeContext(root: string, responder: FakeResponder, extra: Partial<ItemContext> = {}): Promise<ItemContext & { fake: FakeProvider; logs: string[] }> {
+export async function makeContext(root: string, responder: FakeResponder, extra: Partial<Omit<CaptureContext, "ledger" | "journal">> = {}): Promise<CaptureContext & { ledger: Ledger; journal: Journal; env: NodeJS.ProcessEnv; fake: FakeProvider; logs: string[] }> {
   const stateDir = path.join(root, ".state/ingest-inbox");
   mkdirSync(stateDir, { recursive: true });
   const vault = buildNames(root);
   const fake = new FakeProvider(responder);
   const logs: string[] = [];
+  const env = { MYCELIA_INGEST_ALLOW_PRIVATE: "1" };
   return {
-    review: null, root, run: "2026-10-01T06:00:00Z", runDate: "2026-10-01", vault,
+    review: null, root, run: "2026-10-01T06:00:00Z", runDate: "2026-10-01", files: vaultFiles(root), vault,
     targets: await FlatTargetIndex.load(root, vault), asks: await scanAsks(root),
     ledger: new Ledger(path.join(stateDir, "ledger.jsonl")), journal: new Journal(root, stateDir),
-    provider: fake, env: { MYCELIA_INGEST_ALLOW_PRIVATE: "1" }, log: (m) => { logs.push(m); },
-    fake, logs, ...extra,
+    provider: fake, research: noResearch, web: webPages(env), items: captureItems(root), log: (m) => { logs.push(m); },
+    env, fake, logs, ...extra,
   };
 }

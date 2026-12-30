@@ -1,48 +1,20 @@
 // Ask notes and hold state (DES-005, D5). An ask is the operator's one queue
 // entry for one capture item; its frontmatter is the visible hold state.
-import { readdir } from "node:fs/promises";
 import path from "node:path";
-import { readFrontmatter } from "../notes/adapters.ts";
-import { renderFrontmatter, type VaultIndex } from "../notes/index.ts";
-import type { Ledger } from "./ledger.ts";
-import type { PlanOp } from "./journal.ts";
+import type { PlanOp } from "../domain/change.ts";
+import { renderFrontmatter } from "../domain/frontmatter.ts";
+import { ARCHIVE_CAPTURE_DIR, INBOX_DIR } from "../domain/layout.ts";
+import type { VaultIndex } from "../domain/names.ts";
+import type { OpenAsk } from "../domain/record.ts";
+import type { LedgerPort } from "./ports.ts";
 
-export const INBOX_DIR = "00-inbox";
-export const ARCHIVE_CAPTURE_DIR = "40-archive/capture";
+type Owner = Pick<LedgerPort, "ownsAsk">;
 
 /** "no-fit" is no longer raised (a note with no branch is filed unfiled, #52); old asks may still carry it. */
 export type AskReason = "no-fit" | "empty" | "fetch-failed" | "unsupported" | "check-failed" | "thin" | "review-failed";
 
-export interface OpenAsk {
-  rel: string;
-  item: string;
-  sha: string;
-  reason: string;
-  created: string;
-}
-
-/** Asks in 00-inbox/ (directly, not the capture folder). Reads frontmatter only (REQ-002). */
-export async function scanAsks(root: string): Promise<OpenAsk[]> {
-  const asks: OpenAsk[] = [];
-  for (const e of await readdir(path.join(root, INBOX_DIR), { withFileTypes: true })) {
-    if (!e.isFile() || !e.name.toLowerCase().endsWith(".md") || e.name === "README.md") continue;
-    const rel = `${INBOX_DIR}/${e.name}`;
-    const fm = await readFrontmatter(path.join(root, rel));
-    const d = fm.data;
-    if (!d || typeof d["ingest_item"] !== "string" || typeof d["ingest_sha256"] !== "string") continue;
-    asks.push({
-      rel,
-      item: d["ingest_item"],
-      sha: d["ingest_sha256"],
-      reason: typeof d["ingest_reason"] === "string" ? d["ingest_reason"] : "",
-      created: typeof d["created"] === "string" ? d["created"] : "",
-    });
-  }
-  return asks.sort((a, b) => (a.rel < b.rel ? -1 : 1));
-}
-
 /** Open asks for this item that the ingester may modify or move: carry ingest_item and the ledger shows it created them. */
-export function ownedAsks(item: string, asks: readonly OpenAsk[], ledger: Ledger): OpenAsk[] {
+export function ownedAsks(item: string, asks: readonly OpenAsk[], ledger: Owner): OpenAsk[] {
   return asks.filter((a) => a.item === item && ledger.ownsAsk(a.rel));
 }
 
@@ -185,7 +157,7 @@ export function renderAsk(o: { stem: string; created: string; updated: string; i
  */
 export function planAsk(o: {
   item: string; sha: string; runDate: string; details: AskDetails;
-  asks: readonly OpenAsk[]; ledger: Ledger; vault: VaultIndex;
+  asks: readonly OpenAsk[]; ledger: Owner; vault: VaultIndex;
 }): { op: PlanOp; rel: string } {
   const owned = ownedAsks(o.item, o.asks, o.ledger)[0];
   if (owned) {
@@ -200,7 +172,7 @@ export function planAsk(o: {
 }
 
 /** Move each owned open ask for an ingested item to 40-archive/capture/, unchanged (REQ-023). */
-export function planResolvedAsks(item: string, asks: readonly OpenAsk[], ledger: Ledger, vault: VaultIndex): { ops: PlanOp[]; dsts: string[] } {
+export function planResolvedAsks(item: string, asks: readonly OpenAsk[], ledger: Owner, vault: VaultIndex): { ops: PlanOp[]; dsts: string[] } {
   const ops: PlanOp[] = [];
   const dsts: string[] = [];
   for (const a of ownedAsks(item, asks, ledger)) {

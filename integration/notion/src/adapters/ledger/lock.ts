@@ -1,7 +1,8 @@
 // Keeps two pull runs apart (REQ-030). It isn't the drafting run's lock: a pull
 // only saves captures, so it never has to wait for drafting to finish.
 import path from "node:path";
-import { LockHeld, acquireLock, type Lock } from "../../../../../src/ingest/lock.ts";
+import { acquireLock, type Lock } from "../../../../../src/notes/adapters.ts";
+import { LockHeld } from "../../../../../src/notes/index.ts";
 import { RunLocked, type PullLock, type RunLock } from "../../application/ports.ts";
 import { PULL_STATE_DIR } from "./jsonl-ledger.ts";
 

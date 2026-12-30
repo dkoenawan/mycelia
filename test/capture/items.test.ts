@@ -2,11 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdirSync, symlinkSync, utimesSync } from "node:fs";
 import path from "node:path";
-import { listCapture, select } from "../../src/ingest/capture.ts";
-import { itemLink, planAsk, planResolvedAsks, renderAsk, scanAsks } from "../../src/ingest/asks.ts";
-import { Ledger } from "../../src/ingest/ledger.ts";
+import { listCapture } from "../../src/capture/adapters/items.ts";
+import { select } from "../../src/capture/application/item.ts";
+import { itemLink, planAsk, planResolvedAsks, renderAsk } from "../../src/notes/application/asks.ts";
+import { Ledger } from "../../src/notes/adapters/ledger.ts";
 import { parseFrontmatter, splitFrontmatter } from "../../src/notes/domain/frontmatter.ts";
-import { buildNames } from "../../src/notes/adapters/vault-files.ts";
+import { buildNames, scanAsks } from "../../src/notes/adapters/vault-files.ts";
 import { tempVault } from "../helpers/vault.ts";
 
 const contentOf = (op: { op: string } & Partial<{ content: string | Buffer }>): string => String(op.content ?? "");

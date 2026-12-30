@@ -1,15 +1,15 @@
 // Per-item check (DES-016, REQ-024): runs after apply and before commit, and
 // collects every problem. Any problem rolls the item back.
-import { readFile } from "node:fs/promises";
-import path from "node:path";
-import { addBacklink } from "./backlinks.ts";
-import { readIndex } from "../notes/adapters.ts";
-import { checkIndex } from "../know/application/check.ts";
-import { parseFrontmatter, parseWikilinks, principlesOf, splitFrontmatter, type VaultIndex } from "../notes/index.ts";
-import { sha256File, writtenPaths, type JournalOp } from "./journal.ts";
-import { scanAsks } from "./asks.ts";
-import { checkAdditive } from "./fold.ts";
-import { relink } from "./principles.ts";
+import { addBacklink } from "../domain/backlinks.ts";
+import { writtenPaths, type JournalOp } from "../domain/change.ts";
+import { checkIndex } from "../domain/check.ts";
+import { checkAdditive } from "../domain/fold.ts";
+import { parseFrontmatter, splitFrontmatter } from "../domain/frontmatter.ts";
+import { parseWikilinks } from "../domain/links.ts";
+import { principlesOf } from "../domain/model.ts";
+import type { VaultIndex } from "../domain/names.ts";
+import { relink } from "../domain/principles.ts";
+import { readOrNull, type VaultFiles } from "./ports.ts";
 
 export interface CheckedNote {
   rel: string;
@@ -24,7 +24,7 @@ export interface CheckedNote {
 
 export interface IngestCheck {
   kind: "ingest";
-  root: string;
+  files: VaultFiles;
   runDate: string;
   vault: VaultIndex;
   itemRel: string;
@@ -52,7 +52,7 @@ export interface IngestCheck {
 
 export interface HoldCheck {
   kind: "hold";
-  root: string;
+  files: VaultFiles;
   itemRel: string;
   itemName: string;
   itemSha: string;
@@ -82,9 +82,8 @@ function writeSet(ops: readonly JournalOp[], allowed: ReadonlySet<string>): stri
 
 export async function checkIngest(c: IngestCheck): Promise<string[]> {
   const problems: string[] = [];
-  const abs = (rel: string): string => path.join(c.root, rel);
   // 1. The note standard, on everything written: know check, read from disk after apply.
-  const index = readIndex(c.root);
+  const index = c.files.notes();
   const findings = checkIndex(index, { resolves: (t) => c.vault.resolves(t) });
   const written = new Set([...c.notes.map((n) => n.rel), ...c.hubs]);
   const unfiled = new Set(c.notes.filter((n) => n.unfiled).map((n) => n.rel));
@@ -94,10 +93,8 @@ export async function checkIngest(c: IngestCheck): Promise<string[]> {
   }
   // 2. Each note: written, dated, sourced, linking its areas and projects.
   for (const n of c.notes) {
-    let text: string;
-    try {
-      text = await readFile(abs(n.rel), "utf8");
-    } catch {
+    const text = readOrNull(c.files, n.rel);
+    if (text === null) {
       problems.push(`note ${n.rel} is missing`);
       continue;
     }
@@ -114,7 +111,7 @@ export async function checkIngest(c: IngestCheck): Promise<string[]> {
   }
   // 2b. Each fold: exactly the planned text, additive over the earlier version, sourced, and the earlier version kept.
   for (const f of c.folds ?? []) {
-    const post = await readFile(abs(f.rel), "utf8").catch(() => null);
+    const post = readOrNull(c.files, f.rel);
     if (post === null) { problems.push(`folded note ${f.rel} is missing`); continue; }
     if (post !== f.text) problems.push(`${f.rel}: the folded note isn't the planned text`);
     const before = c.pre.get(f.rel)?.toString("utf8") ?? f.original;
@@ -122,19 +119,19 @@ export async function checkIngest(c: IngestCheck): Promise<string[]> {
     for (const p of checkAdditive((f.moved ?? []).reduce(relink, before), post)) problems.push(`${f.rel}: not additive: ${p}`);
     if (!(section(splitFrontmatter(post).body, "Sources") ?? "").includes(`[[${c.archivedLinkTarget}]]`)) problems.push(`${f.rel}: sources section doesn't link the archived original`);
     for (const l of unresolved(c.vault, splitFrontmatter(post))) problems.push(`${f.rel}: unresolved [[${l}]]`);
-    const kept = await readFile(abs(f.archiveRel), "utf8").catch(() => null);
+    const kept = readOrNull(c.files, f.archiveRel);
     if (kept !== f.archiveText) problems.push(`${f.archiveRel}: the earlier version wasn't kept as planned`);
   }
   // 2c. Each link-only change: exactly the planned text, over the note as planned against.
   for (const l of c.links ?? []) {
-    if ((await readFile(abs(l.rel), "utf8").catch(() => null)) !== l.text) problems.push(`${l.rel}: the linked note isn't the planned text`);
+    if (readOrNull(c.files, l.rel) !== l.text) problems.push(`${l.rel}: the linked note isn't the planned text`);
     if (c.pre.get(l.rel)?.toString("utf8") !== l.original) problems.push(`${l.rel}: changed between planning and linking`);
   }
   // 3. Side asks exist.
-  for (const a of c.askRels) if ((await sha256File(abs(a))) === null) problems.push(`ask ${a} is missing`);
+  for (const a of c.askRels) if ((await c.files.hash(a)) === null) problems.push(`ask ${a} is missing`);
   // 4. Item state.
-  if ((await sha256File(abs(c.itemRel))) !== null) problems.push(`${c.itemName} is still in the capture folder`);
-  if ((await sha256File(abs(c.archivedRel))) !== c.itemSha) problems.push(`archived ${c.archivedRel} doesn't have the item's original hash`);
+  if ((await c.files.hash(c.itemRel)) !== null) problems.push(`${c.itemName} is still in the capture folder`);
+  if ((await c.files.hash(c.archivedRel)) !== c.itemSha) problems.push(`archived ${c.archivedRel} doesn't have the item's original hash`);
   const archivedMatches = c.vault.matches(c.archivedLinkTarget);
   if (archivedMatches.length !== 1 || archivedMatches[0] !== c.archivedRel) problems.push("the source link doesn't resolve to exactly the archived original");
   // 5. Exact diffs: each target is its pre-image plus one back-link per note, nothing else.
@@ -143,7 +140,7 @@ export async function checkIngest(c: IngestCheck): Promise<string[]> {
     if (!pre) continue;
     let expected = pre.toString("utf8");
     for (const slug of b.slugs) expected = addBacklink(expected, slug).content;
-    const post = await readFile(abs(b.relPath), "utf8").catch(() => "");
+    const post = readOrNull(c.files, b.relPath) ?? "";
     if (post !== expected) problems.push(`${b.relPath}: the change isn't exactly one added back-link per new note`);
   }
   // 6. Write set.
@@ -153,8 +150,8 @@ export async function checkIngest(c: IngestCheck): Promise<string[]> {
 
 export async function checkHold(c: HoldCheck): Promise<string[]> {
   const problems: string[] = [];
-  if ((await sha256File(path.join(c.root, c.itemRel))) !== c.itemSha) problems.push(`${c.itemName} isn't in place with its original hash`);
-  const asks = (await scanAsks(c.root)).filter((a) => a.item === c.itemName && a.sha === c.itemSha);
+  if ((await c.files.hash(c.itemRel)) !== c.itemSha) problems.push(`${c.itemName} isn't in place with its original hash`);
+  const asks = (await c.files.asks()).filter((a) => a.item === c.itemName && a.sha === c.itemSha);
   if (asks.length !== 1 || asks[0]?.rel !== c.askRel) problems.push(`expected exactly one open ask for ${c.itemName}, found ${String(asks.length)}`);
   problems.push(...writeSet(c.ops, c.allowed));
   return problems;

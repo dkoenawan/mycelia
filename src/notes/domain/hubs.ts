@@ -2,7 +2,7 @@
 // text between the markers is generated; the scope and known-gaps sections, and
 // everything else in the hub, belong to the operator and are never touched.
 import path from "node:path";
-import { HUB_END, HUB_START, type KnowIndex, type KnowNote } from "../../notes/index.ts";
+import { HUB_END, HUB_START, type KnowIndex, type KnowNote } from "./model.ts";
 
 export interface HubWrite {
   path: string;

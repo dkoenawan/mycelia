@@ -5,7 +5,7 @@ import {
   validatePlace, validatePlan, validateReview, validateSearch, type PlaceContext,
 } from "../../src/notes/application/stages.ts";
 import { buildPrompt, wrapUntrusted } from "../../src/notes/application/prompt.ts";
-import { htmlToText } from "../../src/ingest/html-text.ts";
+import { htmlToText } from "../../src/notes/adapters/html-text.ts";
 import { FakeProvider, structured } from "../../src/notes/adapters/fake.ts";
 import { schemaAccepts } from "../helpers/schema.ts";
 import { tempVault } from "../helpers/vault.ts";

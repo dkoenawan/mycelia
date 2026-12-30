@@ -1,15 +1,17 @@
 // Reads the vault from disk. readIndex reads resources, areas and projects on
 // every call (no cache): the parent of a resource note is its folder; nothing
 // else is stored (ADR-0011).
-import { readdirSync, readFileSync } from "node:fs";
-import { open } from "node:fs/promises";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { open, readdir } from "node:fs/promises";
 import path from "node:path";
 import type { VaultFiles } from "../application/ports.ts";
 import { opensFrontmatter, parseFrontmatter, splitFrontmatter, type ParsedFrontmatter } from "../domain/frontmatter.ts";
-import { AREAS_DIR, PROJECTS_DIR, RESOURCES_DIR } from "../domain/layout.ts";
+import { AREAS_DIR, INBOX_DIR, PROJECTS_DIR, RESOURCES_DIR } from "../domain/layout.ts";
 import type { KnowFolder, KnowIndex, KnowNote, NoteKind } from "../domain/model.ts";
 import { VaultIndex } from "../domain/names.ts";
 import { noteFromText } from "../domain/note.ts";
+import type { OpenAsk } from "../domain/record.ts";
+import { sha256File } from "./journal.ts";
 
 const SKIPPED_DIRS = new Set(["attachments", "node_modules"]);
 
@@ -56,7 +58,14 @@ export function readIndex(root: string): KnowIndex {
 
 /** The vault at `root`, for the application layer. */
 export function vaultFiles(root: string): VaultFiles {
-  return { notes: () => readIndex(root) };
+  const abs = (rel: string): string => path.join(root, rel);
+  return {
+    notes: () => readIndex(root),
+    read: (rel) => readFileSync(abs(rel), "utf8"),
+    exists: (rel) => existsSync(abs(rel)),
+    hash: (rel) => sha256File(abs(rel)),
+    asks: () => scanAsks(root),
+  };
 }
 
 /** Frontmatter of a file, reading at most `capBytes` (DES-007: 8 KB). */
@@ -73,6 +82,26 @@ export async function readFrontmatter(file: string, capBytes = 8192): Promise<Pa
   } finally {
     await fh.close();
   }
+}
+
+/** Asks in 00-inbox/ (directly, not the capture folder). Reads frontmatter only (REQ-002). */
+export async function scanAsks(root: string): Promise<OpenAsk[]> {
+  const asks: OpenAsk[] = [];
+  for (const e of await readdir(path.join(root, INBOX_DIR), { withFileTypes: true })) {
+    if (!e.isFile() || !e.name.toLowerCase().endsWith(".md") || e.name === "README.md") continue;
+    const rel = `${INBOX_DIR}/${e.name}`;
+    const fm = await readFrontmatter(path.join(root, rel));
+    const d = fm.data;
+    if (!d || typeof d["ingest_item"] !== "string" || typeof d["ingest_sha256"] !== "string") continue;
+    asks.push({
+      rel,
+      item: d["ingest_item"],
+      sha: d["ingest_sha256"],
+      reason: typeof d["ingest_reason"] === "string" ? d["ingest_reason"] : "",
+      created: typeof d["created"] === "string" ? d["created"] : "",
+    });
+  }
+  return asks.sort((a, b) => (a.rel < b.rel ? -1 : 1));
 }
 
 /** The vault's names: every file under root except dot-directories and node_modules; symlinked directories aren't followed. */

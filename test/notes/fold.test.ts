@@ -1,7 +1,7 @@
 // Folding (#53): the additive check and the frontmatter and Sources handling. All text is fictional.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { archiveCopy, buildFold, checkAdditive, setFrontmatterKey, withSources } from "../../src/ingest/fold.ts";
+import { archiveCopy, buildFold, checkAdditive, setFrontmatterKey, withSources } from "../../src/notes/domain/fold.ts";
 import { splitFrontmatter } from "../../src/notes/domain/frontmatter.ts";
 
 const NOTE = [

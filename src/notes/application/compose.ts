@@ -5,23 +5,25 @@
 // branch exists, which link is a wikilink and which a `related` slug, whether
 // a topic is already owned, and whether the standard (know check) passes.
 // Nothing here writes to the vault; it returns what to write.
-import { readFileSync } from "node:fs";
 import path from "node:path";
-import {
-  AgentItemError, asKind, askVault, buildPrompt, dataLine, draftSchema, FOLD_SCHEMA, HUB_END, HUB_START, KIND_SECTIONS, MAX_REVISIONS, MAX_TOPICS,
-  NO_ACCESS, noteFromText, OVERLAP_THRESHOLD, parseRawOutput, PLACE_SCHEMA, PLAN_SCHEMA, principlesOf, READ_LIMITS, renderAnswers, REVIEW_SCHEMA,
-  SearchIndex, validateDraft, validateFold, validatePlace, validatePlan, validateReview, type AgentProvider, type BuiltPrompt, type CitedAnswer,
-  type Draft, type Fold, type Kind, type KnowIndex, type KnowNote, type Nonces, type Placement, type Plan, type Principle, type PrinciplePlacement,
-  type Question, type Review, type Stage, type Validation, type VaultAccess, type VaultIndex,
-} from "../notes/index.ts";
-import { readIndex, vaultFiles } from "../notes/adapters.ts";
-import { checkIndex, similarity, typesDiffer, words } from "../know/application/check.ts";
+import { checkIndex, similarity, typesDiffer, words } from "../domain/check.ts";
+import { archiveCopy, buildFold, FOLD_ARCHIVE_DIR } from "../domain/fold.ts";
+import { asKind, HUB_END, HUB_START, KIND_SECTIONS, OVERLAP_THRESHOLD, principlesOf, type Kind, type KnowIndex, type KnowNote } from "../domain/model.ts";
+import type { VaultIndex } from "../domain/names.ts";
+import { noteFromText } from "../domain/note.ts";
+import { declarePrinciple, linkForm, linkNote, openPrinciples, relink } from "../domain/principles.ts";
+import type { ItemRecord, ResearchStats } from "../domain/record.ts";
+import { renderNote, resourceSlugBase, sanitize, type NoteInput } from "../domain/render.ts";
+import { askVault, READ_LIMITS, renderAnswers, type CitedAnswer, type Question } from "./ask.ts";
 import type { AskDetails, SideAsk } from "./asks.ts";
-import type { ItemRecord } from "./ledger.ts";
-import { resourceSlugBase, renderNote, sanitize, type NoteInput } from "./render.ts";
-import { FOLD_ARCHIVE_DIR, archiveCopy, buildFold } from "./fold.ts";
-import { declarePrinciple, linkForm, linkNote, openPrinciples, relink } from "./principles.ts";
-import type { ResearchedSource, ResearchPort, ResearchStats } from "./research.ts";
+import { AgentItemError, NO_ACCESS, type AgentProvider, type ResearchedSource, type ResearchPort, type Stage, type VaultAccess, type VaultFiles } from "./ports.ts";
+import { buildPrompt, dataLine, type BuiltPrompt } from "./prompt.ts";
+import { SearchIndex } from "./search.ts";
+import {
+  draftSchema, FOLD_SCHEMA, MAX_REVISIONS, MAX_TOPICS, parseRawOutput, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, validateDraft, validateFold,
+  validatePlace, validatePlan, validateReview, type Draft, type Fold, type Nonces, type Placement, type Plan, type Principle, type PrinciplePlacement,
+  type Review, type Validation,
+} from "./stages.ts";
 
 /** Per-call limits: more room than the old single call, since each step now does one job. */
 export const STAGE_LIMITS: Record<Stage, { maxTurns: number; timeoutMs: number }> = {
@@ -42,7 +44,7 @@ export interface Source {
 }
 
 export interface ComposeInput {
-  root: string;
+  files: VaultFiles;
   runDate: string;
   provider: AgentProvider;
   vault: VaultIndex;
@@ -231,7 +233,7 @@ async function readVault(i: ComposeInput, t: Tally, questions: readonly Question
   t.calls++;
   t.stages["read"] = (t.stages["read"] ?? 0) + 1;
   try {
-    const r = await askVault(i.provider, vaultFiles(access.root), access, questions);
+    const r = await askVault(i.provider, i.files, access, questions);
     count(i, t, "read", r);
     if (r.injectionSuspected) t.injection = true;
     for (const a of r.answers) i.log(`  read ${a.id}: ${String(a.answer.length)} chars, cites ${a.cites.map((c) => c.slug).join(", ") || "none"}`);
@@ -362,7 +364,7 @@ async function sharedExplanation(i: ComposeInput, t: Tally, j: SharedJob): Promi
 }
 
 interface LinkJob {
-  root: string;
+  files: VaultFiles;
   /** The new notes; their text is updated in place. */
   notes: PlannedNote[];
   folds: PlannedFold[];
@@ -378,7 +380,7 @@ function linkPrinciples(j: LinkJob): PlannedLink[] {
   const edit = (rel: string, change: (text: string) => string): void => {
     const own = j.notes.find((n) => n.rel === rel) ?? j.folds.find((f) => f.rel === rel);
     if (own) { own.text = change(own.text); return; }
-    const original = links.get(rel)?.original ?? readFileSync(path.join(j.root, rel), "utf8");
+    const original = links.get(rel)?.original ?? j.files.read(rel);
     const text = change(links.get(rel)?.text ?? original);
     if (text !== original) links.set(rel, { rel, original, text });
   };
@@ -461,7 +463,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
   }
 
   // 3. Overlap: look each topic up before anything is written (code, not the model).
-  const index = readIndex(i.root);
+  const index = i.files.notes();
   const carried = [...new Set(index.notes.filter((n) => i.migrate?.removed.includes(n.path)).flatMap((n) => principlesOf(n.fm)))];
   if (i.migrate) index.notes = index.notes.filter((n) => !i.migrate?.removed.includes(n.path));
   const resources = index.notes.filter((n) => n.kind === "resource" && n.fm?.["type"] !== "hub");
@@ -616,7 +618,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
       const known = explanations.find((n) => n.slug === slug);
       rebuilt.text = declarePrinciple(rebuilt.text, slug, known ? linkForm(rebuilt.branch, known.folders.join("/")) : "link");
     }
-    const links = i.migrate ? [] : linkPrinciples({ root: i.root, notes: all, folds, principles, fresh, toFold, open });
+    const links = i.migrate ? [] : linkPrinciples({ files: i.files, notes: all, folds, principles, fresh, toFold, open });
     return { kind: "ready", notes: all, folds, links, asks, extra: extraOf(t), urls };
   } catch (e) {
     release();
@@ -859,7 +861,7 @@ const oneLineOf = (s: string): string => sanitize(s, [], { singleLine: true });
  */
 async function foldNote(i: ComposeInput, t: Tally, j: FoldJob): Promise<{ fold: PlannedFold } | { ask: SideAsk }> {
   const { owner, view, addition } = j.target;
-  const original = readFileSync(path.join(i.root, owner.path), "utf8");
+  const original = i.files.read(owner.path);
   const ask = (kind: SideAsk["kind"], text: string): { ask: SideAsk } => {
     i.log(`  fold ${owner.slug}: ${kind} ask: ${oneLineOf(text).slice(0, 240)}`);
     return { ask: { kind, note: owner.slug, text, archivedLinkTarget: i.archivedLinkTarget } };

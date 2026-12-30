@@ -4,9 +4,11 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { LockHeld, acquireLock } from "../../src/ingest/lock.ts";
-import { Ledger } from "../../src/ingest/ledger.ts";
-import { Journal, RollbackConflict, sha256, writtenPaths } from "../../src/ingest/journal.ts";
+import { LockHeld } from "../../src/notes/application/ports.ts";
+import { acquireLock } from "../../src/notes/adapters/lock.ts";
+import { Ledger } from "../../src/notes/adapters/ledger.ts";
+import { Journal } from "../../src/notes/adapters/journal.ts";
+import { RollbackConflict, sha256, writtenPaths } from "../../src/notes/domain/change.ts";
 import { tempVault } from "../helpers/vault.ts";
 
 const now = new Date("2026-10-01T06:00:00Z");

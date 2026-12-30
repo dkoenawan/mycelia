@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { archiveBase, renderNote, resourceSlugBase, sanitize, slugify } from "../../src/ingest/render.ts";
-import { addBacklink, checkBacklinkDiff } from "../../src/ingest/backlinks.ts";
+import { archiveBase, renderNote, resourceSlugBase, sanitize, slugify } from "../../src/notes/domain/render.ts";
+import { addBacklink, checkBacklinkDiff } from "../../src/notes/domain/backlinks.ts";
 import { parseFrontmatter, splitFrontmatter } from "../../src/notes/domain/frontmatter.ts";
 import { parseWikilinks } from "../../src/notes/domain/links.ts";
 
