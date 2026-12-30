@@ -51,13 +51,16 @@ export class CaptureRun {
   private readonly session: WriteSession;
   private readonly ctx: CaptureContext;
   private readonly daily: DailyLog;
+  private readonly time: string;
 
-  constructor(o: { session: WriteSession; items: CaptureItems; drafts: DraftStore; daily: DailyLog }) {
+  /** `time` is when the run started, as the daily summary shows it. */
+  constructor(o: { session: WriteSession; items: CaptureItems; drafts: DraftStore; daily: DailyLog; time: string }) {
     this.session = o.session;
     this.started = o.session.started;
     this.items = o.items;
     this.drafts = o.drafts;
     this.daily = o.daily;
+    this.time = o.time;
     this.ctx = { ...o.session.ctx, items: o.items, review: o.drafts };
   }
 
@@ -116,7 +119,7 @@ export class CaptureRun {
       const failed = this.outcomes.some((x) => x.kind === "failed" && x.record.reason !== "changed-during-run");
       if (this.exit === EXIT.ok && failed) this.exit = EXIT.itemFailed;
       // Daily summary (DES-018): only when at least one item was processed (REQ-029, REQ-030).
-      if (this.outcomes.some((x) => x.kind !== "network-deferred")) await this.daily.append(this.ctx.runDate, summaryBlock(this.started.toISOString().slice(11, 16), this.outcomes));
+      if (this.outcomes.some((x) => x.kind !== "network-deferred")) await this.daily.append(this.ctx.runDate, summaryBlock(this.time, this.outcomes));
       return { late, exit: this.exit };
     } finally {
       await this.dispose();

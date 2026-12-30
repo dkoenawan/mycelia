@@ -1,5 +1,6 @@
 // Opens a run over the captures in a vault: the write session of src/notes with the
 // capture folder, the drafts and the daily note behind their ports.
+import { utcTime } from "../../lib/dates.ts";
 import { openWriteSession, writePreflight, type SessionOptions } from "../../notes/adapters.ts";
 import { CantStart, EXIT, type AgentProvider } from "../../notes/index.ts";
 import { CaptureRun, draftCaptures } from "../application/run.ts";
@@ -10,7 +11,7 @@ import { captureItems } from "./items.ts";
 /** Throws CantStart, LockHeld or RunAbort, as openWriteSession does. */
 export async function openCaptureRun(o: SessionOptions): Promise<CaptureRun> {
   const session = await openWriteSession(o);
-  return new CaptureRun({ session, items: captureItems(o.root), drafts: new FsDraftStore(o.root), daily: dailyLog(o.root) });
+  return new CaptureRun({ session, items: captureItems(o.root), drafts: new FsDraftStore(o.root), daily: dailyLog(o.root), time: utcTime(session.started) });
 }
 
 export interface RunOptions {
