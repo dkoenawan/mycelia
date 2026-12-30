@@ -5,13 +5,13 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { buildNames, readIndex, sha256File } from "../notes/adapters.ts";
 import {
-  addBacklink, ARCHIVE_CAPTURE_DIR, checkIndex, composeNotes, extractUrls, INBOX_DIR, isThin, itemStem, noteFromText, planHubs, ProviderUnavailable,
-  renderAsk, renderSideAsk, RESOURCES_DIR, RunAbort, scaffold, setFrontmatterKey, splitFrontmatter, transact, type AskDetails, type Composed,
-  type ItemRecord, type JournalOp, type KnowIndex, type KnowNote, type PlannedNote, type PlanOp, type ResearchPort, type ResearchRequest, type Source,
+  addBacklink, ARCHIVE_CAPTURE_DIR, checkIndex, composeNotes, extractUrls, hubOps, INBOX_DIR, isThin, itemStem, noteFromText, ProviderUnavailable,
+  renderAsk, renderSideAsk, RESOURCES_DIR, RunAbort, transact, type AskDetails, type Composed,
+  type ItemRecord, type JournalOp, type KnowNote, type PlannedNote, type PlanOp, type ResearchPort, type ResearchRequest, type Source,
   type WriteContext,
 } from "../notes/index.ts";
 import { inboundFiles, retarget, unresolvedLinks } from "./links.ts";
-import { MODEL_ACTIONS, type MigrationPlan, type PlanBranch, type PlanEntry } from "./model.ts";
+import { MODEL_ACTIONS, type MigrationPlan, type PlanEntry } from "./model.ts";
 
 export const ARCHIVE_NOTES_DIR = "40-archive/notes";
 
@@ -36,55 +36,7 @@ export function approvedResearch(port: ResearchPort, questions: readonly string[
 }
 
 const dirOf = (rel: string): string => path.posix.dirname(rel);
-/** Branch folders (`30-resources/a`, `30-resources/a/b`) from the top down to a note's own folder. */
-function branchDirs(rel: string): string[] {
-  const parts = dirOf(rel).split("/").slice(1);
-  return parts.map((_, n) => `${RESOURCES_DIR}/${parts.slice(0, n + 1).join("/")}`);
-}
-
 const hubPath = (dir: string): string => `${dir}/${path.posix.basename(dir)}.md`;
-
-function customizeHub(text: string, def: PlanBranch | undefined): string {
-  if (!def) return text;
-  const s = splitFrontmatter(text);
-  if (s.yaml === null) return text;
-  let yaml = setFrontmatterKey(s.yaml, "description", def.description);
-  yaml = setFrontmatterKey(yaml, "scope", def.scope);
-  const body = s.body.replace(/^_Operator: say what this branch covers[^\n]*_$/m, () => def.scope);
-  return `---\n${yaml}---\n${body}`;
-}
-
-/**
- * Hub operations for one entry: the hubs of every folder a removed or added note touches are
- * regenerated (`know hubs` rules), and a missing hub is created from the plan's branch.
- */
-export function hubOps(root: string, removed: readonly string[], added: readonly PlannedNote[], branches: readonly PlanBranch[], today: string): PlanOp[] {
-  const index = readIndex(root);
-  const addedNotes = added.map((n) => noteFromText(n.rel, n.text, "resource", n.rel.split("/").slice(1, -1)));
-  const touched = new Set([...removed, ...added.map((n) => n.rel)].flatMap(branchDirs));
-  const onDisk = (rel: string): string | null => {
-    try { return readFileSync(path.join(root, rel), "utf8"); } catch { return null; }
-  };
-  const folders = [...index.folders];
-  const known = new Set(folders.map((f) => f.path));
-  const fresh = new Map<string, string>();
-  for (const d of touched) {
-    if (!known.has(d)) { known.add(d); folders.push({ path: d, depth: d.split("/").length - 1 }); }
-    if (onDisk(hubPath(d)) === null) fresh.set(hubPath(d), customizeHub(scaffold(path.posix.basename(d), today), branches.find((b) => `${RESOURCES_DIR}/${b.path}` === d)));
-  }
-  const hubNotes = [...fresh].map(([p, t]) => noteFromText(p, t, "resource", p.split("/").slice(1, -1)));
-  const idx: KnowIndex = { notes: [...index.notes.filter((n) => !removed.includes(n.path)), ...addedNotes, ...hubNotes], folders };
-  const ops: PlanOp[] = [];
-  for (const w of planHubs(idx, (rel) => onDisk(rel) ?? fresh.get(rel) ?? null, today)) {
-    if (!touched.has(dirOf(w.path)) || w.action === "skipped") continue;
-    const isNew = fresh.has(w.path);
-    const text = w.text ?? (isNew ? fresh.get(w.path) : undefined);
-    if (text === undefined) continue;
-    ops.push({ op: isNew ? "create" : "modify", path: w.path, content: text });
-  }
-  // Parents before children, so a hub is created after the folder above it was.
-  return ops.sort((a, b) => (("path" in a ? a.path : "") < ("path" in b ? b.path : "") ? -1 : 1));
-}
 
 /** Check that every journaled operation left the file the journal says it should (for a path written twice, its last write). */
 async function verifyOps(root: string, ops: readonly JournalOp[]): Promise<string[]> {
@@ -148,7 +100,7 @@ function planMove(env: EntryEnv, e: PlanEntry): Outcome {
   if (existsSync(path.join(ctx.root, dst))) return blocked(`${dst} already exists`);
   const note = readNote(ctx.root, e.path);
   const moved = { rel: dst, slug: e.slug, branch: e.to, text: note.text, targets: [], unfiled: false } satisfies PlannedNote;
-  const hubs = hubOps(ctx.root, [e.path], [moved], plan.branches, today(ctx));
+  const hubs = hubOps(ctx.files, { added: [moved], removed: [e.path], reach: "tree", branches: plan.branches }, today(ctx));
   return { kind: "ops", built: { ops: [{ op: "move", src: e.path, dst }, ...hubs], written: [], archived: dst, kept: dst }, undo: () => { ctx.vault.remove(dst); ctx.vault.add(e.path); } };
 }
 
@@ -193,7 +145,7 @@ function planRetire(env: EntryEnv, e: PlanEntry): Outcome {
   if ("blocked" in links) return blocked(links.blocked);
   const arch = archiveFor(ctx, e.slug);
   ctx.vault.add(arch.rel);
-  const ops = withRedirect(ctx.root, [{ op: "move", src: e.path, dst: arch.rel }, ...hubOps(ctx.root, [e.path], [], plan.branches, today(ctx))], links.files, e.slug, links.to);
+  const ops = withRedirect(ctx.root, [{ op: "move", src: e.path, dst: arch.rel }, ...hubOps(ctx.files, { added: [], removed: [e.path], reach: "tree", branches: plan.branches }, today(ctx))], links.files, e.slug, links.to);
   return {
     kind: "ops",
     built: { ops, written: [], archived: arch.rel },
@@ -288,7 +240,7 @@ async function planCompose(env: EntryEnv, e: PlanEntry, research: ResearchPort):
     ? { op: "create", path: archives.get(r)?.rel ?? "", content: readFileSync(path.join(ctx.root, r)) }
     : { op: "move", src: r, dst: archives.get(r)?.rel ?? "" }));
   for (const n of notes) ops.push(inPlace.has(n.rel) ? { op: "modify", path: n.rel, content: n.text } : { op: "create", path: n.rel, content: n.text });
-  ops.push(...hubOps(ctx.root, removed, notes, plan.branches, today(ctx)));
+  ops.push(...hubOps(ctx.files, { added: notes, removed, reach: "tree", branches: plan.branches }, today(ctx)));
   const chosen = new Map<string, string[]>();
   for (const n of notes) for (const slug of n.targets) {
     const t = ctx.targets.bySlug(slug);
