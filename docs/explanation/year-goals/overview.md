@@ -57,7 +57,7 @@ flowchart LR
   OP["Operator"] -->|"npx mycelia goals session / sign-off / validate"| BIN["mycelia command: src/mycelia.ts"]
   BIN -->|"goals group"| CLI["src/goals/cli.ts"]
   CLI -->|"session"| LAUNCH["Session launcher"]
-  LAUNCH -->|"login check"| PROV["ClaudeCodeProvider preflight (src/ingest/agent)"]
+  LAUNCH -->|"login check"| PROV["ClaudeCodeProvider preflight (src/notes)"]
   LAUNCH -->|"spawns with the prompt, the areas and only the save step"| CC["Claude Code, interactive"]
   OP -->|"converses"| CC
   CC -->|"node src/mycelia.ts goals save-draft year"| CLI
@@ -187,7 +187,7 @@ Downstream features import the domain types and `currentGoals`, and add their ow
 
 ## Dependencies
 
-- **Internal:** `src/ingest/agent/` (`ClaudeCodeProvider.preflight()` for the login
+- **Internal:** `src/notes/claude.ts` (`ClaudeCodeProvider.preflight()` for the login
   check) and `src/lib/claude-bin.ts` (resolving `claude`). The vault's `.gitignore`, which
   keeps the content of `00-inbox/`, `01-vision/` and `40-archive/` local.
 - **External:** Node.js 22.18 or later; the `yaml` and `zod` packages already pinned by

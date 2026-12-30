@@ -10,7 +10,7 @@ layers, journal, rollback and ledger are unchanged from
 ## Steps
 
 Each model step is a separate call through the provider seam, and each answer is validated in
-code before it is used (`src/ingest/stages.ts`). The orchestration is `src/ingest/notes.ts`.
+code before it is used (`src/notes/application/stages.ts`). The orchestration is `src/ingest/notes.ts`.
 
 | # | Step | Who | Sees | Output |
 |---|---|---|---|---|
@@ -191,7 +191,7 @@ plan lacks, so the ingester never falls back to it. A `credits_required` refusal
 ## What isn't verified
 
 The web-search route is the Claude Code provider's `WebSearch` tool, offered alone to the search
-call (`WEB_TOOLS` in `src/ingest/agent/claude-code.ts`) and capped at one search per call by the
+call (`WEB_TOOLS` in `src/notes/adapters/claude-code.ts`) and capped at one search per call by the
 tool-policy hook. It has **not** been run against a live model: this was built unattended with no
 model access, so tests use the fake provider. If the search call can't run (the tool is missing or
 refused), it fails as an item error, research returns nothing, and the note is written from the

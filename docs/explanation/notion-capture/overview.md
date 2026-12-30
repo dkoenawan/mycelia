@@ -165,8 +165,8 @@ channels is the capture core.
 
 ## Dependencies
 
-- **Internal:** the capture core (`src/capture/`), the lock, paths and vault index from
-  `src/ingest/`, and `src/lib/` (daily notes, logging, paths).
+- **Internal:** the capture core (`src/capture/`), the vault index from `src/notes/`,
+  the lock and paths from `src/ingest/`, and `src/lib/` (daily notes, logging, paths).
 - **External:** the Notion public API (`Notion-Version: 2025-09-03`) and outbound HTTPS
   to `api.notion.com`; Node.js 22.18 or later; go-task. The connector adds no runtime npm dependencies: it uses
   built-in `fetch` and the existing `yaml` package.
