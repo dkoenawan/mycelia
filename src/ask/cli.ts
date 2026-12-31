@@ -1,7 +1,7 @@
 // The ask commands of the `know` group (#51, #66), called by src/know.ts:
 //
 //   mycelia know ask "question"   the reader call: a short answer citing the notes it used
-//   mycelia know map [l1] | find "words" | near slug | open slug [heading]
+//   mycelia know map [name] | find "words" | near slug | open slug [heading]
 //                                 the reader's tools, one call each
 //
 // Search and the reader are in src/notes; this is only the commands.

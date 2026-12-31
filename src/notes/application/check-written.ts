@@ -6,7 +6,7 @@ import { checkIndex } from "../domain/check.ts";
 import { checkAdditive } from "../domain/fold.ts";
 import { parseFrontmatter, splitFrontmatter } from "../domain/frontmatter.ts";
 import { parseWikilinks } from "../domain/links.ts";
-import { principlesOf } from "../domain/model.ts";
+import { isTreeCode, principlesOf } from "../domain/model.ts";
 import type { VaultIndex } from "../domain/names.ts";
 import { relink } from "../domain/principles.ts";
 import { readOrNull, type VaultFiles } from "./ports.ts";
@@ -88,6 +88,8 @@ export async function checkIngest(c: IngestCheck): Promise<string[]> {
   const written = new Set([...c.notes.map((n) => n.rel), ...c.hubs]);
   const unfiled = new Set(c.notes.filter((n) => n.unfiled).map((n) => n.rel));
   for (const f of findings) {
+    // A capture writes no parent yet (#117), so a problem with one was there before.
+    if (isTreeCode(f.code)) continue;
     const ours = written.has(f.path) || [...written].some((w) => f.message.includes(w));
     if (ours && !(f.code === "unfiled" && unfiled.has(f.path))) problems.push(`${f.path}: ${f.code}: ${f.message}`);
   }

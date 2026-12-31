@@ -18,7 +18,7 @@ import { REPO_ROOT } from "../../src/lib/paths.ts";
 import { BOOTSTRAP_AREA, placing, thinCapture } from "../helpers/pipeline.ts";
 import { staged } from "../helpers/staged.ts";
 import { tempVault, type TempVault } from "../helpers/vault.ts";
-import { hub, know } from "../helpers/know.ts";
+import { checkApartFromParents, hub } from "../helpers/know.ts";
 
 const TEXT = "Pasted text about designing agentic workflows and planning. ".repeat(15);
 const NOTE = "30-resources/designing-agentic-workflows.md";
@@ -111,9 +111,8 @@ test("a brief is saved, drafted, reviewed, and lands only once approved; git see
     assert.ok(w.read(NOTE).includes("created: 2026-10-12") && w.read(NOTE).includes(`[[${id}]]`));
     assert.ok(w.read("20-areas/career.md").includes("[[designing-agentic-workflows]]"));
     assert.deepEqual(await w.status(id), { id, title: id, state: "landed", notes: ["designing-agentic-workflows"], changed: [] });
-    // Mycelia's own note check finds nothing beyond the missing branch, which the draft raised as a question.
-    const check = await know(w.v.root, "check");
-    assert.deepEqual(check.lines.filter((l) => l.includes("designing-agentic") && !l.includes("unfiled")), []);
+    // Mycelia's own note check finds nothing beyond the missing branch, which the draft raised as a question, and the parent.
+    assert.deepEqual((await checkApartFromParents(w.v.root)).filter((l) => l.includes("designing-agentic") && !l.includes("unfiled")), []);
     assert.equal(w.git("status", "--porcelain"), "");
     assert.match((await w.mycelia(["save", "--title", "Workflows", "--channel", "claude-project", "--area", "career"], TEXT)).text, /already saved/);
   });

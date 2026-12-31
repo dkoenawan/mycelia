@@ -8,7 +8,7 @@ PARA (projects, areas, resources, archives) is the frame, with a vision above it
 |---|---|---|---|---|
 | **Resources** | What they learn from books, videos and social media has no structure and is forgotten | **G1** | What they learned is easy to find again | Ask about something learned a month ago, and the answer cites its note (proposed) |
 | **Projects** | Nothing links a project to the areas it serves, or notices what it lacks | **G2** | A project gets what it needs to finish | One gets gaps, research and a plan without a prompt for each step (proposed) |
-| **Areas** | An area note starts empty, and little builds up in it | **G3** | Each area gathers what is known about that part of life | Each area gained a linked note in the last quarter (proposed) |
+| **Areas** | An area note starts empty, and little builds up in it | **G3** | Each area gathers what is known about that part of life | Each area gained a note in the last quarter, linked to it or below it in the tree (proposed) |
 | **Archives** | A finished project leaves no record of what it achieved | **G4** | What is finished is out of the way with its history | Each finished project is archived with its outcome (proposed) |
 | **Vision** | The vault grows from what is captured, not from what matters | **G5** | The year's goals and the quarter's focus steer the work | Every plan names a goal in focus (proposed) |
 | **Inbox** | Filing is work | **G6** | The operator only decides and trims | A week of captures ends as linked notes, with only questions left (proposed) |

@@ -147,7 +147,8 @@ npx mycelia know hubs
 npx mycelia know check
 ```
 
-Good: `know check: N resource notes, 0 problems`.
+Good: nothing is left but `no-parent` lines. Setting parents through a plan isn't built yet
+([#116](https://github.com/dkoenawan/mycelia/issues/116)).
 
 If not, the usual findings after a migration:
 - `scope` on a `type: feedback` note: it was never rewritten; add one `scope:` line by hand.

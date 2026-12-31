@@ -92,7 +92,7 @@ Today each area on the operator's list gets a note, which links to its captured 
 
 ## Resources
 
-A first information architecture is live ([D11](08-decisions.md)). Whether it is right is open ([issues](09-raid.md#issues)).
+A first information architecture is live ([D11](08-decisions.md)). A note can name the broader note it sits inside, up to an area ([D27](08-decisions.md)). Nothing fills that in yet: setting it on old notes ([#116](https://github.com/dkoenawan/mycelia/issues/116)) and on new ones ([#117](https://github.com/dkoenawan/mycelia/issues/117)) is planned. Whether it is right is open ([issues](09-raid.md#issues)).
 
 ### F1. Capture something as notes
 
@@ -129,6 +129,7 @@ A first information architecture is live ([D11](08-decisions.md)). Whether it is
 | **F2.1** | Answer in a few lines and cite the notes used | T2, T7, T16 |
 | **F2.2** | Read with no write or web tool | T2, T7 |
 | **F2.3** | Refuse an answer that cites a note it could not see | T7 |
+| **F2.4** | Show an idea's path from its area, its parent, and what is next to it and inside it | T7, T16 |
 
 **Also meets:** N1, N4, N5. **Patterns:** P2, P3. Details: [the vault reader](../../reference/know-reader.md).
 
@@ -143,7 +144,7 @@ A first information architecture is live ([D11](08-decisions.md)). Whether it is
 
 | | It must | Also needs |
 |---|---|---|
-| **F3.1** | Report each note that fails | T6, T16 |
+| **F3.1** | Report each note that fails, or has no usable place in the tree | T6, T16 |
 | **F3.2** | Change old notes only through an editable plan | T2, T4, T5 |
 | **F3.3** | Keep the earlier version, and refuse to break a link | T4 |
 

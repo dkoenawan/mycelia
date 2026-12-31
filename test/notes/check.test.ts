@@ -3,24 +3,27 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { checkIndex, similarity, words } from "../../src/notes/domain/check.ts";
 import { buildNames, readIndex } from "../../src/notes/adapters/vault-files.ts";
-import { tempVault } from "../helpers/vault.ts";
+import { note, tempVault } from "../helpers/vault.ts";
 import { hub, know, resource, SECTIONS } from "../helpers/know.ts";
 
 /** The check findings for a vault holding `files`, as `code:path` strings. */
-function findings(files: Record<string, string>): string[] {
+function allFindings(files: Record<string, string>): string[] {
   const v = tempVault(files);
   try {
     const vault = buildNames(v.root);
     return checkIndex(readIndex(v.root), { resolves: (t) => vault.resolves(t) }).map((f) => `${f.code}:${f.path}`);
   } finally { v.done(); }
 }
+/** The same without `no-parent`, for the rules that have nothing to do with parents: their notes name none. */
+const findings = (files: Record<string, string>): string[] => allFindings(files).filter((f) => !f.startsWith("no-parent:"));
 const R = "30-resources";
 
 test("a clean branch has no findings", () => {
-  assert.deepEqual(findings({
-    [`${R}/baking/baking.md`]: hub("baking", "- [[bread-crumb]]"),
-    [`${R}/baking/bread-crumb.md`]: resource("bread-crumb", { desc: "how crumb structure forms in loaves" }),
-    [`${R}/baking/oven-spring.md`]: resource("oven-spring", { desc: "steam and the first minutes in the oven", related: ["bread-crumb"] }),
+  assert.deepEqual(allFindings({
+    "20-areas/cooking.md": note("cooking", "Food at home"),
+    [`${R}/baking/baking.md`]: hub("baking", "- [[bread-crumb]]", undefined, "cooking"),
+    [`${R}/baking/bread-crumb.md`]: resource("bread-crumb", { parent: "baking", desc: "how crumb structure forms in loaves" }),
+    [`${R}/baking/oven-spring.md`]: resource("oven-spring", { parent: "baking", desc: "steam and the first minutes in the oven", related: ["bread-crumb"] }),
   }), []);
 });
 
@@ -159,13 +162,16 @@ test("a vault with a note at every level gives the documented results, and the C
   try {
     const r = await know(v.root, "check");
     assert.equal(r.code, 1);
-    assert.deepEqual(r.lines.slice(0, -1).map((l) => l.split(": ").slice(0, 2).join(": ")), [`${R}/baking/bread/deep: depth`, `${R}/root-note.md: unfiled`]);
-    assert.equal(r.lines.at(-1), "know check: 6 resource notes, 2 problems");
+    assert.deepEqual(r.lines.slice(0, -1).map((l) => l.split(": ").slice(0, 2).join(": ")), [
+      `${R}/baking/baking.md: no-parent`, `${R}/baking/bread/bread.md: no-parent`, `${R}/baking/bread/deep: depth`, `${R}/baking/bread/deep/too-deep.md: no-parent`,
+      `${R}/baking/bread/l2-note.md: no-parent`, `${R}/baking/l1-note.md: no-parent`, `${R}/root-note.md: no-parent`, `${R}/root-note.md: unfiled`,
+    ]);
+    assert.equal(r.lines.at(-1), "know check: 6 resource notes, 8 problems");
   } finally { v.done(); }
 });
 
 test("a clean vault exits 0", async () => {
-  const v = tempVault({ [`${R}/a/a.md`]: hub("a"), [`${R}/a/x.md`]: resource("x") });
+  const v = tempVault({ "20-areas/cooking.md": note("cooking", "Food at home"), [`${R}/a/a.md`]: hub("a", "", undefined, "cooking"), [`${R}/a/x.md`]: resource("x", { parent: "a" }) });
   try {
     const r = await know(v.root, "check");
     assert.deepEqual([r.code, r.lines], [0, ["know check: 2 resource notes, 0 problems"]]);

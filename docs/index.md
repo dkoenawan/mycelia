@@ -14,7 +14,7 @@ Start with [the solution design](explanation/solution-design/02-problem-and-goal
 
 | Layer | Docs | Last change | Date |
 |---|---|---|---|
-| Know (note standard, `mycelia know`) | [note-format](reference/note-format.md), [know-reader](reference/know-reader.md), [know-migrate](reference/know-migrate.md), [migrate runbook](how-to/migrate-resources.md), [reader as SDK tools](research/know-reader-as-sdk-tools.md), [ADR-0011](adr/0011-note-standard-and-resource-structure.md) | #80 (#73) | 2026-12-14 |
+| Know (note standard, `mycelia know`) | [note-format](reference/note-format.md), [know-reader](reference/know-reader.md), [know-migrate](reference/know-migrate.md), [migrate runbook](how-to/migrate-resources.md), [reader as SDK tools](research/know-reader-as-sdk-tools.md), [ADR-0011](adr/0011-note-standard-and-resource-structure.md), [ADR-0012](adr/0012-parent-in-each-note.md) | #115 | 2026-12-31 |
 | Quarterly focus (`mycelia focus`) | [quarterly-focus](reference/quarterly-focus.md) | #38 | 2026-12-08 |
 | Capture (`mycelia capture`, the plugin) | [how capture works](explanation/capture.md), [capture](reference/capture.md), [set it up](how-to/capture-from-a-claude-project.md) | #90 | 2026-12-24 |
 | Ingest (full, reviewed notes; research and folding) | [ingest-pipeline](reference/ingest-pipeline.md), [ADR-0006](adr/0006-inbox-capture-ingestion.md), [note-evaluation](reference/note-evaluation.md) | #96 | 2026-12-24 |

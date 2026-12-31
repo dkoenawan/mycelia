@@ -3,17 +3,18 @@
 // and claude.ts; nothing else in src/notes/ may be imported from outside (ESLint).
 export { addBacklink } from "./domain/backlinks.ts";
 export { sha256, type JournalOp, type PlanOp } from "./domain/change.ts";
-export { checkIndex } from "./domain/check.ts";
+export { checkIndex, checkTree } from "./domain/check.ts";
 export { setFrontmatterKey } from "./domain/fold.ts";
 export { parseFrontmatter, splitFrontmatter } from "./domain/frontmatter.ts";
 export { planHubs } from "./domain/hubs.ts";
 export { ARCHIVE_CAPTURE_DIR, CAPTURE_DIR, INBOX_DIR, LEDGER_REL, READ_EXCLUDED, RESOURCES_DIR, STATE_DIR, TARGET_DIRS } from "./domain/layout.ts";
 export { parseWikilinks, stripCode } from "./domain/links.ts";
-export type { KnowIndex, KnowNote } from "./domain/model.ts";
+export { isTreeCode, type KnowIndex, type KnowNote } from "./domain/model.ts";
 export type { VaultIndex } from "./domain/names.ts";
 export { noteFromText } from "./domain/note.ts";
 export { EXIT, type ItemRecord, type OpenAsk } from "./domain/record.ts";
 export { archiveBase } from "./domain/render.ts";
+export { parentSlug } from "./domain/tree.ts";
 export { countWords, extractUrls, isThin, keptUrls } from "./domain/source-text.ts";
 export { askVault } from "./application/ask.ts";
 export { itemLink, itemStem, planAsk, planResolvedAsks, renderAsk, renderSideAsk, type AskDetails } from "./application/asks.ts";

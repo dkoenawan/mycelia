@@ -5,6 +5,7 @@ import {
   asKind, CODE_SECTIONS, HUB_END, HUB_SECTIONS, HUB_START, KIND_SECTIONS, MAX_L2_NOTES, NOTE_KINDS, NOTE_TYPES, OVERLAP_THRESHOLD,
   principlesOf, REQUIRED_FIELDS, type Finding, type FindingCode, type KnowIndex, type KnowNote,
 } from "./model.ts";
+import { branchDir, NoteTree } from "./tree.ts";
 
 export interface CheckDeps {
   /** True when a wikilink target or `related` slug names a file in the vault (Obsidian's rule). */
@@ -123,6 +124,23 @@ function checkNote(n: KnowNote, deps: CheckDeps, byName: Map<string, KnowNote[]>
   }
 }
 
+/** Each note's place in the tree. A note gets one finding for its parent or its path, and one for its folder. */
+export function checkTree(index: Pick<KnowIndex, "notes">): Finding[] {
+  const tree = new NoteTree(index.notes);
+  const out: Finding[] = [];
+  for (const n of index.notes) {
+    const problem = tree.problemOf(n);
+    if (problem !== null) { out.push({ code: "parent", path: n.path, message: problem }); continue; }
+    if (tree.lacksParent(n)) { out.push({ code: "no-parent", path: n.path, message: 'no `parent`: name the broader note it sits inside, as parent: "[[slug]]"' }); continue; }
+    if (tree.parentOf(n) === null) continue;
+    const top = tree.pathOf(n)[0];
+    if (top !== undefined && tree.levelOf(n) === null) out.push({ code: "no-area", path: n.path, message: `the path stops at [[${top.slug}]], before an area` });
+    const folders = tree.folderOf(n);
+    if (folders !== null && folders.join("/") !== n.folders.join("/")) out.push({ code: "folder", path: n.path, message: `belongs in ${branchDir(folders)}/, because its parent is [[${tree.parentOf(n)?.slug ?? ""}]]` });
+  }
+  return out;
+}
+
 export function checkIndex(index: KnowIndex, deps: CheckDeps): Finding[] {
   const findings: Finding[] = [];
   const add = (code: FindingCode, path: string, message: string): void => { findings.push({ code, path, message }); };
@@ -139,6 +157,7 @@ export function checkIndex(index: KnowIndex, deps: CheckDeps): Finding[] {
   const d: CheckDeps = { resolves };
 
   for (const n of resources) checkNote(n, d, byName, add);
+  findings.push(...checkTree(index));
 
   for (const [slug, notes] of [...byName].sort(([a], [b]) => (a < b ? -1 : 1))) {
     const stems = notes.filter((n) => n.slug.toLowerCase() === slug);

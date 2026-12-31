@@ -6,7 +6,8 @@ tools below as its only tools, reads as much as a question needs, and returns at
 characters per answer with the notes it relied on. However large the vault or a note is, the
 caller's context only grows by the answer. Built for #51 and #66 as part of #49; the structure it
 reads is in [note-format.md](note-format.md) and
-[ADR-0011](../adr/0011-note-standard-and-resource-structure.md) (and its #66 amendment).
+[ADR-0011](../adr/0011-note-standard-and-resource-structure.md) (and its #66 amendment) and
+[ADR-0012](../adr/0012-parent-in-each-note.md).
 
 ## Asking
 
@@ -39,15 +40,40 @@ Also runnable one call at a time, for a person or a test (`mycelia know map | fi
 
 | Command | Returns | Cap (tokens) |
 |---|---|---|
-| `map [l1]` | Subjects (L1) and their topics (L2) with labels of at most 8 words. With a subject, that subject's topics and counts. No note text | 2,500 |
-| `find "words"` | Up to 8 results, one line each: `slug \| branch \| description \| matched field`. Searches bodies, never returns them | 500 |
-| `near slug` | One hop, typed: `parent`, `sibling` (or `child` for a hub), `related` (the `related:` slugs), `link` (wikilinks in the note) | 500 |
+| `map [name]` | Without a name: the areas and their subjects, then the subjects in no area yet. With an area, subject or note: what sits directly inside it, with labels of at most 8 words and the number of notes below. No note text | 2,500 |
+| `find "words"` | Up to 8 results, one line each: `slug \| path \| description \| matched field`. The path is the broader notes from the area down to the parent. Searches bodies, never returns them | 800 |
+| `near slug` | The note's level, `path`, `parent`, `next to it`, `inside it`, `related` (the `related:` slugs) and `link` (wikilinks in the note) | 500 |
 | `open slug [heading]` | The note whole, or one section with a heading (up to the 256 KB read limit) | none |
 
 Tokens are characters / 4, counted in Unicode code points. The cap applies to the **final
 text**. A reply that had to be cut ends with `[truncated: reply capped at N tokens]`.
 
-A label is the hub's `description`, cut to 8 words, or the folder name when there is no hub.
+```
+$ mycelia know near sourdough
+sourdough, level 4
+path: cooking > baking > bread > sourdough
+parent: bread
+next to it: loaf-shaping
+inside it: feeding-a-sourdough-starter
+$ mycelia know find "sourdough"
+sourdough | cooking > baking > bread | Bread raised by a wild culture | name
+$ mycelia know map cooking
+cooking
+  baking: Bread, pastry and doughs at home. (12 notes)
+no parent yet: 3 notes
+```
+
+**Notes with no parent yet** are shown by their folder, as on their hub's list:
+
+- `near` says `parent: (none yet), in the folder baking/bread`. The notes next to it are the others on that hub's list.
+- `find` shows the folder (`baking/bread`) in place of the path.
+- A path that stops before an area starts with `(no area)`, and the note has no level yet.
+- A parent that can't be used is treated as none, and `near` says what is wrong with it.
+- `map` ends with the number of notes that have none. Hubs count here, as in `know check`, and not in the other counts.
+
+Projects and `type: feedback` notes are outside the tree. `find`, `near` and `open` still reach them.
+
+A label is the note's `description`, cut to 8 words, or its name when there is none.
 `near` and `open` accept an alias in place of the slug. Exit codes: 0 answered, 1 nothing found,
 2 usage error.
 
@@ -82,4 +108,4 @@ the index the call's vault access allows. It was a spike in #51
 ([findings](../research/know-reader-as-sdk-tools.md)); #65 and #66 made it the reader call's
 only tools.
 
-Origin: #51, #54, #65, #66
+Origin: #51, #54, #65, #66, #115

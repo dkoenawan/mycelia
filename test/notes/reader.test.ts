@@ -24,7 +24,7 @@ test("map lists L1s with L2 names and labels of at most 8 words, and never note 
   assert.match(out, /astronomy/);
   assert.ok(!out.includes("Pre-shape the dough"));
   for (const line of out.split("\n")) {
-    const m = /^(\S+) — (.*?)(?: \(|$)/.exec(line);
+    const m = /^ {2}(\S+): (.*?)(?: \(|$)/.exec(line);
     if (m) assert.ok((m[2] ?? "").split(/\s+/).length <= 8, line);
   }
   done();
@@ -33,8 +33,8 @@ test("map lists L1s with L2 names and labels of at most 8 words, and never note 
 test("map <l1> lists that branch's topics; an unknown L1 lists the known ones", () => {
   const { r, done } = reader();
   const out = r.map("baking").text;
-  assert.match(out, /bread — Yeasted and sourdough loaves/);
-  assert.match(out, /direct notes/);
+  assert.match(out, /^ {2}bread: Yeasted and sourdough loaves\. \(4 notes\)$/m);
+  assert.match(out, /^ {2}pie-crust: A short, tender crust from cold butter and$/m);
   const miss = r.map("nope");
   assert.equal(miss.kind, "missing");
   assert.match(miss.text, /baking/);
@@ -78,19 +78,19 @@ test("rare words weigh more than common ones", () => {
   done();
 });
 
-test("near gives parent, siblings and related, typed, one hop", () => {
+test("near on a note with no parent yet gives its folder, the notes next to it and related, typed", () => {
   const files = corpusFiles();
   files["30-resources/baking/bread/sourdough-starter.md"] = render({ name: "sourdough-starter", dir: "baking/bread", desc: "A live culture.", scope: "Covers starters. Leaves out loaves.", related: ["composting"], aliases: ["levain"], body: "See [[loaf-shaping]] for shaping." });
   const { r, done } = reader(files);
   const out = r.near("sourdough-starter").text;
-  assert.match(out, /parent: bread/);
-  assert.match(out, /sibling: .*loaf-shaping/);
+  assert.match(out, /parent: \(none yet\), in the folder baking\/bread/);
+  assert.match(out, /next to it: .*loaf-shaping/);
   assert.match(out, /related: composting/);
   assert.match(out, /link: loaf-shaping/);
   assert.ok(!out.includes("Pre-shape"));
   const hubOut = r.near("bread").text;
-  assert.match(hubOut, /child: .*sourdough-starter/);
-  assert.match(hubOut, /parent: baking/);
+  assert.match(hubOut, /inside it: .*sourdough-starter/);
+  assert.match(hubOut, /parent: \(none yet\), in the folder baking\/bread/);
   assert.equal(r.near("not-a-note").kind, "missing");
   done();
 });
