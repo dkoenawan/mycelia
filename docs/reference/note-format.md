@@ -69,10 +69,11 @@ The parent decides the folder:
 | Resource note | A hub or a resource note, never an area | The same folder as its parent |
 | Under a note that is unfiled | That note | Unfiled too |
 
-**Mycelia reads and checks parents, and doesn't write them yet.** Setting them on existing notes
-through a plan ([#116](https://github.com/dkoenawan/mycelia/issues/116)) and choosing one for each new note
-([#117](https://github.com/dkoenawan/mycelia/issues/117)) come next. Until then a parent is typed by hand, and a
-note without one is reported but never stops a capture or a migration.
+An area note links the subjects in it, not every note below them.
+
+**Existing notes and hubs get a parent through [a plan](../how-to/migrate-resources.md#set-parents-on-existing-notes).** A new
+note doesn't get one yet ([#117](https://github.com/dkoenawan/mycelia/issues/117)), so a note without one is reported but
+never stops a capture or a migration.
 
 ## Atomic notes
 
@@ -275,7 +276,7 @@ resources; areas and projects count only as link targets and for slug uniqueness
 Writes one hub per L1 and L2 folder at `<folder>/<folder name>.md`.
 
 - A missing hub is created from a scaffold. It has no `scope:` yet, so `know check` asks the
-  operator to write one. It has no `parent` either.
+  operator to write one. It has no `parent` either, until a plan sets one.
 - An existing hub has only the text between its markers replaced. The list is sorted by slug, one
   `- [[slug]] — description` line each. It holds the notes and hubs that name this hub as
   `parent`, wherever they are filed, and those in the folder with no usable parent yet

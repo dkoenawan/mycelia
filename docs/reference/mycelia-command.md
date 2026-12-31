@@ -23,7 +23,7 @@ From the repository root, after `task deps:node`:
 | `capture` | `save`, `status [<id>]`, `revise <id>`, `decide`, `draft [--preflight]` | [Capture](capture.md) |
 | `goals` | `validate <path>`, `session <year> [--continue]`, `save-draft <year> [<json>]`, `sign-off <year>`, `trace <year> […]`, `links <year>` | [Year-goals note format](year-goals/format.md#commands) |
 | `focus` | `draft <year>-q<n>`, `confirm <year>-q<n>`, `show <year>-q<n>` | [Quarterly focus](quarterly-focus.md) |
-| `know` | `check`, `hubs`, `ask "question"`, `map [name]`, `find "words"`, `near slug`, `open slug [heading]`, `migrate plan`, `migrate apply [--dry-run] [--only slug]` | [Note format](note-format.md#mycelia-know-check), [Vault reader](know-reader.md), [Migration](know-migrate.md) |
+| `know` | `check`, `hubs`, `ask "question"`, `map [name]`, `find "words"`, `near slug`, `open slug [heading]`, `migrate plan [--parents]`, `migrate apply [--dry-run] [--only slug]` | [Note format](note-format.md#mycelia-know-check), [Vault reader](know-reader.md), [Migration](know-migrate.md) |
 
 `mycelia`, `mycelia help`, `mycelia --help` or `mycelia -h` prints the groups.
 `mycelia <group>` with no command prints that group's commands.
