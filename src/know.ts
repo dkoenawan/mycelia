@@ -26,7 +26,8 @@ export const USAGE = [
   "  near slug             level, path, parent, next to it, inside it, related, links (cap 500)",
   "  open slug [heading]   one note whole, or one section of it",
   "  migrate plan          propose an action per resource note into .state/know/ (writes nothing else)",
-  "  migrate apply [--dry-run] [--only <slug>]   apply the edited plan, one entry at a time",
+  "  migrate plan --parents   propose a parent for each note and hub without one, into the same file",
+  "  migrate apply [--dry-run] [--only <slug>]   apply the edited plan, one entry at a time, then its area notes",
 ].join("\n");
 
 /** What the group's commands need. The model, the clock and the environment are for tests; the CLI leaves them unset. */

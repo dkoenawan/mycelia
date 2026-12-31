@@ -140,6 +140,8 @@ export function staged(script: Script = {}): FakeResponder {
         const r = script.review?.(title, attempt, req) ?? { verdict: "pass" as const };
         return structured({ canary, verdict: r.verdict, findings: r.findings ?? [] });
       }
+      case "parents":
+        return structured({ canary, parents: [] });
     }
   }
 }

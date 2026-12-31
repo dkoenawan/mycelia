@@ -168,7 +168,8 @@ test("--only applies one entry and leaves the rest", async () => {
     assert.equal(await run(["migrate", "apply", "--only", "pantry-notes"], h), 0);
     const after = snapshot(v.root);
     const changed = Object.keys({ ...before, ...after }).filter((k) => before[k] !== after[k]).sort();
-    assert.deepEqual(changed, ["30-resources/career-notes/career-notes.md", "30-resources/career-notes/pantry-notes.md", "30-resources/pantry-notes.md"]);
+    // The area lists its new subject (#116).
+    assert.deepEqual(changed, ["20-areas/career.md", "30-resources/career-notes/career-notes.md", "30-resources/career-notes/pantry-notes.md", "30-resources/pantry-notes.md"]);
     assert.equal(await run(["migrate", "apply", "--only", "nope"], harness(v.root)), 2);
   } finally { v.done(); }
 });
