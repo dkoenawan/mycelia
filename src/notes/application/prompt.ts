@@ -19,6 +19,7 @@ const STAGE_TEXT: Record<Stage, string> = {
   place: readFileSync(path.join(PROMPTS, "place.txt"), "utf8"),
   draft: readFileSync(path.join(PROMPTS, "draft.txt"), "utf8"),
   review: readFileSync(path.join(PROMPTS, "review.txt"), "utf8"),
+  parents: readFileSync(path.join(PROMPTS, "parents.txt"), "utf8"),
 };
 
 export function nonce(): string {

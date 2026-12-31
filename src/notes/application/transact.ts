@@ -60,6 +60,8 @@ export interface HubBranch {
   path: string;
   description: string;
   scope: string;
+  /** The name of the note the hub sits under. */
+  parent?: string;
 }
 
 export interface HubChange {
@@ -74,7 +76,7 @@ export interface HubChange {
    * Also the hub that any of its notes, edited ones included, names as parent before or after the change.
    */
   reach: "own" | "tree";
-  /** tree: the description and scope of a hub it creates. A folder not named here gets the plain scaffold. */
+  /** tree: the description, scope and parent of a hub it creates. A folder not named here gets the plain scaffold. */
   branches?: readonly HubBranch[];
 }
 
@@ -89,6 +91,7 @@ function customizeHub(text: string, def: HubBranch | undefined): string {
   if (s.yaml === null) return text;
   let yaml = setFrontmatterKey(s.yaml, "description", def.description);
   yaml = setFrontmatterKey(yaml, "scope", def.scope);
+  if (def.parent !== undefined) yaml = setFrontmatterKey(yaml, "parent", `[[${def.parent}]]`);
   const body = s.body.replace(/^_Operator: say what this branch covers[^\n]*_$/m, () => def.scope);
   return `---\n${yaml}---\n${body}`;
 }
@@ -127,7 +130,9 @@ export function hubOps(files: VaultFiles, c: HubChange, today: string): PlanOp[]
     }
   }
   const ops: PlanOp[] = [];
-  for (const w of planHubs({ notes, folders }, (rel) => readOrNull(files, rel) ?? fresh.get(rel) ?? null, today)) {
+  // A hub can be one of the added notes, when its own parent changes: its list goes into that new text.
+  const given = new Map(tree ? c.added.map((n) => [n.rel, n.text]) : []);
+  for (const w of planHubs({ notes, folders }, (rel) => given.get(rel) ?? readOrNull(files, rel) ?? fresh.get(rel) ?? null, today)) {
     if (!touched.has(dirOf(w.path)) || w.action === "skipped") continue;
     const scaffolded = fresh.get(w.path);
     if (scaffolded !== undefined) ops.push({ op: "create", path: w.path, content: w.text ?? scaffolded });

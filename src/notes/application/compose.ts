@@ -34,6 +34,7 @@ export const STAGE_LIMITS: Record<Stage, { maxTurns: number; timeoutMs: number }
   fold: { maxTurns: 20, timeoutMs: 900_000 },
   draft: { maxTurns: 20, timeoutMs: 900_000 },
   review: { maxTurns: 3, timeoutMs: 600_000 },
+  parents: { maxTurns: 3, timeoutMs: 600_000 },
 };
 
 export const NEIGHBOUR_LIMIT = 5;
@@ -62,7 +63,7 @@ export interface ComposeInput {
   urls: readonly string[];
   log: (msg: string) => void;
   /** Migration (#54) only: every new note goes in this branch ("" = unfiled), never folds, and the first keeps this slug. */
-  migrate?: { branch: string; reuseSlug: string; /** Notes this run replaces: left out of the index, so the new note isn't judged against its own earlier version. */ removed: readonly string[] };
+  migrate?: { branch: string; reuseSlug: string; /** Notes this run replaces: left out of the index, so the new note isn't judged against its own earlier version. */ removed: readonly string[]; /** The area the note's path ends in: its page lists the subject, so the note isn't linked to it. */ ownArea?: string | undefined };
 }
 
 export interface PlannedNote {
@@ -508,7 +509,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
     resourceSlugs: resources.map((n) => n.slug), branches: branches.map((b) => b.name),
     principles: plan.principles.length, explanationSlugs: explanations.map((n) => n.slug), openPrinciples: [...open.keys()],
   }));
-  const placed = i.migrate ? { ...placedRaw, placements: placedRaw.placements.map((p) => (p.decision === "fold" ? p : { ...p, branch: i.migrate?.branch ?? "", proposedBranch: "" })) } : placedRaw;
+  const placed = i.migrate ? { ...placedRaw, placements: placedRaw.placements.map((p) => (p.decision === "fold" ? p : { ...p, branch: i.migrate?.branch ?? "", proposedBranch: "", targets: p.targets.filter((x) => x !== i.migrate?.ownArea) })) } : placedRaw;
 
   const asks: SideAsk[] = [];
   const fresh: Fresh[] = [];
