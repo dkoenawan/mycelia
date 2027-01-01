@@ -352,6 +352,31 @@ test("set-parent drops a subject page it leaves empty, and the question about a 
   });
 });
 
+test("set-parent on a new subject page: a hub or a resource note is refused as its parent and the draft can still be approved, another area works", async () => {
+  await kitchen(async (w) => {
+    const d = await draft(w, NEW_PAGE);
+    const before = await w.status(d.id);
+    for (const parent of ["baking", "sourdough", "pickling-cucumbers", "bake-sale", "no-such-note"]) {
+      const r = await setParent(w, d, "food-preservation", parent);
+      assert.deepEqual([r.code, r.text], [1, `refused: food-preservation is a new subject page, so it can only sit under an area, and ${parent} isn't one`]);
+    }
+    assert.deepEqual(await w.status(d.id), before, "the draft and its code are unchanged");
+    assert.equal((await approve(w, d)).code, 0);
+    assert.match(w.read(PAGE), /^parent: "\[\[cooking\]\]"$/m);
+    assert.deepEqual(await check(w), []);
+  });
+  await kitchen(async (w) => {
+    const d = await draft(w, NEW_PAGE);
+    const r = await setParent(w, d, "food-preservation", "gardening");
+    assert.equal(r.code, 0, r.text);
+    const s = await w.status(d.id);
+    assert.ok(s.state === "ready" && s.draft.id !== d.draft);
+    assert.equal((await approve(w, { id: d.id, draft: s.draft.id })).code, 0);
+    assert.match(w.read(PAGE), /^parent: "\[\[gardening\]\]"$/m);
+    assert.deepEqual(await check(w), []);
+  });
+});
+
 test("set-parent says why not: unknown capture, old code, unknown note, a parent that isn't allowed or doesn't exist, a loop, the same parent", async () => {
   await kitchen(async (w) => {
     const d = await draft(w, BROAD_AND_NARROW);

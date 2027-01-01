@@ -39,6 +39,8 @@ export function reparent(c: Ready, existing: readonly KnowNote[], read: (rel: st
   const page = c.pages.find((p) => same(p.slug, slug));
   if (!note && !page) return no(`the draft has no new note named ${slug}: it has ${[...c.pages, ...c.notes].map((n) => n.slug).join(", ") || "none"}`);
   if (same(note ? note.parent ?? "" : page?.area ?? "", parent)) return no(`${parent} is the parent of ${slug} already`);
+  // A new page is a subject's hub, in a folder of its own directly under an area.
+  if (page && !existing.some((n) => n.kind === "area" && same(n.slug, parent))) return no(`${page.slug} is a new subject page, so it can only sit under an area, and ${parent} isn't one`);
   // The draft has to follow from the notes as they are, or this would change more than was asked.
   if (texts(rewrite(c, existing, read, today, c.pages, (n) => n.parent)) !== texts(c)) return no("notes it builds on changed after it was drafted: draft it again with `revise <id> --as-is`");
 
