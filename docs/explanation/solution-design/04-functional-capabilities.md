@@ -92,7 +92,7 @@ Today each area on the operator's list gets a note, which links to its captured 
 
 ## Resources
 
-A first information architecture is live ([D11](08-decisions.md)). A note can name the broader note it sits inside, up to an area ([D27](08-decisions.md)). Nothing fills that in yet: setting it on old notes ([#116](https://github.com/dkoenawan/mycelia/issues/116)) and on new ones ([#117](https://github.com/dkoenawan/mycelia/issues/117)) is planned. Whether it is right is open ([issues](09-raid.md#issues)).
+A first information architecture is live ([D11](08-decisions.md)). A note can name the broader note it sits inside, up to an area ([D27](08-decisions.md)). A plan sets it on old notes. Setting it on new ones ([#117](https://github.com/dkoenawan/mycelia/issues/117)) is planned. Whether it is right is open ([issues](09-raid.md#issues)).
 
 ### F1. Capture something as notes
 
@@ -147,6 +147,7 @@ A first information architecture is live ([D11](08-decisions.md)). A note can na
 | **F3.1** | Report each note that fails, or has no usable place in the tree | T6, T16 |
 | **F3.2** | Change old notes only through an editable plan | T2, T4, T5 |
 | **F3.3** | Keep the earlier version, and refuse to break a link | T4 |
+| **F3.4** | Suggest a parent for each note and hub without one, and set the ones the operator leaves in the plan | T2, T4, T6 |
 
 **Also meets:** N1, N2, N4, N5. **Patterns:** P2 to P5. Details: [migration](../../reference/know-migrate.md).
 

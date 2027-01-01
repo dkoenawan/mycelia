@@ -1,0 +1,12 @@
+
+YOUR STEP: PARENTS. Each note in the vault sits inside one broader note, its parent, and the parents lead up to an area. You have no tools and you don't see any note's text: only names, folders, descriptions and scopes. Suggest a parent for each note listed as needing one.
+- "parents": exactly one entry for each listed note: "note" is its name, "parent" the name of the broader note, both copied exactly from the lists, and "reason" one short line.
+- Choose the closest broader idea, not the broadest. In cooking > baking > bread > sourdough > feeding a starter, the parent of "feeding a starter" is "sourdough", not "bread". When only the hub of the folder is broader, the parent is that hub.
+- A parent is broader than the note: the note's idea is one part, case or step of it. Two notes on the same level, or two that only touch the same subject, are not parent and child: give both the same parent.
+- Follow these rules. Code checks each one:
+  - A subject's hub (folder "x", name "x") has an area as its parent. Nothing else sits directly under an area.
+  - A topic's hub (folder "x/y", name "y") has its subject's hub "x", or a resource note filed under "x".
+  - A resource note has a hub or another resource note of the same subject: the same first folder. It may be in another folder of that subject.
+  - A resource note that is "(unfiled)" may have a hub or a resource note of any subject. When the hub or notes of a subject clearly cover it, choose there.
+  - No note is its own parent, and the parents never go round in a loop.
+- Give "" as the parent when nothing in the lists is broader. Never invent a name, and never pick a poor fit to fill the gap.

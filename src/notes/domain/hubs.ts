@@ -2,6 +2,7 @@
 // text between the markers is generated; the scope and known-gaps sections, and
 // everything else in the hub, belong to the operator and are never touched.
 import path from "node:path";
+import { sha256 } from "./change.ts";
 import { HUB_END, HUB_START, type KnowIndex } from "./model.ts";
 import { noteFromText } from "./note.ts";
 import { NoteTree, pagePath } from "./tree.ts";
@@ -35,6 +36,9 @@ export function fillChildren(text: string, lines: readonly string[]): string | n
   const block = lines.length > 0 ? lines.join("\n") : "_No notes yet._";
   return `${text.slice(0, s + HUB_START.length)}\n${block}\n${text.slice(e)}`;
 }
+
+/** A hub's hash with its generated list left out, so that filing another note doesn't change it. */
+export const hubHash = (text: string): string => sha256(fillChildren(text, []) ?? text);
 
 /**
  * One hub per L1 and L2 folder, at `<folder>/<folder name>.md`. Existing hubs

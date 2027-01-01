@@ -68,6 +68,10 @@ export interface ItemRecord {
   archived?: string;
   /** Set by `know migrate apply` (#54): the plan action this record applied. */
   migrated?: string;
+  /** The parent that plan action named (#116). An entry counts as done only for the same one. */
+  parent?: string;
+  /** The hash of the note or area as a parents plan left it (a hub's without its list), so a later run can finish the same entry. */
+  result?: string;
   ask?: string;
   /** A hold's findings: what the last review or check found, one line each (#66). */
   findings?: string[];

@@ -20,6 +20,8 @@ git, so git is no backup; copy the vault folders somewhere first if you want one
 - [8. Rebuild the hubs and check](#8-rebuild-the-hubs-and-check)
 - [9. Resume the capture jobs](#9-resume-the-capture-jobs)
 
+Notes already on the standard, and only the parents missing? Go to [set parents on existing notes](#set-parents-on-existing-notes).
+
 ## 1. Update the checkout
 
 ```bash
@@ -70,13 +72,13 @@ Open `.state/know/migrate-plan.yaml`. Each entry has an `action` and a `why`:
 | `move` | Moves the note into the branch in `to:`. Same bytes. | no |
 | `merge` | `merge_into:` names the note that owns the topic; it is rewritten with this note as an added source, and links to this one are pointed at it. | yes |
 | `split` | One note becomes several. The first keeps the name. | yes |
-| `retire` | Moves the note to `40-archive/notes/`. Refuses while any note links to it, unless `redirect:` names a slug to point them at. | no |
+| `retire` | Moves the note to `40-archive/notes/`. Refuses while any note links to it, unless `redirect:` names a slug to point them at. Notes inside it get its own parent, or the one in `parent:`. | no |
 | `keep` | Nothing. | no |
 
 Things to do while you read:
 
-- **Branches.** `branches:` lists new folders the plan wants, each with the hub's `description`
-  and `scope`. A new subject or topic folder is your decision: rename, merge or drop one by
+- **Branches.** `branches:` lists new folders the plan wants, each with the hub's `description`,
+  `scope` and `parent`: the area a subject sits under, or a topic's subject. A new subject or topic folder is your decision: rename, merge or drop one by
   editing `to:` on the entries and the `branches:` list together. A branch can't share a name
   with an existing note (a hub is named for its folder), which is why area branches end in `-notes`.
 - **Research questions.** A rewrite, merge or split from the note itself lists `questions:`.
@@ -147,8 +149,7 @@ npx mycelia know hubs
 npx mycelia know check
 ```
 
-Good: nothing is left but `no-parent` lines. Setting parents through a plan isn't built yet
-([#116](https://github.com/dkoenawan/mycelia/issues/116)).
+Good: nothing is left but `no-parent` and `no-area` lines. [Set the parents](#set-parents-on-existing-notes) next.
 
 If not, the usual findings after a migration:
 - `scope` on a `type: feedback` note: it was never rewritten; add one `scope:` line by hand.
@@ -164,4 +165,44 @@ Good: `crontab -l` shows them again. From here the ingester writes every new not
 standard, so there is nothing more to migrate. Run `know hubs` once more after the next capture
 run if a hub looks stale.
 
-Origin: #54, #73
+## Set parents on existing notes
+
+Goal: each note and hub names the one broader note it sits inside, up to an area. Do steps 1 and 2 first, and step 9 after. Apply or drop
+any other plan before you start, because this one replaces the file.
+
+1. **Make sure each folder has a hub:** `npx mycelia know hubs`. A hub that doesn't exist can't be a parent.
+
+2. **Plan:** `npx mycelia know migrate plan --parents`
+
+   Good: it prints how many parents it will set and `wrote .state/know/migrate-plan.yaml`, and changes no note. The model sees names,
+   folders, descriptions and scopes, never a note's text. Notes it found no parent for are listed by name.
+
+3. **Edit** `.state/know/migrate-plan.yaml`:
+   - **Another parent:** change `parent:`. If the entry has a `to:`, delete that line, since the parent decides the folder.
+   - **Not this one:** set `action: keep`.
+   - **One that was left without a parent:** change `keep` to `set-parent` and add `parent: <name>`. Or leave it.
+   - **Keep a link to the area:** delete the name from `unlink:`.
+   - `left_alone:` lists links inside sentences. Nothing changes them, so edit those notes yourself after you apply, if you want to.
+
+   You can run step 2 again at any time. It keeps your parents for notes that haven't changed.
+
+4. **Dry-run:** `npx mycelia know migrate apply --dry-run`
+
+   Good: each entry shows the lines that come (`+`) and go (`-`) and any move, and none says `WOULD BE BLOCKED`.
+
+5. **Apply one, and look:** `npx mycelia know migrate apply --only <slug>`, then `npx mycelia know near <slug>`. Start with a subject's hub.
+
+6. **Apply the rest:** `npx mycelia know migrate apply`. It goes from the top of the tree down, then tidies the area notes. It is safe to
+   stop and run again.
+
+7. **Check:** `npx mycelia know check`. No `parent` or `folder` lines are left, and `no-parent` only for the notes you kept.
+
+If not:
+- `BLOCKED ... changed after the plan was made`: you or a capture edited the note. Run step 2 again, then apply.
+- `a move to another subject isn't supported`: choose a parent in the note's own subject.
+- `... stays: the note's path doesn't reach that area`: a note above it has no parent yet. Give that one a parent and apply again.
+
+**To undo one note:** its earlier version is `40-archive/notes/<slug>-<date>.md`. Copy that text over the note, and move the note back if
+the entry moved it (the archived file doesn't say from where: the plan's `path:` does). An area note goes back the same way. Then run `npx mycelia know hubs`.
+
+Origin: #54, #73, #116

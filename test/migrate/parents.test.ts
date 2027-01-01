@@ -27,7 +27,7 @@ const FILES: Record<string, string> = {
 async function apply(entry: Partial<PlanEntry>, files = FILES): Promise<{ code: number; out: string; before: Record<string, string>; after: Record<string, string>; tree: string[] }> {
   const v = tempVault(files);
   try {
-    v.write(".state/know/migrate-plan.yaml", renderPlan({ version: 1, branches: [], entries: [{ slug: "loaf", path: LOAF, sha256: sha256(readFileSync(path.join(v.root, LOAF))), action: "retire", why: "", ...entry }] }));
+    v.write(".state/know/migrate-plan.yaml", renderPlan({ version: 2, branches: [], areas: [], entries: [{ slug: "loaf", path: LOAF, sha256: sha256(readFileSync(path.join(v.root, LOAF))), action: "retire", why: "", ...entry }] }));
     await know(v.root, "hubs");
     const before = snapshot(v.root);
     const h = harness(v.root);
@@ -45,10 +45,28 @@ test("a parent counts as a link to the note: it is listed and it can be pointed 
   try { assert.deepEqual(inboundFiles(v.root, "loaf", []), [`${R}/baking/baking.md`, `${R}/baking/scoring.md`]); } finally { v.done(); }
 });
 
-test("retiring a note that is only a parent is blocked until it says where its children go", async () => {
+test("retiring a note that is only a parent gives its children its own parent", async () => {
   const r = await apply({});
+  assert.equal(r.code, 0, r.out);
+  assert.equal(r.after[`${R}/baking/scoring.md`], r.before[`${R}/baking/scoring.md`]?.replace("[[loaf]]", "[[baking]]"));
+  assert.match(r.after[`${R}/baking/baking.md`] ?? "", /- \[\[scoring\]\] — Cutting the crust/);
+  assert.deepEqual(r.tree, []);
+});
+
+test("retiring gives the children the parent the plan names, and other links still need a redirect", async () => {
+  const files = { ...FILES, [`${R}/baking/crust.md`]: resource("crust", { parent: "baking" }) };
+  const named = await apply({ parent: "crust" }, files);
+  assert.equal(named.code, 0, named.out);
+  assert.match(named.after[`${R}/baking/scoring.md`] ?? "", /^parent: "\[\[crust\]\]"$/m);
+  const linked = await apply({}, { ...files, [`${R}/baking/bun.md`]: resource("bun", { parent: "baking", extra: "\nSee [[loaf]].\n" }) });
+  assert.match(linked.out, /1 note links to \[\[loaf\]\] \(30-resources\/baking\/bun\.md\); set `redirect`/);
+  assert.deepEqual(linked.after, linked.before);
+});
+
+test("retiring a note that has children and no parent of its own is blocked until the plan names one", async () => {
+  const r = await apply({}, { ...FILES, [LOAF]: resource("loaf") });
   assert.equal(r.code, 1);
-  assert.match(r.out, /link to \[\[loaf\]\] .*scoring\.md.*set `redirect`/);
+  assert.match(r.out, /1 note sits inside \[\[loaf\]\] \(30-resources\/baking\/scoring\.md\).*set `parent`/);
   assert.deepEqual(r.after, r.before);
 });
 

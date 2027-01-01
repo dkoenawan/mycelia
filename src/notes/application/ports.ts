@@ -161,7 +161,7 @@ export class LockHeld extends Error {
 export type JsonSchema = Record<string, unknown>;
 
 /** The pipeline step a call belongs to (#52, #53). Fakes dispatch on it; providers check its access against STAGE_ACCESS. */
-export type Stage = "plan" | "search" | "read" | "place" | "fold" | "draft" | "review";
+export type Stage = "plan" | "search" | "read" | "place" | "fold" | "draft" | "review" | "parents";
 
 /**
  * What a call may use besides its structured output: nothing, the vault, or the web. One value, so a
@@ -177,7 +177,7 @@ export const NO_ACCESS: Access = { kind: "none" };
 
 /** The one kind of tool access each stage may be given; any stage may have none. */
 export const STAGE_ACCESS: Record<Stage, Access["kind"]> = {
-  plan: "none", search: "web", read: "vault", place: "none", fold: "none", draft: "none", review: "none",
+  plan: "none", search: "web", read: "vault", place: "none", fold: "none", draft: "none", review: "none", parents: "none",
 };
 
 export interface AgentRequest {

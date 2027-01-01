@@ -2,7 +2,7 @@
 // pointing links at another note. Pure text and disk reads; writes go through the journal.
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { parentSlug, parseFrontmatter, parseWikilinks, splitFrontmatter, stripCode } from "../notes/index.ts";
+import { fillChildren, parentSlug, parseFrontmatter, parseWikilinks, splitFrontmatter, stripCode } from "../notes/index.ts";
 import { buildNames } from "../notes/adapters.ts";
 
 const SKIP_DIRS = new Set(["node_modules", "40-archive"]);
@@ -33,11 +33,15 @@ const linkSlug = (target: string): string => (target.split("/").pop() ?? target)
 
 /** The note names a text points at: its wikilinks, the plain slugs in `related:` frontmatter, and its `parent`. */
 export function linkTargets(text: string): string[] {
+  const parent = parentSlug(parseFrontmatter(splitFrontmatter(text).yaml).data);
+  return parent === null ? ownLinks(text) : [...ownLinks(text), parent];
+}
+
+/** The links the text itself makes: all but its `parent`. */
+function ownLinks(text: string): string[] {
   const s = splitFrontmatter(text);
   const out = parseWikilinks(s.body).filter((l) => !l.embed).map((l) => l.target);
   const fm = parseFrontmatter(s.yaml).data;
-  const parent = parentSlug(fm);
-  if (parent !== null) out.push(parent);
   const rel = fm?.["related"];
   if (Array.isArray(rel)) for (const r of rel) if (typeof r === "string") out.push(r);
   return out;
@@ -73,6 +77,14 @@ export function inboundFiles(root: string, slug: string, exclude: readonly strin
       return false;
     }
   });
+}
+
+/** How `text` points at the note named `slug`: as its parent, and with a link of its own. A hub's generated list counts as neither: it is rebuilt. */
+export function pointsAt(text: string, slug: string): { child: boolean; linked: boolean } {
+  const want = slug.toLowerCase();
+  const fm = parseFrontmatter(splitFrontmatter(text).yaml).data;
+  const written = fm?.["type"] === "hub" ? fillChildren(text, []) ?? text : text;
+  return { child: parentSlug(fm)?.toLowerCase() === want, linked: ownLinks(written).some((t) => linkSlug(t) === want) };
 }
 
 const esc = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

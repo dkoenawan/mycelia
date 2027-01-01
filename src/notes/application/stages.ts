@@ -369,6 +369,47 @@ export function validateFold(x: unknown, c: FoldContext): Validation<Fold> {
   return done(r, () => ({ contradictions, body, scope, related, injectionSuspected: inj }));
 }
 
+// --- parents: sees names, descriptions, scopes and folders, never a note's text (#116) ---
+
+export const PARENTS_SCHEMA = {
+  type: "object",
+  properties: {
+    canary: CANARY,
+    parents: {
+      type: "array",
+      items: { type: "object", properties: { note: str(200), parent: str(200, 0), reason: str(300, 0) }, required: ["note", "parent", "reason"] },
+    },
+    injection_suspected: { type: "boolean" },
+  },
+  required: ["canary", "parents"],
+} as const;
+
+/** The broader note suggested for one note, by name. "" when the model found none. */
+export interface ParentAnswer {
+  note: string;
+  parent: string;
+  reason: string;
+}
+
+/** Only the shape is checked here. Whether a parent can be used is for the tree. */
+export function validateParents(x: unknown, n: Nonces): Validation<ParentAnswer[]> {
+  const g = open(x, n);
+  if ("fail" in g) return { ok: false, problems: g.fail };
+  const r = g.r;
+  const answers: ParentAnswer[] = [];
+  const raw = r.o["parents"];
+  if (!Array.isArray(raw)) r.bad("parents", "must be a list");
+  else for (const [i, e] of (raw as unknown[]).entries()) {
+    const label = `parents[${String(i)}]`;
+    if (!e || typeof e !== "object" || Array.isArray(e)) { r.bad(label, "must be an object"); continue; }
+    const o = e as Record<string, unknown>;
+    const read = (field: string, max: number, required: boolean): string => r.text(o, field, `${label}.${field}`, max, { required, singleLine: true });
+    answers.push({ note: read("note", 200, true), parent: read("parent", 200, false).replace(/^\[\[|\]\]$/g, ""), reason: read("reason", 300, false) });
+  }
+  r.flag();
+  return done(r, () => answers);
+}
+
 // --- validators ----------------------------------------------------------------
 
 /** Parse a provider's raw text as JSON, after stripping a Markdown code fence. */

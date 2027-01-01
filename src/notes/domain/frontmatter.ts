@@ -47,6 +47,29 @@ export function parseFrontmatter(yaml: string | null): ParsedFrontmatter {
   }
 }
 
+/**
+ * `text` with its `parent` line set, and every other byte as it was. A new line goes at the end of the
+ * frontmatter. Null when there is no frontmatter, or it is written so that one line can't be set safely.
+ */
+export function writeParent(text: string, slug: string): string | null {
+  const { yaml } = splitFrontmatter(text);
+  const fence = OPEN.exec(text)?.[0];
+  if (yaml === null || fence === undefined) return null;
+  const line = `parent: "[[${slug}]]"`;
+  const rows = yaml.split("\n");
+  const at = rows.findIndex((r) => /^parent[ \t]*:/.test(r));
+  let next = `${yaml}${line}${fence.slice(3)}`;
+  if (at >= 0) {
+    let end = at + 1;
+    while (end < rows.length && /^([ \t]+\S|-([ \t\r]|$))/.test(rows[end] ?? "")) end++;
+    rows.splice(at, end - at, `${line}${rows[at]?.endsWith("\r") ? "\r" : ""}`);
+    next = rows.join("\n");
+  }
+  const others = (y: string): string => JSON.stringify(Object.entries(parseFrontmatter(y).data ?? {}).filter(([k]) => k !== "parent"));
+  if (parseFrontmatter(next).data?.["parent"] !== `[[${slug}]]` || others(next) !== others(yaml)) return null;
+  return `${fence}${next}${text.slice(fence.length + yaml.length)}`;
+}
+
 /** Render frontmatter one key at a time, in the given order. */
 export function renderFrontmatter(entries: [string, unknown][]): string {
   let out = "---\n";

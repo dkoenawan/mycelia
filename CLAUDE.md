@@ -51,8 +51,9 @@ enforces it (ADR-0011).
 and the parents lead up to an area. A subject's hub sits under an area, a note under a hub or another
 note, in the same folder as its parent. Code works out the path, level and children
 (`src/notes/domain/tree.ts`, the only place that does), so never write them down. A `type: feedback`
-note needs no parent. Mycelia reads and checks parents but doesn't write them yet (#116, #117), so a
-note without one is reported and nothing refuses it.
+note needs no parent. Existing notes and hubs get one with `mycelia know migrate plan --parents`,
+never by an agent's own edit. A new note doesn't get one yet (#117), so a missing parent is reported and nothing refuses it.
+An area note links its subjects, not every note below them.
 
 **A how-to's first principle gets one shared explanation note (#73).** The how-to declares it in
 `principles:` and both notes link each other. An existing explanation is reused; else one is

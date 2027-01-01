@@ -76,6 +76,7 @@ export async function buildPlan(i: PlanInput): Promise<MigrationPlan> {
   const index = readIndex(i.root);
   const vault = buildNames(i.root);
   const existingFolders = new Set(index.folders.map((f) => f.path.replace(/^30-resources\//, "")));
+  const areas = new Set(index.notes.filter((n) => n.kind === "area").map((n) => n.slug));
   const areaSlugs = new Set(index.notes.filter((n) => n.kind !== "resource").map((n) => n.slug.toLowerCase()));
   const resources = index.notes.filter((n) => n.kind === "resource" && !isHub(n)).sort((a, b) => (a.path < b.path ? -1 : 1));
   const prev = new Map<string, PlanEntry>();
@@ -154,13 +155,15 @@ export async function buildPlan(i: PlanInput): Promise<MigrationPlan> {
       const p = parts.slice(0, k).join("/");
       if (existingFolders.has(p) || branches.has(p)) continue;
       const name = parts[k - 1] ?? p;
-      branches.set(p, { path: p, description: `Notes on ${name}.`, scope: `Covers notes filed under ${name}. Leaves out other subjects, which have their own branches.` });
+      // The branch is named for its area (branchFor). One named for a project has no parent yet: the operator names it.
+      const parent = k > 1 ? parts[k - 2] : [...areas].find((a) => `${a.toLowerCase()}-notes` === name);
+      branches.set(p, { path: p, description: `Notes on ${name}.`, scope: `Covers notes filed under ${name}. Leaves out other subjects, which have their own branches.`, ...(parent !== undefined ? { parent } : {}) });
     }
   }
   // Retire first (so no new note links to a note that is about to go), then moves, then the model's work, merges last (their owner is settled).
-  const order = (e: PlanEntry): number => ({ retire: 0, move: 1, keep: 1, rebuild: 2, rewrite: 2, split: 2, merge: 3 })[e.action];
+  const order = (e: PlanEntry): number => ({ retire: 0, move: 1, keep: 1, "set-parent": 1, rebuild: 2, rewrite: 2, split: 2, merge: 3 })[e.action];
   entries.sort((a, b) => order(a) - order(b) || (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
-  return { version: PLAN_VERSION, branches: [...branches.values()].sort((a, b) => (a.path < b.path ? -1 : 1)), entries };
+  return { version: PLAN_VERSION, branches: [...branches.values()].sort((a, b) => (a.path < b.path ? -1 : 1)), entries, areas: [] };
 }
 
 /** Branch paths a previous plan declared, so its entries still parse when the folders aren't on disk yet. */
@@ -187,5 +190,8 @@ export function readPreviousPlan(root: string): string | null {
 export function summarise(plan: MigrationPlan): string[] {
   const counts = new Map<string, number>();
   for (const e of plan.entries) counts.set(e.action, (counts.get(e.action) ?? 0) + 1);
-  return [`${String(plan.entries.length)} entries: ${[...counts].sort().map(([a, n]) => `${String(n)} ${a}`).join(", ") || "none"}`, `${String(plan.branches.length)} new branch(es) proposed`];
+  return [
+    `${String(plan.entries.length)} entries: ${[...counts].sort().map(([a, n]) => `${String(n)} ${a}`).join(", ") || "none"}`, `${String(plan.branches.length)} new branch(es) proposed`,
+    ...plan.branches.filter((b) => b.parent === undefined).map((b) => `  ${b.path} needs a \`parent\` before you apply: name the area it sits under`),
+  ];
 }

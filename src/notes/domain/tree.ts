@@ -123,6 +123,11 @@ export class NoteTree {
     return mayHold(n) && !this.parents.has(n.path) && !this.problems.has(n.path);
   }
 
+  /** True when `n` needs a parent and has none that can be used. */
+  needsParent(n: KnowNote): boolean {
+    return mayHold(n) && !this.parents.has(n.path);
+  }
+
   /** From the broadest note down to `n` itself. It starts at an area only when every parent on the way is set. */
   pathOf(n: KnowNote): KnowNote[] {
     const out = [n];
@@ -134,6 +139,12 @@ export class NoteTree {
   levelOf(n: KnowNote): number | null {
     const up = this.pathOf(n);
     return up[0]?.kind === "area" ? up.length : null;
+  }
+
+  /** The area `n`'s path starts at, or null when it stops before one. */
+  areaOf(n: KnowNote): KnowNote | null {
+    const top = this.pathOf(n)[0];
+    return top?.kind === "area" ? top : null;
   }
 
   /** The folder `n` belongs in, as folders under `30-resources/`. Null without a usable parent. */
@@ -174,4 +185,61 @@ export class NoteTree {
     }
     return count;
   }
+}
+
+const pathIn = (folders: readonly string[], n: KnowNote): string => `${branchDir(folders)}/${n.slug}.md`;
+
+export type Placed =
+  /** `notes` is every note after the change, and `moves` the files that change folder: the note's own first. */
+  | { ok: true; note: KnowNote; parent: KnowNote; notes: KnowNote[]; moves: { from: string; to: string }[] }
+  | { ok: false; problem: string };
+
+/**
+ * `n` under another parent, with the notes below it that are filed with it going along. Says why not
+ * when the parent can't be used, or when the note would leave its subject: the links on both sides
+ * would have to change. An unfiled note is filed.
+ */
+export function placeNote(notes: readonly KnowNote[], n: KnowNote, parent: string): Placed {
+  if (!mayHold(n)) return { ok: false, problem: "only a resource note or a hub has a parent" };
+  const set: KnowNote = { ...n, fm: { ...n.fm, parent: `[[${parent}]]` } };
+  const next = notes.map((x) => (x.path === n.path ? set : x));
+  const tree = new NoteTree(next);
+  const up = tree.parentOf(set);
+  const folders = tree.folderOf(set);
+  if (up === null || folders === null) return { ok: false, problem: tree.problemOf(set) ?? "the parent can't be used" };
+  const from = n.folders.join("/");
+  if (folders.join("/") === from) return { ok: true, note: set, parent: up, notes: next, moves: [] };
+  const place = folders.length > 0 ? branchDir(folders) : `${RESOURCES_DIR}/ (unfiled)`;
+  if (from !== "" && folders[0] !== n.folders[0]) return { ok: false, problem: `[[${up.slug}]] would move it from the subject "${n.folders[0] ?? ""}" to ${place}, and a move to another subject isn't supported: links on both sides would have to change` };
+  if (isHub(n)) return { ok: false, problem: `[[${up.slug}]] would move this hub to ${place}, and a hub stays with its folder` };
+  const going = new Set([n.path]);
+  const todo = [set];
+  for (let at = todo.pop(); at !== undefined; at = todo.pop()) {
+    for (const c of tree.insideOf(at)) if (!isHub(c) && !going.has(c.path) && c.folders.join("/") === from) { going.add(c.path); todo.push(c); }
+  }
+  const moved = new Map([...going].map((p) => [p, next.find((x) => x.path === p)] as const).flatMap(([p, x]) => (x ? [[p, { ...x, path: pathIn(folders, x), folders }] as const] : [])));
+  return {
+    ok: true, note: moved.get(n.path) ?? set, parent: up, notes: next.map((x) => moved.get(x.path) ?? x),
+    moves: [...moved].map(([p, x]) => ({ from: p, to: x.path })),
+  };
+}
+
+/**
+ * The order to set `wanted` parents in (note name to parent name, both lower case): from the top of the
+ * tree down, so that a parent is in its place before its children. The names that would make a loop are apart.
+ */
+export function topDown(notes: readonly KnowNote[], wanted: ReadonlyMap<string, string>): { order: string[]; loops: Set<string> } {
+  const tree = new NoteTree(notes);
+  const now = new Map(notes.flatMap((n) => { const p = tree.parentOf(n); return p === null ? [] : [[n.slug.toLowerCase(), p.slug.toLowerCase()] as const]; }));
+  const depth = new Map<string, number>();
+  const loops = new Set<string>();
+  for (const name of wanted.keys()) {
+    const seen = new Set<string>();
+    let at: string | undefined = name;
+    while (at !== undefined && !seen.has(at)) { seen.add(at); at = wanted.get(at) ?? now.get(at); }
+    if (at === name) loops.add(name);
+    depth.set(name, seen.size);
+  }
+  const order = [...wanted.keys()].sort((a, b) => (depth.get(a) ?? 0) - (depth.get(b) ?? 0) || (a < b ? -1 : 1));
+  return { order, loops };
 }
