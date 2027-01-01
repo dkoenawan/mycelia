@@ -12,7 +12,7 @@ export type PlanOp =
   | { op: "move"; src: string; dst: string };
 
 export type JournalOp =
-  | { op: "create"; path: string; sha: string }
+  | { op: "create"; path: string; sha: string; /** The folder is new too, so an undo takes it away again when it is empty. */ newDir?: true }
   | { op: "modify"; path: string; preSha: string; postSha: string }
   | { op: "move"; src: string; dst: string; sha: string };
 

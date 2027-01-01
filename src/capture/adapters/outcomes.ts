@@ -34,11 +34,12 @@ export function addedLines(before: string, after: string): string[] {
 }
 
 export function viewDraft(d: Draft): DraftView {
-  const { notes, folds, links, asks, extra } = d.composed;
+  const { notes, pages, folds, links, asks, extra } = d.composed;
   const changes: DraftChange[] = [
+    ...pages.map((p): DraftChange => ({ kind: "page", slug: p.slug, description: p.description, scope: p.scope, folder: p.slug, path: p.path, text: p.text })),
     ...notes.map((n): DraftChange => {
       const description = parseFrontmatter(splitFrontmatter(n.text).yaml).data?.["description"];
-      return { kind: "new", slug: n.slug, description: typeof description === "string" ? description : "", folder: n.branch, links: n.targets, text: n.text };
+      return { kind: "new", slug: n.slug, description: typeof description === "string" ? description : "", folder: n.branch, path: n.path, parent: n.parent, links: n.targets, text: n.text };
     }),
     ...folds.map((f): DraftChange => ({ kind: "addition", slug: f.slug, folder: folderOf(f.rel), added: addedLines(f.original, f.text) })),
     ...links.map((l): DraftChange => ({ kind: "link", slug: slugOf(l.rel), added: addedLines(l.original, l.text) })),
@@ -86,7 +87,7 @@ export class EngineOutcomes implements Outcomes {
     const r = records.findLast((x) => idOf(x.item) === id && (x.outcome === "ingested" || x.outcome === "dropped"));
     if (!r) return null;
     if (r.outcome === "dropped") return { id, title: id, state: "dropped", reason: r.reason ?? "" };
-    return { id, title: id, state: "landed", notes: (r.resources ?? []).map(slugOf), changed: [...(r.folds ?? []), ...(r.linked ?? [])].map(slugOf) };
+    return { id, title: id, state: "landed", notes: (r.resources ?? []).map(slugOf), changed: [...(r.folds ?? []), ...(r.linked ?? [])].map(slugOf), ...(r.pages ? { pages: r.pages.map(slugOf) } : {}) };
   }
 
   async open(): Promise<CaptureStatus[]> {

@@ -16,7 +16,7 @@ const L2 = "30-resources/baking/bread/bread.md";
 // Out of date on purpose: anything that regenerated it would change it.
 const BAKING = hub("baking", "- [[stale]] — out of date");
 
-/** File one capture into `branch`; `before` runs once drafting has started, after the branch was offered. */
+/** File one capture into `branch`, or under the note named at its end; `before` runs once drafting has started, after the branch was offered. */
 async function file(branch: string, files: Record<string, string>, before: (root: string) => void, check: (root: string) => void): Promise<void> {
   const v = tempVault({ "20-areas/career.md": BOOTSTRAP_AREA("career", "Work and career"), "00-inbox/capture/post.md": POST, [L1]: BAKING, ...files });
   try {
@@ -40,7 +40,7 @@ test("a capture filed in baking/bread updates bread.md and leaves baking.md alon
 });
 
 test("a capture filed in a folder that has lost its hub creates none", async () => {
-  await file("baking/bread", BREAD, (root) => { rmSync(path.join(root, L2)); }, (root) => {
+  await file("baking/bread/loaf", BREAD, (root) => { rmSync(path.join(root, L2)); }, (root) => {
     assert.ok(existsSync(path.join(root, "30-resources/baking/bread/reading-ledgers.md")));
     assert.equal(existsSync(path.join(root, L2)), false);
     assert.equal(read(root, L1), BAKING);

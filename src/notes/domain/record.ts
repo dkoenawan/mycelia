@@ -49,6 +49,8 @@ export interface ItemRecord {
   resource?: string;
   /** Every note this capture produced (one capture, one to five notes). */
   resources?: string[];
+  /** New subject pages filed with the notes (#117). */
+  pages?: string[];
   /** Side asks raised while ingesting: an overlap addition or a branch proposal. */
   asksRaised?: string[];
   /** Model calls per stage (plan, search, place, fold, draft, review). */

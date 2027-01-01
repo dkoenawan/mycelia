@@ -2,13 +2,14 @@
 // run over the captures. Everything that changes notes goes through the engine's own
 // lock, journal, check and undo.
 import path from "node:path";
-import { acquireLock, buildNames, Journal, moveNoClobber, scanAsks } from "../../notes/adapters.ts";
-import { ARCHIVE_CAPTURE_DIR, EXIT, LockHeld, ProviderUnavailable, STATE_DIR, type AgentProvider } from "../../notes/index.ts";
+import { acquireLock, buildNames, Journal, moveNoClobber, scanAsks, vaultFiles } from "../../notes/adapters.ts";
+import { ARCHIVE_CAPTURE_DIR, EXIT, LockHeld, ProviderUnavailable, reparent, STATE_DIR, type AgentProvider } from "../../notes/index.ts";
+import { newDraft } from "../application/draft.ts";
 import { isHeld } from "../application/item.ts";
 import type { FilingEngine } from "../application/ports.ts";
 import type { ItemOutcome } from "../application/process.ts";
 import type { CaptureRun } from "../application/run.ts";
-import type { Decision, DecisionResult } from "../domain/outcome.ts";
+import { staleDraft, type Decision, type DecisionResult, type ParentChange } from "../domain/outcome.ts";
 import { FsDraftStore } from "./drafts.ts";
 import { listCapture } from "./items.ts";
 import { idOf } from "./names.ts";
@@ -37,7 +38,7 @@ const slug = (rel: string): string => path.posix.basename(rel, ".md");
 
 function toResult(id: string, out: ItemOutcome): DecisionResult {
   switch (out.kind) {
-    case "ingested": return { id, result: "landed", notes: out.resources.map(slug), changed: [...(out.record.folds ?? []), ...(out.record.linked ?? [])].map(slug) };
+    case "ingested": return { id, result: "landed", notes: out.resources.map(slug), changed: [...(out.record.folds ?? []), ...(out.record.linked ?? [])].map(slug), ...(out.record.pages ? { pages: out.record.pages.map(slug) } : {}) };
     case "dropped": return { id, result: "dropped" };
     case "stale": return { id, result: "redraft", reason: out.reason };
     case "failed": return { id, result: "redraft", reason: out.record.reason ?? "it failed its final check" };
@@ -67,7 +68,7 @@ export class IngestEngine implements FilingEngine {
       const draft = await run.drafts.current(item);
       // The approval names one draft. Any other text was never seen by the operator.
       if (draft?.id === d.draft) results.push(toResult(d.id, await run.land(item, draft)));
-      else results.push({ id: d.id, result: "refused", reason: draft ? `that draft is out of date: the current one is ${draft.id}` : "it has no draft to approve now" });
+      else results.push({ id: d.id, result: "refused", reason: draft ? staleDraft(draft.id) : "it has no draft to approve now" });
     }
     return results;
   }
@@ -119,6 +120,29 @@ export class IngestEngine implements FilingEngine {
         vault.add(`${ARCHIVE_CAPTURE_DIR}/${stem}.md`);
       }
       return "ok";
+    } finally {
+      lock.release();
+    }
+  }
+
+  async setParent(c: ParentChange): Promise<{ ok: true; draft: string } | { ok: false; reason: string } | "busy"> {
+    const { root, now, log } = this.o;
+    const stateDir = path.join(root, STATE_DIR);
+    const lock = await this.patiently(() => acquireLock(stateDir, now(), log));
+    if (lock === "busy") return "busy";
+    try {
+      if (new Journal(root, stateDir).read() !== null) return "busy";
+      const drafts = new FsDraftStore(root);
+      const item = (await listCapture(root)).find((i) => idOf(i.name) === c.id);
+      const draft = item ? await drafts.current(item) : null;
+      // Read again under the lock: a run may have finished since it was looked up.
+      if (draft?.id !== c.draft) return { ok: false, reason: draft ? staleDraft(draft.id) : "it has no draft now" };
+      const files = vaultFiles(root);
+      const r = reparent(draft.composed, files.notes().notes, (rel) => files.read(rel), c.note, c.parent, draft.runDate);
+      if (!r.ok) return r;
+      const next = newDraft({ ...draft, composed: r.composed });
+      await drafts.save(next);
+      return { ok: true, draft: next.id };
     } finally {
       lock.release();
     }

@@ -42,10 +42,10 @@ async function only(root: string, name: string): Promise<Awaited<ReturnType<type
   return it;
 }
 
-/** Every `know check` finding but `no-parent`: a capture writes no parent before #117. */
+/** Every `know check` finding but the two an older vault has: its hubs have no parent, so no path reaches an area. */
 function problems(root: string): string[] {
   const vi = buildNames(root);
-  return checkIndex(readIndex(root), { resolves: (t) => vi.resolves(t) }).filter((f) => f.code !== "no-parent").map((f) => `${f.code}:${f.path}`);
+  return checkIndex(readIndex(root), { resolves: (t) => vi.resolves(t) }).filter((f) => f.code !== "no-parent" && f.code !== "no-area").map((f) => `${f.code}:${f.path}`);
 }
 
 const read = (root: string, rel: string): string => readFileSync(path.join(root, rel), "utf8");
@@ -377,7 +377,7 @@ test("a fold into a note of another type becomes its own note beside it (#73)", 
   const v = vault({ "00-inbox/capture/post.md": POST });
   try {
     const before = read(v.root, OWNER);
-    const ctx = await makeContext(v.root, staged({ topics: [{ title: "Hydrating a dough", kind: "how-to" }], places: [FOLD_PLACE] }));
+    const ctx = await makeContext(v.root, staged({ topics: [{ title: "Hydrating a dough", kind: "how-to" }], places: [{ ...FOLD_PLACE, parent: "baking" }] }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
     assert.equal(ctx.fake.requests.some((r) => r.stage === "fold"), false);
@@ -869,7 +869,7 @@ test("a capture lands beside a hub and notes whose parents go round in a loop (#
     const ctx = await makeContext(v.root, staged({ topics: [{ title: "Reading ledgers" }], places: [{ branch: "baking", targets: ["career"], neighbours: ["bread-crumb"] }] }));
     const out = await processItem(ctx, await only(v.root, "post.md"));
     assert.equal(out.kind, "ingested", out.kind === "failed" ? out.record.reason : "");
-    assert.doesNotMatch(read(v.root, "30-resources/baking/reading-ledgers.md"), /^parent:/m);
+    assert.match(read(v.root, "30-resources/baking/reading-ledgers.md"), /^parent: "\[\[baking\]\]"$/m);
     assert.match(read(v.root, hubRel), /\[\[reading-ledgers\]\]/);
   } finally { v.done(); }
 });

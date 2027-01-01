@@ -93,6 +93,8 @@ export interface NoteInput {
   slug: string;
   date: string;
   kind: Kind;
+  /** The broader note it sits inside, or none for a note that is filed without one. */
+  parent?: string | null;
   description: string;
   /** What the note covers (one line). */
   covers: string;
@@ -140,6 +142,7 @@ export function renderNote(n: NoteInput): string {
     ["updated", n.date],
     ["scope", scopeLine({ covers: one(n.covers), leavesOut: n.leavesOut.map((l) => ({ ...l, what: one(l.what) })) })],
   ];
+  if (n.parent) fmEntries.push(["parent", `[[${n.parent}]]`]);
   if (n.related.length > 0) fmEntries.push(["related", [...n.related]]);
   const aliases = n.aliases.map((a) => sanitize(a, n.urls, { singleLine: true })).filter((a) => a !== "");
   if (aliases.length > 0) fmEntries.push(["aliases", aliases]);

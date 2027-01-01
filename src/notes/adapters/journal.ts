@@ -3,7 +3,7 @@
 // Rollback is hash-guarded and idempotent, and refuses to touch anything if a
 // file matches neither its before nor its after state (the operator edited it).
 import { existsSync, readFileSync } from "node:fs";
-import { link, mkdir, open, readFile, rename, rm, unlink } from "node:fs/promises";
+import { link, mkdir, open, readFile, rename, rm, rmdir, unlink } from "node:fs/promises";
 import path from "node:path";
 import type { JournalPort } from "../application/ports.ts";
 import { RollbackConflict, sha256, type JournalFile, type JournalMeta, type JournalOp, type PlanOp, type Txn } from "../domain/change.ts";
@@ -104,7 +104,7 @@ export class Journal implements JournalPort {
     const planned = new Map<string, Buffer>();
     for (const p of plan) {
       if (p.op === "create") {
-        ops.push({ op: "create", path: p.path, sha: sha256(p.content) });
+        ops.push({ op: "create", path: p.path, sha: sha256(p.content), ...(existsSync(path.dirname(this.abs(p.path))) ? {} : { newDir: true as const }) });
         planned.set(p.path, Buffer.from(p.content));
       } else if (p.op === "modify") {
         const before = planned.get(p.path) ?? await readFile(this.abs(p.path));
@@ -158,7 +158,10 @@ export class Journal implements JournalPort {
       if (cur === null) return { kind: "skip" };
       if (cur !== o.sha) return { kind: "conflict", file: o.path };
       state.set(o.path, null);
-      return { kind: "undo", run: async () => { await unlink(this.abs(o.path)); } };
+      return { kind: "undo", run: async () => {
+        await unlink(this.abs(o.path));
+        if (o.newDir) await rmdir(path.dirname(this.abs(o.path))).catch(() => undefined); // not empty: it stays
+      } };
     }
     if (o.op === "modify") {
       const cur = await hashOf(o.path);

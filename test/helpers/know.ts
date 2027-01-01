@@ -58,7 +58,7 @@ export async function know(root: string, cmd: string): Promise<{ code: number; l
   return { code, lines: d.stdout };
 }
 
-/** What `know check` reports, without the summary line and without "no parent yet": nothing writes a parent before #117. */
+/** What `know check` reports, without the summary line and without "no parent yet": the vaults of these tests are older ones, whose hubs have none. */
 export async function checkApartFromParents(root: string): Promise<string[]> {
   return (await know(root, "check")).lines.slice(0, -1).filter((l) => !l.includes(": no-parent: "));
 }

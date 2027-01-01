@@ -25,6 +25,10 @@ An unattended run can misread a capture, and a wrong note is harder to find late
 
 An approval names the exact draft the operator saw. Without that, "approve 2" could file text that changed after they read it. For the same reason, a draft is made again if the note it adds to has changed since.
 
+The draft also shows where each note goes, as a path down from its area. When that place is wrong but the text is right, [changing only the parent](../reference/capture.md#change-a-parent) keeps the text as it was reviewed. It still gives a new draft to approve, because the operator hasn't approved that path yet.
+
+A new subject page is part of the draft for the same reason. A folder is the operator's decision, and approving the draft is how they make it.
+
 The cost is a queue. Reviewing several at once, in one short list, keeps it small.
 
 ## Why one plugin

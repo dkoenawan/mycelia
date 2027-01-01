@@ -147,6 +147,19 @@ export class NoteTree {
     return top?.kind === "area" ? top : null;
   }
 
+  /** The first hub above `n`: on its path, or the one that lists the top of that path while it has no parent. */
+  hubAbove(n: KnowNote): KnowNote | null {
+    for (let at = n; ;) {
+      const up = this.parentOf(at);
+      if (up === null) {
+        const dir = this.listDir(at);
+        return dir === null ? null : (this.byName.get(path.posix.basename(dir).toLowerCase()) ?? []).find((x) => x.path === pagePath(dir)) ?? null;
+      }
+      if (isHub(up)) return up;
+      at = up;
+    }
+  }
+
   /** The folder `n` belongs in, as folders under `30-resources/`. Null without a usable parent. */
   folderOf(n: KnowNote): string[] | null {
     return this.folders.get(n.path) ?? null;
@@ -187,7 +200,35 @@ export class NoteTree {
   }
 }
 
-const pathIn = (folders: readonly string[], n: KnowNote): string => `${branchDir(folders)}/${n.slug}.md`;
+/** A note that isn't written yet. `hub`: a subject's new page, whose parent is an area. */
+export interface NewNote { slug: string; parent: string | null; hub?: boolean; /** For the list of its hub. */ description?: string }
+
+/**
+ * The new notes as the tree sees them, in the order given, each in the folder its parent gives. A parent
+ * may be another new note. One whose parent can't be used gets no folder, and NoteTree says why.
+ */
+export function addNotes(notes: readonly KnowNote[], added: readonly NewNote[]): KnowNote[] {
+  const lower = (s: string): string => s.toLowerCase();
+  const done = new Map<NewNote, KnowNote>();
+  const find = (name: string): KnowNote | undefined => [...done.values(), ...notes].find((n) => lower(n.slug) === lower(name));
+  const make = (a: NewNote, folders: string[]): KnowNote => ({
+    path: pathIn(folders, a), slug: a.slug, kind: "resource", folders, text: "", fmError: null, body: "",
+    fm: { name: a.slug, type: a.hub ? "hub" : "resource", ...(a.parent === null ? {} : { parent: `[[${a.parent}]]` }), ...(a.description === undefined ? {} : { description: a.description }) },
+  });
+  let left = [...added];
+  for (;;) {
+    const next = left.find((a) => a.parent === null || !left.some((b) => lower(b.slug) === lower(a.parent ?? "")));
+    if (next === undefined) break;
+    const parent = next.parent === null ? undefined : find(next.parent);
+    const place = parent === undefined ? null : placeUnder(make(next, []), parent);
+    done.set(next, make(next, place !== null && "folders" in place ? place.folders : []));
+    left = left.filter((a) => a !== next);
+  }
+  // What is left goes round in a loop.
+  return added.map((a) => done.get(a) ?? make(a, []));
+}
+
+const pathIn = (folders: readonly string[], n: Pick<KnowNote, "slug">): string => `${branchDir(folders)}/${n.slug}.md`;
 
 export type Placed =
   /** `notes` is every note after the change, and `moves` the files that change folder: the note's own first. */

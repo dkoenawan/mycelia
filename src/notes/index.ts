@@ -19,7 +19,10 @@ export { countWords, extractUrls, isThin, keptUrls } from "./domain/source-text.
 export { askVault } from "./application/ask.ts";
 export { itemLink, itemStem, planAsk, planResolvedAsks, renderAsk, renderSideAsk, type AskDetails } from "./application/asks.ts";
 export { checkHold, checkIngest } from "./application/check-written.ts";
-export { composeNotes, gate, type Composed, type PlannedNote, type Source } from "./application/compose.ts";
+export { composeNotes, gate, type Composed, type Source } from "./application/compose.ts";
+export { layOut, type NewPage, parentProblem, pathNames } from "./application/place.ts";
+export type { FiledNote, PlannedNote, PlannedPage } from "./application/planned.ts";
+export { reparent } from "./application/reparent.ts";
 export {
   AgentItemError, CantStart, LockHeld, NO_ACCESS, ProviderNotReady, ProviderUnavailable, readOrNull, type AgentProvider, type ResearchPort,
   type ResearchRequest, type SourcesResult, type Target, type TargetIndex, type WriteContext, type WriteSession,
@@ -27,4 +30,4 @@ export {
 export { buildPrompt, dataLine } from "./application/prompt.ts";
 export { KnowReader } from "./application/reader.ts";
 export { PARENTS_SCHEMA, parseRawOutput, PLAN_SCHEMA, validateParents, validatePlan, type ParentAnswer } from "./application/stages.ts";
-export { hubOps, RunAbort, transact, type HubBranch, type HubChange } from "./application/transact.ts";
+export { hubOps, RunAbort, transact, type HubChange } from "./application/transact.ts";

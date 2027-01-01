@@ -48,10 +48,10 @@ async function ingest(root: string, s: Script, research?: FakeResearch) {
 
 const read = (root: string, rel: string): string => readFileSync(path.join(root, rel), "utf8");
 const has = (root: string, rel: string): boolean => existsSync(path.join(root, rel));
-/** Every `know check` finding but `no-parent`: a capture writes no parent before #117. */
+/** Every `know check` finding but the two an older vault has: its hubs have no parent, so no path reaches an area. */
 function problems(root: string): string[] {
   const vi = buildNames(root);
-  return checkIndex(readIndex(root), { resolves: (t) => vi.resolves(t) }).filter((f) => f.code !== "no-parent").map((f) => `${f.code}:${f.path}`);
+  return checkIndex(readIndex(root), { resolves: (t) => vi.resolves(t) }).filter((f) => f.code !== "no-parent" && f.code !== "no-area").map((f) => `${f.code}:${f.path}`);
 }
 
 test("a new principle: one explanation beside the how-to, linked both ways, and the how-to is told to leave it the why", async () => {

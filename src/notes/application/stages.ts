@@ -8,6 +8,8 @@ import { KIND_SECTIONS, NOTE_KINDS, type Kind } from "../domain/model.ts";
 export const MAX_TOPICS = 5;
 /** First principles one capture's how-tos may rest on (#73). */
 export const MAX_PRINCIPLES = 2;
+/** New subject pages one capture may propose (#117). */
+export const MAX_PAGES = 3;
 export const MAX_REVISIONS = 2;
 /**
  * A guard on one section's length in the model's output, not a size rule: a note is as long as its
@@ -141,7 +143,7 @@ export const PLACE_SCHEMA = {
           addition: str(ADDITION_MAX, 0),
           widened_title: str(120, 0),
           widened_covers: str(300, 0),
-          branch: str(200, 0),
+          parent: str(200, 0),
           proposed_branch: str(120, 0),
           targets: strs(3, 200),
           neighbours: strs(5, 200),
@@ -156,9 +158,17 @@ export const PLACE_SCHEMA = {
         type: "object",
         properties: {
           principle: { type: "integer", minimum: 0, maximum: MAX_PRINCIPLES - 1 },
-          reason: str(300), owner: str(200, 0), addition: str(ADDITION_MAX, 0), branch: str(200, 0), proposed_branch: str(120, 0),
+          reason: str(300), owner: str(200, 0), addition: str(ADDITION_MAX, 0), parent: str(200, 0), proposed_branch: str(120, 0),
         },
         required: ["principle", "reason"],
+      },
+    },
+    pages: {
+      type: "array", maxItems: MAX_PAGES,
+      items: {
+        type: "object",
+        properties: { name: str(80), area: str(200), description: str(200), scope: str(300) },
+        required: ["name", "area", "description", "scope"],
       },
     },
     injection_suspected: { type: "boolean" },
@@ -179,9 +189,9 @@ export interface Placement {
   widenedTitle: string;
   /** widen: what the broader note covers. */
   widenedCovers: string;
-  /** standalone and widen: an existing branch ("subject" or "subject/topic"), or "" when none fits. */
-  branch: string;
-  /** No branch: a name for the branch the operator might create. */
+  /** The broader note as the model named it: a note, a new page, `topic N`, or "" when none fits. place.ts decides whether it can be used. */
+  parent: string;
+  /** No parent: a name for the branch the operator might create. */
   proposedBranch: string;
   /** Area and project slugs. */
   targets: string[];
@@ -198,12 +208,20 @@ export interface PrinciplePlacement {
   owner: string;
   /** What the capture adds to an existing explanation, or "". */
   addition: string;
-  branch: string;
+  parent: string;
   proposedBranch: string;
+}
+/** A subject page the model proposes because nothing under the area fits (#117). Not checked against the vault yet. */
+export interface ProposedPage {
+  name: string;
+  area: string;
+  description: string;
+  scope: string;
 }
 export interface Placed {
   placements: Placement[];
   principles: PrinciplePlacement[];
+  pages: ProposedPage[];
   injectionSuspected: boolean;
 }
 
@@ -215,8 +233,6 @@ export interface PlaceContext extends Nonces {
   fixedTargets: readonly string[];
   /** Existing resource note slugs (not hubs), canonical case. */
   resourceSlugs: readonly string[];
-  /** Branches that exist and have a hub: "subject" and "subject/topic". */
-  branches: readonly string[];
   /** How many principles the plan named, the explanation notes that can own one, and the open principle links. */
   principles?: number;
   explanationSlugs?: readonly string[];
@@ -404,7 +420,7 @@ export function validateParents(x: unknown, n: Nonces): Validation<ParentAnswer[
     if (!e || typeof e !== "object" || Array.isArray(e)) { r.bad(label, "must be an object"); continue; }
     const o = e as Record<string, unknown>;
     const read = (field: string, max: number, required: boolean): string => r.text(o, field, `${label}.${field}`, max, { required, singleLine: true });
-    answers.push({ note: read("note", 200, true), parent: read("parent", 200, false).replace(/^\[\[|\]\]$/g, ""), reason: read("reason", 300, false) });
+    answers.push({ note: read("note", 200, true), parent: bare(read("parent", 200, false)), reason: read("reason", 300, false) });
   }
   r.flag();
   return done(r, () => answers);
@@ -422,6 +438,9 @@ export function parseRawOutput(raw: string): unknown {
     return null;
   }
 }
+
+/** A note's name, with or without the brackets of a link. */
+const bare = (s: string): string => s.replace(/^\[\[|\]\]$/g, "");
 
 const collapse = (s: string): string => s.replace(/\s+/g, " ").trim();
 
@@ -592,7 +611,7 @@ export function validatePlace(x: unknown, c: PlaceContext): Validation<Placed> {
       const widenedCovers = sub.text(o, "widened_covers", `${label}.widened_covers`, 300, { required: false, singleLine: true });
       const owner = sub.text(o, "owner", `${label}.owner`, 200, { required: false, singleLine: true });
       const addition = sub.text(o, "addition", `${label}.addition`, ADDITION_MAX, { required: false, singleLine: false });
-      const branch = sub.text(o, "branch", `${label}.branch`, 200, { required: false, singleLine: true });
+      const parent = bare(sub.text(o, "parent", `${label}.parent`, 200, { required: false, singleLine: true }));
       const proposed = sub.text(o, "proposed_branch", `${label}.proposed_branch`, 120, { required: false, singleLine: true });
       const list = (f: string, max: number): string[] => {
         const v = o[f];
@@ -614,17 +633,11 @@ export function validatePlace(x: unknown, c: PlaceContext): Validation<Placed> {
         else ownerSlug = k;
         if (addition === "") r.bad(`${label}.addition`, "required when the topic is folded into its owner");
       }
-      let branchName = "";
-      if (decision !== "fold" && branch !== "") {
-        const k = c.branches.find((b) => b.toLowerCase() === branch.toLowerCase());
-        if (!k) r.bad(`${label}.branch`, `${JSON.stringify(branch)} is not an existing branch with a hub`);
-        else branchName = k;
-      }
       placements.push({
         topic: typeof topic === "number" ? topic : -1,
         decision: DECISIONS.includes(decision as Decision) ? (decision as Decision) : "standalone", reason,
         owner: ownerSlug, addition, widenedTitle: decision === "widen" ? widenedTitle : "", widenedCovers: decision === "widen" ? widenedCovers : "",
-        branch: branchName, proposedBranch: proposed, targets, neighbours,
+        parent, proposedBranch: proposed, targets, neighbours,
         fills: (c.openPrinciples ?? []).find((s) => s === o["fills"]) ?? "",
       });
       r.problems.push(...sub.problems);
@@ -633,13 +646,30 @@ export function validatePlace(x: unknown, c: PlaceContext): Validation<Placed> {
     if (seen.length !== c.topics || seen.some((t, i) => t !== i)) r.bad("placements", `must place every topic exactly once (0 to ${String(c.topics - 1)})`);
   }
   const principles = readPlacedPrinciples(r, c);
+  const pages = readPages(r);
   const inj = r.flag();
   const fixed = c.fixedTargets;
   return done(r, () => ({
-    principles,
+    principles, pages,
     placements: placements.sort((a, b) => a.topic - b.topic).map((p) => (fixed.length > 0 ? { ...p, targets: [...fixed] } : p)),
     injectionSuspected: inj,
   }));
+}
+
+/** The proposed pages, by shape only. */
+function readPages(r: Reader): ProposedPage[] {
+  const raw = r.o["pages"];
+  if (raw === undefined) return [];
+  if (!Array.isArray(raw)) { r.bad("pages", "must be a list"); return []; }
+  if (raw.length > MAX_PAGES) r.bad("pages", `more than ${String(MAX_PAGES)} items`);
+  const out: ProposedPage[] = [];
+  for (const [i, p] of (raw as unknown[]).slice(0, MAX_PAGES).entries()) {
+    const label = `pages[${String(i)}]`;
+    if (!p || typeof p !== "object" || Array.isArray(p)) { r.bad(label, "must be an object"); continue; }
+    const read = (field: string, max: number): string => r.text(p as Record<string, unknown>, field, `${label}.${field}`, max, { required: true, singleLine: true });
+    out.push({ name: bare(read("name", 80)), area: bare(read("area", 200)), description: read("description", 200), scope: read("scope", 300) });
+  }
+  return out;
 }
 
 /** One entry for every planned principle. What is missing or unknown is left blank, and code decides. */
@@ -654,11 +684,10 @@ function readPlacedPrinciples(r: Reader, c: PlaceContext): PrinciplePlacement[] 
     const reason = read("reason", 300);
     const owner = read("owner", 200).toLowerCase();
     const addition = read("addition", ADDITION_MAX, false);
-    const branch = read("branch", 200);
+    const parent = bare(read("parent", 200));
     const proposed = read("proposed_branch", 120);
     r.problems.push(...leaked(sub.problems));
-    const branchName = c.branches.find((b) => b.toLowerCase() === branch.toLowerCase()) ?? "";
-    return { principle, reason, owner: owners.find((s) => s.toLowerCase() === owner) ?? "", addition, branch: branchName, proposedBranch: proposed || (branchName ? "" : branch) };
+    return { principle, reason, owner: owners.find((s) => s.toLowerCase() === owner) ?? "", addition, parent, proposedBranch: proposed };
   });
 }
 

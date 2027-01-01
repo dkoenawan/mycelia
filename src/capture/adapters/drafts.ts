@@ -2,7 +2,7 @@
 import { mkdir, readFile, readdir, rm } from "node:fs/promises";
 import path from "node:path";
 import { atomicWrite } from "../../notes/adapters.ts";
-import type { Draft } from "../application/draft.ts";
+import { DRAFT_VERSION, type Draft } from "../application/draft.ts";
 import type { CaptureItem } from "../application/item.ts";
 import type { DraftStore } from "../application/ports.ts";
 
@@ -31,7 +31,7 @@ export class FsDraftStore implements DraftStore {
     }
     const d = JSON.parse(text) as Draft;
     // Another version's draft can't be trusted to land: the capture is drafted again.
-    return (d.version as number) === 1 ? d : null;
+    return (d.version as number) === DRAFT_VERSION ? d : null;
   }
 
   /** The draft of this capture as it is now, or null when there is none or the capture has changed since. */

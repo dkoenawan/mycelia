@@ -8,20 +8,23 @@
 import path from "node:path";
 import { checkIndex, similarity, typesDiffer, words } from "../domain/check.ts";
 import { archiveCopy, buildFold, FOLD_ARCHIVE_DIR } from "../domain/fold.ts";
-import { asKind, HUB_END, HUB_START, isTreeCode, KIND_SECTIONS, OVERLAP_THRESHOLD, principlesOf, type Kind, type KnowIndex, type KnowNote } from "../domain/model.ts";
+import { asKind, isTreeCode, KIND_SECTIONS, OVERLAP_THRESHOLD, principlesOf, type Kind, type KnowIndex, type KnowNote } from "../domain/model.ts";
 import type { VaultIndex } from "../domain/names.ts";
 import { noteFromText } from "../domain/note.ts";
-import { declarePrinciple, linkForm, linkNote, openPrinciples, relink } from "../domain/principles.ts";
+import { declarePrinciple, linkForm, openPrinciples } from "../domain/principles.ts";
 import type { ItemRecord, ResearchStats } from "../domain/record.ts";
-import { renderNote, resourceSlugBase, sanitize, type NoteInput } from "../domain/render.ts";
+import { resourceSlugBase, sanitize } from "../domain/render.ts";
+import { branchDir, NoteTree, pagePath, type NewNote } from "../domain/tree.ts";
 import { askVault, READ_LIMITS, renderAnswers, type CitedAnswer, type Question } from "./ask.ts";
 import type { AskDetails, SideAsk } from "./asks.ts";
+import { checkPlaced, explanationParent, layOut, namedParent, parentProblem, pathNames, usableHubs, type Layout, type NewPage } from "./place.ts";
+import { applyEdits, renderPages, renderPlanned, type LinkEdit, type LinkEnd, type NoteSource, type PlannedFold, type PlannedLink, type PlannedNote, type PlannedPage } from "./planned.ts";
 import { AgentItemError, NO_ACCESS, type AgentProvider, type ResearchedSource, type ResearchPort, type Stage, type VaultAccess, type VaultFiles } from "./ports.ts";
 import { buildPrompt, dataLine, type BuiltPrompt } from "./prompt.ts";
 import { SearchIndex } from "./search.ts";
 import {
   draftSchema, FOLD_SCHEMA, MAX_REVISIONS, MAX_TOPICS, parseRawOutput, PLACE_SCHEMA, PLAN_SCHEMA, REVIEW_SCHEMA, validateDraft, validateFold,
-  validatePlace, validatePlan, validateReview, type Draft, type Fold, type Nonces, type Placement, type Plan, type Principle, type PrinciplePlacement,
+  validatePlace, validatePlan, validateReview, type Draft, type Fold, type Nonces, type Placed, type Placement, type Plan, type Principle, type PrinciplePlacement,
   type Review, type Validation,
 } from "./stages.ts";
 
@@ -66,41 +69,8 @@ export interface ComposeInput {
   migrate?: { branch: string; reuseSlug: string; /** Notes this run replaces: left out of the index, so the new note isn't judged against its own earlier version. */ removed: readonly string[]; /** The area the note's path ends in: its page lists the subject, so the note isn't linked to it. */ ownArea?: string | undefined };
 }
 
-export interface PlannedNote {
-  rel: string;
-  slug: string;
-  branch: string;
-  text: string;
-  targets: string[];
-  /** True when the note deliberately has no branch (filed in the resources root, with a branch ask). */
-  unfiled: boolean;
-  /** The addresses its Sources list, when they aren't the capture's (a principle's research pages). */
-  urls?: string[];
-}
-
-/** An existing note that only gains or moves a link to a principle's explanation (#73). */
-export interface PlannedLink {
-  rel: string;
-  original: string;
-  text: string;
-}
-
-/** An existing note with a fragment folded in (#53), and the earlier version kept in 40-archive/. */
-export interface PlannedFold {
-  rel: string;
-  slug: string;
-  /** The note as it was, byte for byte. */
-  original: string;
-  /** The note as it will be. Additive: every original line survives. */
-  text: string;
-  archiveRel: string;
-  archiveText: string;
-  /** Open principle links code moved into `related:` (#73). */
-  moved?: string[];
-}
-
 export type Composed =
-  | { kind: "ready"; notes: PlannedNote[]; folds: PlannedFold[]; links: PlannedLink[]; asks: SideAsk[]; extra: Partial<ItemRecord>; urls: string[] }
+  | { kind: "ready"; notes: PlannedNote[]; pages: PlannedPage[]; folds: PlannedFold[]; links: PlannedLink[]; edits: LinkEdit[]; asks: SideAsk[]; extra: Partial<ItemRecord>; urls: string[] }
   | { kind: "hold"; details: AskDetails; extra: Partial<ItemRecord> }
   | { kind: "fail"; error: string; strike: boolean; extra: Partial<ItemRecord> };
 
@@ -151,18 +121,12 @@ function describeNote(n: KnowNote): string {
   return dataLine(`${n.slug} | ${branchOf(n)} | ${kindOf(n)} | ${fmLine(n, "description")} | scope: ${fmLine(n, "scope")}`, 800);
 }
 
-function branchList(index: KnowIndex): { name: string; description: string }[] {
-  const byPath = new Map(index.notes.map((n) => [n.path, n]));
-  const out: { name: string; description: string }[] = [];
-  for (const f of index.folders) {
-    if (f.depth > 2) continue;
-    const hub = byPath.get(`${f.path}/${path.posix.basename(f.path)}.md`);
-    // A branch needs a hub with its markers, so the ingester can list the new note in it.
-    if (!hub || hub.fm === null || !hub.text.includes(HUB_START) || !hub.text.includes(HUB_END)) continue;
-    out.push({ name: f.path.replace(/^30-resources\//, ""), description: dataLine(`${fmLine(hub, "description")} | scope: ${fmLine(hub, "scope")}`, 500) });
-  }
-  return out.sort((a, b) => (a.name < b.name ? -1 : 1));
-}
+const isHub = (n: KnowNote): boolean => n.fm?.["type"] === "hub";
+
+/** A note's place for the place step: its path, or its folder while it has no parent. */
+const whereOf = (tree: NoteTree, n: KnowNote): string => (tree.parentOf(n) === null ? branchOf(n) : pathNames(tree, n).join(" > "));
+
+const describePlaced = (tree: NoteTree, n: KnowNote): string => dataLine(`${n.slug} | ${whereOf(tree, n)} | ${kindOf(n)} | ${fmLine(n, "description")} | scope: ${fmLine(n, "scope")}`, 800);
 
 /** Fold numbers from `b` into `a`. */
 function addUsage(a: Record<string, number>, b: Record<string, number>): void {
@@ -249,7 +213,7 @@ async function readVault(i: ComposeInput, t: Tally, questions: readonly Question
 function topicQuestion(topic: Plan["topics"][number], n: number): Question {
   return {
     id: `topic-${String(n)}`,
-    text: `What do existing notes say about "${topic.title}" (covers: ${topic.covers})? Name the notes that own this topic or the topics next to it, with what each covers and leaves out, and the facts they hold that a new note on it must agree with.`,
+    text: `What do existing notes say about "${topic.title}" (covers: ${topic.covers})? Name the notes that own this topic, the closest broader note it would sit inside, or the topics next to it, with what each covers and leaves out, and the facts they hold that a new note on it must agree with.`,
   };
 }
 
@@ -264,6 +228,7 @@ function principleQuestion(p: Principle, n: number): Question {
 interface Shared {
   slug: string;
   covers: string;
+  /** Its folder, or "". */
   branch: string;
   /** False: no note yet, so its users keep an open link. */
   written: boolean;
@@ -291,6 +256,10 @@ interface SharedJob {
   urls: readonly string[];
   index: KnowIndex;
   reserved: string[];
+  /** The notes and pages planned so far, with this explanation under `parent` when a name is given. */
+  layout: (explanation?: NewNote) => Layout;
+  /** What a placement's `parent` stands for. */
+  parentOf: (ref: string) => string | null;
   reader: { known: string; cited: KnowNote[] };
 }
 
@@ -303,7 +272,7 @@ async function sharedExplanation(i: ComposeInput, t: Tally, j: SharedJob): Promi
     t.principles.push({ slug, outcome, reason: p.reason, ...(findings ? { findings } : {}) });
     i.log(`  principle ${slug}: ${outcome} (${oneLineOf(p.reason)})`);
   };
-  const placement = (branch: string): Placement => ({ topic: -1, decision: "standalone", reason: p.reason, owner: "", addition: "", widenedTitle: "", widenedCovers: "", branch, proposedBranch: p.proposedBranch, targets: [], neighbours: [], fills: "" });
+  const placement: Placement = { topic: -1, decision: "standalone", reason: p.reason, owner: "", addition: "", widenedTitle: "", widenedCovers: "", parent: p.parent, proposedBranch: p.proposedBranch, targets: [], neighbours: [], fills: "" };
 
   // Another principle or topic of this capture already claims the name: that is the same note.
   const wanted = p.owner || titled;
@@ -313,7 +282,7 @@ async function sharedExplanation(i: ComposeInput, t: Tally, j: SharedJob): Promi
     return null;
   }
   const planned = j.fresh.find((f) => f.slug === wanted && f.view.kind === "explanation");
-  if (planned) return { slug: planned.slug, covers: planned.view.covers, branch: planned.placement.branch, written: true, users: want.usedBy, rel: planned.rel };
+  if (planned) return { slug: planned.slug, covers: planned.view.covers, branch: planned.branch, written: true, users: want.usedBy, rel: planned.rel };
 
   const existing = j.explanations.find((n) => n.slug === wanted);
   if (existing) {
@@ -322,12 +291,11 @@ async function sharedExplanation(i: ComposeInput, t: Tally, j: SharedJob): Promi
     const folding = want.stated && addition !== "" && !j.toFold.some((f) => f.owner.slug === existing.slug);
     return {
       slug: existing.slug, covers: fmLine(existing, "scope") || want.covers, branch: existing.folders.join("/"), written: true, users: want.usedBy, rel: existing.path,
-      ...(folding ? { fold: { topic: -1, placement: placement(""), owner: existing, view, addition } } : {}),
+      ...(folding ? { fold: { topic: -1, placement, owner: existing, view, addition } } : {}),
     };
   }
 
   const users = j.fresh.filter((f) => want.usedBy.includes(f.topic));
-  const userBranch = users.find((f) => f.placement.branch !== "")?.placement.branch ?? j.open.get(p.owner || titled)?.find((u) => u.folders.length > 0)?.folders.join("/") ?? "";
   const slug = j.open.has(p.owner) ? p.owner : i.vault.uniqueStem(titled);
   const stillOpen: Shared = { slug, covers: want.covers, branch: "", written: false, users: want.usedBy };
   const own = await doResearch(i, t, { topics: [{ title: want.title, questions: want.questions }], openQuestions: [] });
@@ -336,13 +304,16 @@ async function sharedExplanation(i: ComposeInput, t: Tally, j: SharedJob): Promi
     return stillOpen;
   }
 
-  const branch = p.branch || userBranch;
-  const rel = branch ? `30-resources/${branch}/${slug}.md` : `30-resources/${slug}.md`;
+  // The closest page that fits, else the first hub above a note that rests on it. Never that note.
+  const resting = [...users.map((f) => j.layout().at(f.slug)), ...j.toFold.filter((f) => want.usedBy.includes(f.topic)).map((f) => f.owner), ...(j.open.get(slug) ?? [])];
+  const parent = explanationParent(j.layout(), (up) => j.layout({ slug, parent: up }), slug, j.parentOf(p.parent), resting);
+  const sits = placeOf(j.layout({ slug, parent }), slug);
+  const { rel, branch } = sits;
   i.vault.add(rel);
   j.reserved.push(rel);
   const pages = [...j.researched, ...own.filter((s) => !j.researched.some((r) => r.url === s.url))];
   const urls = [...new Set([...j.urls, ...pages.map((s) => s.url)])];
-  const f: Fresh = { topic: -1, placement: placement(branch), slug, rel, view, widenedFrom: "" };
+  const f: Fresh = { topic: -1, placement, slug, ...sits, view, widenedFrom: "" };
   let findings: string[];
   try {
     const out = await draftSet(i, t, [{ plan: j.plan, f, siblings: users, resources: j.resources, candidates: [], researched: pages, urls, index: j.index, ...j.reader, restsOn: [], principle: true }]);
@@ -350,7 +321,7 @@ async function sharedExplanation(i: ComposeInput, t: Tally, j: SharedJob): Promi
       record(slug, "written");
       return {
         slug, covers: want.covers, branch, written: true, users: want.usedBy, rel, note: { ...out.notes[0], urls },
-        ...(branch === "" ? { ask: { kind: "branch", note: slug, text: sanitize(p.proposedBranch, [], { singleLine: true }), archivedLinkTarget: i.archivedLinkTarget } } : {}),
+        ...(parent === null ? { ask: { kind: "branch", note: slug, text: sanitize(p.proposedBranch, [], { singleLine: true }), archivedLinkTarget: i.archivedLinkTarget } } : {}),
       };
     }
     findings = "hold" in out ? out.hold.findings ?? [] : [];
@@ -365,51 +336,32 @@ async function sharedExplanation(i: ComposeInput, t: Tally, j: SharedJob): Promi
 }
 
 interface LinkJob {
-  files: VaultFiles;
-  /** The new notes; their text is updated in place. */
-  notes: PlannedNote[];
-  folds: PlannedFold[];
+  notes: readonly PlannedNote[];
+  folds: readonly PlannedFold[];
   principles: readonly Shared[];
   fresh: readonly Fresh[];
   toFold: readonly FoldTarget[];
   open: ReadonlyMap<string, KnowNote[]>;
 }
 
-/** Both directions of every link to a principle. Returns the existing notes that change only by a link. */
-function linkPrinciples(j: LinkJob): PlannedLink[] {
-  const links = new Map<string, PlannedLink>();
-  const edit = (rel: string, change: (text: string) => string): void => {
-    const own = j.notes.find((n) => n.rel === rel) ?? j.folds.find((f) => f.rel === rel);
-    if (own) { own.text = change(own.text); return; }
-    const original = links.get(rel)?.original ?? j.files.read(rel);
-    const text = change(links.get(rel)?.text ?? original);
-    if (text !== original) links.set(rel, { rel, original, text });
-  };
+/** Both directions of every link to a principle, in the order they are written. */
+function principleLinks(j: LinkJob): LinkEdit[] {
+  const edits: LinkEdit[] = [];
   for (const p of j.principles) {
-    const users = [
-      ...j.fresh.filter((f) => p.users.includes(f.topic)).map((f) => ({ rel: f.rel, slug: f.slug, branch: f.placement.branch })),
+    const to: LinkEnd = { slug: p.slug, ...(p.written && p.rel && !j.notes.some((n) => n.slug === p.slug) ? { rel: p.rel } : {}) };
+    const users: LinkEnd[] = [
+      ...j.fresh.filter((f) => p.users.includes(f.topic)).map((f) => ({ slug: f.slug })),
       // A how-to folded into an existing note: that note rests on it, if the fold landed.
-      ...j.toFold.filter((f) => p.users.includes(f.topic) && j.folds.some((x) => x.rel === f.owner.path)).map((f) => ({ rel: f.owner.path, slug: f.owner.slug, branch: f.owner.folders.join("/") })),
+      ...j.toFold.filter((f) => p.users.includes(f.topic) && j.folds.some((x) => x.rel === f.owner.path)).map((f) => ({ rel: f.owner.path, slug: f.owner.slug })),
     ];
     for (const u of users) {
-      const form = p.written ? linkForm(u.branch, p.branch) : "link";
-      edit(u.rel, (text) => declarePrinciple(text, p.slug, form));
-      if (p.written && p.rel) edit(p.rel, (text) => linkNote(text, u.slug, form));
+      edits.push({ how: "declare", at: u, to });
+      if (p.written && p.rel) edits.push({ how: "link", at: to, to: u });
     }
   }
   // A new explanation that open links were waiting for lists the notes already resting on it.
-  for (const n of j.notes) {
-    for (const u of j.open.get(n.slug) ?? []) {
-      const form = linkForm(u.folders.join("/"), n.branch);
-      edit(n.rel, (text) => linkNote(text, u.slug, form));
-      if (form !== "related") continue;
-      edit(u.path, (text) => relink(text, n.slug));
-      // The additive check of a fold allows for this one move.
-      const fold = j.folds.find((f) => f.rel === u.path);
-      if (fold) (fold.moved ??= []).push(n.slug);
-    }
-  }
-  return [...links.values()];
+  for (const n of j.notes) for (const u of j.open.get(n.slug) ?? []) edits.push({ how: "answer", at: { slug: n.slug }, to: { rel: u.path, slug: u.slug } });
+  return edits;
 }
 
 function sourceBlocks(i: ComposeInput, wrap: BuiltPrompt["wrap"], extra: readonly ResearchedSource[]): string[] {
@@ -423,12 +375,30 @@ interface Fresh {
   topic: number;
   placement: Placement;
   slug: string;
+  /** Where it goes, from its parent. */
   rel: string;
+  branch: string;
+  parent: string | null;
+  path: string[];
+  /** The area its path starts at, or null. */
+  area: string | null;
   /** What this note covers: the planned topic, or the broader concept it was widened to. */
   view: Plan["topics"][number];
   /** The fragment's own title when the note was widened from it, else "". */
   widenedFrom: string;
 }
+
+type Place = Pick<Fresh, "rel" | "branch" | "parent" | "path" | "area">;
+
+/** Where a new note of the layout goes. One with no parent that can be used is unfiled. */
+function placeOf(layout: Layout, slug: string): Place {
+  const n = layout.at(slug);
+  const { tree } = layout;
+  return { rel: n.path, branch: n.folders.join("/"), parent: tree.parentOf(n)?.slug ?? null, path: pathNames(tree, n), area: tree.areaOf(n)?.slug ?? null };
+}
+
+/** An area's own path ends in it, so a note under it doesn't list it too. */
+const shownTargets = (named: readonly string[], area: string | null): string[] => named.filter((t) => t !== area);
 
 interface FoldTarget {
   topic: number;
@@ -470,9 +440,8 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
   const resources = index.notes.filter((n) => n.kind === "resource" && n.fm?.["type"] !== "hub");
   const search = new SearchIndex(resources);
   const candidates = plan.topics.map((topic) => search.rank(`${topic.title} ${topic.covers}`, NEIGHBOUR_LIMIT).map((h) => h.note));
-  const branches = branchList(index);
-  // Migration: the plan's branch is the only one, and it may not have a hub yet (apply creates it in the same transaction).
-  if (i.migrate && i.migrate.branch !== "" && !branches.some((b) => b.name === i.migrate?.branch)) branches.push({ name: i.migrate.branch, description: "(the branch these notes are migrating into)" });
+  const now = new NoteTree(index.notes);
+  const hubs = usableHubs(now, index.notes);
 
   const explanations = resources.filter((n) => n.fm?.["type"] === "resource" && (asKind(n.fm["kind"]) === "explanation" || n.fm["kind"] === "concept"));
   const explanationSearch = new SearchIndex(explanations);
@@ -481,55 +450,74 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
   // 4. Ask the vault, then place: fragment or thing. Place sees the reader's answers, not the vault.
   const questions = [...plan.topics.map(topicQuestion), ...plan.principles.map(principleQuestion)];
   const answers = await readVault(i, t, questions);
-  const placePrompt = buildPrompt("place", (w) => [
-    "Branches you may use (subject or subject/topic — hub description | scope):",
-    ...(branches.length > 0 ? branches.map((b) => `- ${dataLine(b.name, 120)} — ${b.description}`) : ["- (none: leave branch empty and propose one)"]), "",
+  const cites = (id: string): KnowNote[] => [...new Set((answers.find((x) => x.id === id)?.cites ?? []).map((c) => c.slug))]
+    .map((slug) => index.notes.find((n) => n.slug === slug && n.kind === "resource")).filter((n): n is KnowNote => n !== undefined);
+  const placePromptFor = (earlier: { answer: Placed; problems: string[] } | null): BuiltPrompt => buildPrompt("place", (w) => [
+    "Hubs you may use as a parent (name — path — description | scope):",
+    ...(hubs.length > 0 ? hubs.map((h) => `- ${dataLine(`${h.slug} — ${whereOf(now, h)} — ${fmLine(h, "description")} | scope: ${fmLine(h, "scope")}`, 700)}`) : ["- (none)"]), "",
     "Areas and projects (slug — kind — description):",
     ...i.targets.map((x) => `- ${dataLine(`${x.slug} — ${x.kind} — ${x.description || "(no description)"}`)}`), "",
     ...(i.fixedTargets.length > 0 ? [`Fixed targets: the capture links these, so use exactly these as "targets": ${i.fixedTargets.join(", ")}`, ""] : []),
-    "Topics, with the existing notes that look closest (slug | branch | type | description | scope):",
+    "Topics, with the existing notes that look closest or that the reader cited (name | path | type | description | scope):",
     ...plan.topics.flatMap((topic, n) => [
       `- topic ${String(n)} (${topic.kind}): ${dataLine(topic.title, 120)} — covers: ${dataLine(topic.covers, 300)}`,
-      ...(candidates[n] ?? []).map((c) => `    closest: ${describeNote(c)}`),
+      ...(candidates[n] ?? []).map((c) => `    closest: ${describePlaced(now, c)}`),
+      ...cites(`topic-${String(n)}`).filter((c) => !isHub(c) && !(candidates[n] ?? []).includes(c)).map((c) => `    cited: ${describePlaced(now, c)}`),
     ]), "",
     ...(plan.principles.length > 0 ? [
-      "Principles, with the existing explanation notes that look closest (slug | branch | type | description | scope):",
+      "Principles, with the existing explanation notes that look closest (name | path | type | description | scope):",
       ...plan.principles.flatMap((p, n) => [
         `- principle ${String(n)}: ${dataLine(p.title, 120)} — covers: ${dataLine(p.covers, 300)} — used by topic(s) ${p.usedBy.join(", ")}${p.stated ? "" : " — the capture says nothing about it"}`,
-        ...explanationSearch.rank(`${p.title} ${p.covers}`, NEIGHBOUR_LIMIT).map((h) => `    closest: ${describeNote(h.note)}`),
+        ...explanationSearch.rank(`${p.title} ${p.covers}`, NEIGHBOUR_LIMIT).map((h) => `    closest: ${describePlaced(now, h.note)}`),
       ]), "",
     ] : []),
     ...(open.size > 0 ? ["Open principle links: explanations other notes rest on that aren't written yet (slug — the notes that rest on it):", ...[...open].map(([slug, users]) => `- ${dataLine(slug, 120)} — ${users.map((u) => `${u.slug} (${branchOf(u)})`).join(", ")}`), ""] : []),
     "What the vault holds on each topic, from the reader (answers cite the notes they come from):",
     w("vault", "reader", renderAnswers(questions, answers)), "",
     ...sourceBlocks(i, w, researched),
+    ...(earlier ? ["", "Your previous answer and what is wrong with it. Answer again in full, with every point settled:", w("draft", "previous", JSON.stringify(earlier.answer, null, 2)), w("findings", "check", earlier.problems.map((x) => `- ${x}`).join("\n"))] : []),
   ]);
-  const placedRaw = await call(i, t, "place", placePrompt, PLACE_SCHEMA, (raw) => validatePlace(raw, {
-    ...nonceSet(placePrompt), topics: plan.topics.length, targetSlugs: i.targets.map((x) => x.slug), fixedTargets: i.fixedTargets,
-    resourceSlugs: resources.map((n) => n.slug), branches: branches.map((b) => b.name),
+  const askPlace = (p: BuiltPrompt): Promise<Placed> => call(i, t, "place", p, PLACE_SCHEMA, (raw) => validatePlace(raw, {
+    ...nonceSet(p), topics: plan.topics.length, targetSlugs: i.targets.map((x) => x.slug), fixedTargets: i.fixedTargets,
+    resourceSlugs: resources.map((n) => n.slug),
     principles: plan.principles.length, explanationSlugs: explanations.map((n) => n.slug), openPrinciples: [...open.keys()],
   }));
-  const placed = i.migrate ? { ...placedRaw, placements: placedRaw.placements.map((p) => (p.decision === "fold" ? p : { ...p, branch: i.migrate?.branch ?? "", proposedBranch: "", targets: p.targets.filter((x) => x !== i.migrate?.ownArea) })) } : placedRaw;
+  /** A note has one type, so a how-to is never folded into its explanation (#73): it gets its own note. */
+  const ownNotes = (a: Placed): Placed => ({ ...a, placements: a.placements.map((p) => {
+    const other = p.decision === "fold" ? resources.find((n) => n.slug === p.owner) : undefined;
+    const kind = asKind(other?.fm?.["kind"]);
+    if (!other || !kind || kind === plan.topics[p.topic]?.kind) return p;
+    i.log(`  place: ${other.slug} is ${kind}, not ${plan.topics[p.topic]?.kind ?? ""}: writing a separate note`);
+    return { ...p, decision: "standalone", reason: `${other.slug} is another type (${kind})`, owner: "", addition: "", neighbours: [...new Set([other.slug, ...p.neighbours])].slice(0, NEIGHBOUR_LIMIT) };
+  }) });
+  // The areas the capture names itself: a parent under one of them comes first.
+  const areas = i.fixedTargets.filter((s) => i.targets.some((x) => x.slug === s && x.kind === "area"));
+  let placed = ownNotes(await askPlace(placePromptFor(null)));
+  let pages: NewPage[] = [];
+  if (!i.migrate) {
+    const check = (): ReturnType<typeof checkPlaced> => checkPlaced(index.notes, placed, areas, (name) => i.vault.resolves(name));
+    let found = check();
+    if (found.wrong.length + found.better.length > 0) {
+      for (const x of [...found.wrong, ...found.better]) i.log(`  place: ${x}`);
+      placed = ownNotes(await askPlace(placePromptFor({ answer: placed, problems: [...found.wrong, ...found.better] })));
+      found = check();
+    }
+    if (found.wrong.length > 0) throw new Stop({ kind: "fail", error: `place: model output invalid: ${found.wrong.join("; ")}`, strike: true, extra: extraOf(t) });
+    pages = found.pages;
+  }
 
   const asks: SideAsk[] = [];
   const fresh: Fresh[] = [];
   const toFold: FoldTarget[] = [];
   const reserved: string[] = [];
   const release = (): void => { for (const r of reserved) i.vault.remove(r); };
+  // The pages come first, so no note of the capture takes one's name.
+  for (const p of pages) { const rel = pagePath(branchDir([p.slug])); i.vault.add(rel); reserved.push(rel); }
   try {
-    for (let p of placed.placements) {
+    for (const p of placed.placements) {
       const topic = plan.topics[p.topic];
       if (!topic) continue;
       t.scopes.push({ topic: topic.title, decision: p.decision, reason: p.reason });
-      const other = p.decision === "fold" ? resources.find((n) => n.slug === p.owner) : undefined;
-      const ownerKind = asKind(other?.fm?.["kind"]);
-      if (other && ownerKind && ownerKind !== topic.kind) {
-        // A note has one type, so a how-to is never folded into its explanation (#73): it gets its own note beside it.
-        const beside = branches.find((b) => b.name === other.folders.join("/"))?.name ?? "";
-        i.log(`  place: ${other.slug} is ${ownerKind}, not ${topic.kind}: writing a separate note`);
-        t.scopes[t.scopes.length - 1] = { topic: topic.title, decision: "standalone", reason: `${other.slug} is another type (${ownerKind})` };
-        p = { ...p, decision: "standalone", owner: "", addition: "", branch: i.migrate?.branch ?? beside, neighbours: [...new Set([other.slug, ...p.neighbours])].slice(0, NEIGHBOUR_LIMIT) };
-      }
       const restedOnBy = fromPrinciple.get(p.topic);
       if (p.decision === "fold" && restedOnBy) {
         // An existing explanation already owns it: the rebuilt how-to links that one.
@@ -558,10 +546,25 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
       // An open principle's name is kept for its explanation.
       const wanted = explains && open.has(p.fills) ? p.fills : !explains && open.has(titled) ? `${titled}-${view.kind}` : titled;
       const slug = reuse && i.migrate ? i.migrate.reuseSlug : i.vault.uniqueStem(wanted);
-      const rel = p.branch ? `30-resources/${p.branch}/${slug}.md` : `30-resources/${slug}.md`;
+      // Its name is taken now. Its folder follows from its parent, once every note of the capture has a name.
+      const branch = i.migrate?.branch ?? "";
+      const rel = `${branchDir(branch === "" ? [] : branch.split("/"))}/${slug}.md`;
       i.vault.add(rel);
       reserved.push(rel);
-      fresh.push({ topic: p.topic, placement: p, slug, rel, view, widenedFrom: widened ? topic.title : "" });
+      fresh.push({ topic: p.topic, placement: p, slug, rel, branch, parent: null, path: [slug], area: i.migrate?.ownArea ?? null, view, widenedFrom: widened ? topic.title : "" });
+    }
+    const parentOf = (ref: string): string | null => namedParent(ref, pages, (n) => fresh.find((f) => f.topic === n)?.slug ?? placed.placements.find((p) => p.topic === n)?.owner);
+    /** The new notes so far, explanations included. */
+    const added: NewNote[] = i.migrate ? [] : fresh.map((f) => ({ slug: f.slug, parent: parentOf(f.placement.parent) }));
+    const layout = (more?: NewNote): Layout => layOut(index.notes, pages, more ? [...added, more] : added);
+    const sits = layout();
+    if (!i.migrate) for (const f of fresh) {
+      const problem = parentProblem(sits.tree, sits.at(f.slug));
+      if (problem !== null) throw new Stop({ kind: "fail", error: `place: ${f.slug}: ${problem}`, strike: true, extra: extraOf(t) });
+      i.vault.remove(f.rel);
+      Object.assign(f, placeOf(sits, f.slug));
+      i.vault.add(f.rel);
+      reserved.push(f.rel);
     }
 
     const readerOn = (id: string): { known: string; cited: KnowNote[] } => {
@@ -569,7 +572,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
       const known = answers.find((x) => x.id === id);
       return {
         known: q && known ? renderAnswers([q], [known]) : "",
-        cited: [...new Set((known?.cites ?? []).map((c) => c.slug))].map((slug) => index.notes.find((n) => n.slug === slug && n.kind === "resource")).filter((n): n is KnowNote => n !== undefined),
+        cited: cites(id),
       };
     };
 
@@ -580,10 +583,10 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
     for (const p of placed.principles) {
       const want = plan.principles[p.principle];
       if (!want) continue;
-      const shared = await sharedExplanation(i, t, { plan, want, p, fresh, earlier: principles, toFold, resources, explanations, open, researched, urls, index, reserved, reader: readerOn(`principle-${String(p.principle)}`) });
+      const shared = await sharedExplanation(i, t, { plan, want, p, fresh, earlier: principles, toFold, resources, explanations, open, researched, urls, index, reserved, layout, parentOf, reader: readerOn(`principle-${String(p.principle)}`) });
       if (!shared) continue;
       principles.push(shared);
-      if (shared.note) principleNotes.push(shared.note);
+      if (shared.note) { principleNotes.push(shared.note); added.push({ slug: shared.note.slug, parent: shared.note.parent }); }
       if (shared.fold) toFold.push(shared.fold);
       if (shared.ask) asks.push(shared.ask);
     }
@@ -598,7 +601,7 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
     const notes = set.notes;
     const accepted = notes.map((n) => noteFromText(n.rel, n.text, "resource", n.branch ? n.branch.split("/") : []));
     for (const f of fresh) {
-      if (f.placement.branch === "" && !i.migrate) asks.push({ kind: "branch", note: f.slug, text: sanitize(f.placement.proposedBranch, [], { singleLine: true }), archivedLinkTarget: i.archivedLinkTarget });
+      if (f.parent === null && !i.migrate) asks.push({ kind: "branch", note: f.slug, text: sanitize(f.placement.proposedBranch, [], { singleLine: true }), archivedLinkTarget: i.archivedLinkTarget });
     }
 
     // 7. Fold: add to the owner, additively, or raise one ask.
@@ -619,8 +622,11 @@ async function run(i: ComposeInput, t: Tally): Promise<Composed> {
       const known = explanations.find((n) => n.slug === slug);
       rebuilt.text = declarePrinciple(rebuilt.text, slug, known ? linkForm(rebuilt.branch, known.folders.join("/")) : "link");
     }
-    const links = i.migrate ? [] : linkPrinciples({ files: i.files, notes: all, folds, principles, fresh, toFold, open });
-    return { kind: "ready", notes: all, folds, links, asks, extra: extraOf(t), urls };
+    const edits = i.migrate ? [] : principleLinks({ notes: all, folds, principles, fresh, toFold, open });
+    const links = applyEdits(edits, all, folds, (rel) => i.files.read(rel));
+    const written = renderPages(pages, all, index.notes, i.runDate);
+    for (const p of pages) if (!written.some((w) => w.slug === p.slug)) i.vault.remove(pagePath(branchDir([p.slug])));
+    return { kind: "ready", notes: all, pages: written, folds, links, edits, asks, extra: extraOf(t), urls };
   } catch (e) {
     release();
     throw e;
@@ -653,7 +659,7 @@ interface DraftJob {
 
 /**
  * The standard's gate in code: know check on the rendered note. No length floor: a short capture makes a short note (#73).
- * Its place in the tree doesn't count here: no draft names a parent yet (#117).
+ * Its place in the tree doesn't count here: place.ts checked its parent, which may be a note of the same capture that isn't in the index.
  */
 export function gate(rel: string, text: string, folders: string[], job: { index: KnowIndex; accepted: readonly KnowNote[]; vault: VaultIndex }): string[] {
   const cand = noteFromText(rel, text, "resource", folders);
@@ -671,6 +677,7 @@ interface Slot {
   /** The latest draft and its rendered text; null before the first. */
   draft: Draft | null;
   text: string;
+  source: NoteSource | null;
   /** Findings against the latest draft; empty once it passed. */
   findings: string[];
   passed: boolean;
@@ -688,7 +695,7 @@ interface Slot {
  * passes; MAX_REVISIONS rounds of revision apply to the set.
  */
 async function draftSet(i: ComposeInput, t: Tally, jobs: DraftJob[]): Promise<{ notes: PlannedNote[] } | { hold: AskDetails }> {
-  const slots: Slot[] = jobs.map((job) => ({ job, folders: job.f.placement.branch ? job.f.placement.branch.split("/") : [], draft: null, text: "", findings: [], passed: false, yielded: new Set(), revisedFor: [] }));
+  const slots: Slot[] = jobs.map((job) => ({ job, folders: job.f.branch ? job.f.branch.split("/") : [], draft: null, text: "", source: null, findings: [], passed: false, yielded: new Set(), revisedFor: [] }));
   for (let round = 0; round <= MAX_REVISIONS; round++) {
     const redrafted = slots.filter((s) => !s.passed);
     for (const s of redrafted) {
@@ -697,6 +704,7 @@ async function draftSet(i: ComposeInput, t: Tally, jobs: DraftJob[]): Promise<{ 
       const d = await draftOnce(i, t, s.job, prev);
       s.draft = d.draft;
       s.text = d.text;
+      s.source = d.source;
       s.findings = gate(s.job.f.rel, s.text, s.folders, { index: s.job.index, accepted: [], vault: i.vault });
     }
     for (const [a, b] of siblingOverlaps(slots)) {
@@ -715,7 +723,10 @@ async function draftSet(i: ComposeInput, t: Tally, jobs: DraftJob[]): Promise<{ 
       else s.findings = review.findings.map((x) => `${x.type}: ${x.detail}`);
     }
     if (slots.every((s) => s.passed)) {
-      return { notes: slots.map((s) => ({ rel: s.job.f.rel, slug: s.job.f.slug, branch: s.job.f.placement.branch, text: s.text, targets: s.job.f.placement.targets, unfiled: s.job.f.placement.branch === "" })) };
+      return { notes: slots.flatMap(({ job: { f }, text, source }) => (source === null ? [] : [{
+        rel: f.rel, slug: f.slug, branch: f.branch, text, targets: shownTargets(f.placement.targets, f.area), unfiled: f.branch === "",
+        parent: f.parent, path: f.path, named: f.placement.targets, source,
+      }])) };
     }
     for (const s of slots) {
       if (s.passed) continue;
@@ -761,15 +772,13 @@ function neighboursOf(j: DraftJob): KnowNote[] {
 }
 
 /** One draft (or revision) of one note, rendered as it would be written. */
-async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: Draft; findings: string[] } | null): Promise<{ draft: Draft; text: string }> {
+async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: Draft; findings: string[] } | null): Promise<{ draft: Draft; text: string; source: NoteSource }> {
   const { f } = j;
   const kind: Kind = f.view.kind;
-  const folders = f.placement.branch ? f.placement.branch.split("/") : [];
   const slugBranch = new Map<string, string>();
   for (const n of [...j.resources, ...j.cited]) slugBranch.set(n.slug, n.folders[0] ?? "");
-  for (const s of j.siblings) slugBranch.set(s.slug, s.placement.branch.split("/")[0] ?? "");
+  for (const s of j.siblings) slugBranch.set(s.slug, s.branch.split("/")[0] ?? "");
   for (const p of j.restsOn) slugBranch.set(p.slug, p.branch.split("/")[0] ?? "");
-  const l1 = folders[0] ?? "";
   const neighbours = neighboursOf(j);
   const cited = j.cited.filter((c) => !neighbours.some((n) => n.slug === c.slug));
   // The reader's citations are notes the draft has been told about, so it may name them too (#66 real-sample run).
@@ -780,7 +789,7 @@ async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: 
     ...(f.widenedFrom ? [`This topic was widened from the fragment ${JSON.stringify(dataLine(f.widenedFrom, 120))}: write the broader note, with the fragment as one part of it.`] : []),
     `Questions the note must answer: ${f.view.questions.map((q) => dataLine(q, 200)).join(" | ") || "(none listed)"}`,
     `Type: ${kind}. Required sections: ${KIND_SECTIONS[kind].required.join(", ")}. Leave these "" unless the sources fill them: ${KIND_SECTIONS[kind].order.filter((s) => !KIND_SECTIONS[kind].required.includes(s)).join(", ")}.`,
-    `Branch: ${f.placement.branch || "(none: this note will sit unfiled)"}`, "",
+    `Sits inside: ${f.parent === null ? (f.branch || "(nothing yet: this note will sit unfiled)") : dataLine(f.path.slice(0, -1).join(" > "), 400)}`, "",
     "Neighbouring notes (slug | branch | type | description | scope). Name one in leaves_out only to say it owns what this note leaves out:",
     ...(neighbours.length > 0 || cited.length > 0 ? [...neighbours, ...cited].map((n) => `- ${describeNote(n)}`) : ["- (none)"]),
     "Other notes made from this capture, written alongside this one (slug — type — covers). Each owns its own topic; leave it to them:",
@@ -793,19 +802,17 @@ async function draftOnce(i: ComposeInput, t: Tally, j: DraftJob, prev: { draft: 
   ]);
   const draft = await call(i, t, "draft", dp, draftSchema(kind), (raw) => validateDraft(raw, { ...nonceSet(dp), kind, linkable }));
 
-  // Links: same branch is a wikilink, anything else a `related` slug. Code decides.
-  const sameBranch = (slug: string): boolean => l1 !== "" && slugBranch.get(slug) === l1;
-  const leavesOut = draft.leavesOut.map((l) => ({ ...l, sameBranch: sameBranch(l.slug) }));
+  // Links: same branch is a wikilink, anything else a `related` slug. Code decides, in renderPlanned.
+  const subjectOf = (slug: string): string => slugBranch.get(slug) ?? "";
+  const l1 = f.branch.split("/")[0] ?? "";
+  const sameBranch = (slug: string): boolean => l1 !== "" && subjectOf(slug) === l1;
   // Search hits are only candidates the drafter may name; a note links what the placement, the capture or the draft chose.
-  const lk = new Set([...f.placement.neighbours, ...j.siblings.map((s) => s.slug), ...draft.leavesOut.map((l) => l.slug)]);
-  const links = [...lk].filter(sameBranch).sort();
-  const related = [...lk].filter((s) => !sameBranch(s)).sort().slice(0, 5);
-  const input: NoteInput = {
-    slug: f.slug, date: i.runDate, kind, description: draft.description, covers: draft.covers, leavesOut, aliases: draft.aliases,
-    sections: draft.sections, links, related, targets: f.placement.targets,
-    archivedLinkTarget: i.archivedLinkTarget, urls: j.urls,
+  const lk = [...new Set([...f.placement.neighbours, ...j.siblings.map((s) => s.slug), ...draft.leavesOut.map((l) => l.slug)])].sort();
+  const source: NoteSource = {
+    input: { slug: f.slug, date: i.runDate, kind, description: draft.description, covers: draft.covers, leavesOut: draft.leavesOut, aliases: draft.aliases, sections: draft.sections, archivedLinkTarget: i.archivedLinkTarget, urls: j.urls },
+    linked: [...lk.filter(sameBranch), ...lk.filter((s) => !sameBranch(s)).slice(0, 5)],
   };
-  return { draft, text: renderNote(input) };
+  return { draft, source, text: renderPlanned(source, { parent: f.parent, branch: f.branch, targets: shownTargets(f.placement.targets, f.area) }, subjectOf) };
 }
 
 /**

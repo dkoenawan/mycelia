@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import path from "node:path";
 import { vaultFiles } from "../../src/notes/adapters/vault-files.ts";
-import { hubOps, type HubChange, type PlannedNote, type PlanOp } from "../../src/notes/index.ts";
+import { hubOps, type HubChange, type FiledNote, type PlanOp } from "../../src/notes/index.ts";
 import { hub, resource } from "../helpers/know.ts";
 import { tempVault } from "../helpers/vault.ts";
 
@@ -15,7 +15,7 @@ const TODAY = "2026-12-03";
 const OLD_CHILDREN = "- [[stale]] — not a note any more";
 
 /** A planned note in `branch` ("" is unfiled). */
-function planned(branch: string, slug: string): PlannedNote {
+function planned(branch: string, slug: string): FiledNote {
   const rel = [R, ...(branch === "" ? [] : [branch]), `${slug}.md`].join("/");
   return { rel, slug, branch, text: resource(slug, { desc: `about ${slug}` }), targets: [], unfiled: branch === "" };
 }

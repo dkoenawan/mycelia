@@ -48,11 +48,12 @@ Chosen option: **one `parent` link in each note**, because it takes any depth an
 
 The exact rules are in the [note format](../reference/note-format.md#parent).
 
-It is built in three steps. The first ([#115](https://github.com/dkoenawan/mycelia/issues/115)) reads,
+It was built in three steps. The first ([#115](https://github.com/dkoenawan/mycelia/issues/115)) reads,
 checks and shows parents. The second ([#116](https://github.com/dkoenawan/mycelia/issues/116)) sets them on
-existing notes [through a plan](../how-to/migrate-resources.md#set-parents-on-existing-notes). Choosing one for each new note
-([#117](https://github.com/dkoenawan/mycelia/issues/117)) is not built yet. Until it is, a missing
-parent never stops a capture or a migration.
+existing notes [through a plan](../how-to/migrate-resources.md#set-parents-on-existing-notes). The third
+([#117](https://github.com/dkoenawan/mycelia/issues/117)) drafts each new note of a capture under a
+parent, and refuses to file one whose parent is wrong. A note that had no parent before never stops a
+capture or a migration.
 
 ## Consequences
 
