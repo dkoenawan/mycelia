@@ -38,7 +38,7 @@ test("each skill is named after its folder, says when to use it, and first check
 test("every command and option a skill names exists", () => {
   let seen = 0;
   for (const s of skills) {
-    for (const [, group = "", command = "", rest = ""] of s.text.matchAll(/npx mycelia (\w+) (\w+)([^\n`]*)/g)) {
+    for (const [, group = "", command = "", rest = ""] of s.text.matchAll(/npx mycelia (\w+) ([\w-]+)([^\n`]*)/g)) {
       seen++;
       assert.ok(Object.hasOwn(GROUPS, group), `${s.name}: mycelia ${group}`);
       if (group !== "capture") continue;
