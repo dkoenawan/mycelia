@@ -92,7 +92,7 @@ Today each area on the operator's list gets a note, which links to its captured 
 
 ## Resources
 
-A first information architecture is live ([D11](08-decisions.md)). A note can name the broader note it sits inside, up to an area ([D27](08-decisions.md)). A plan sets it on old notes. Setting it on new ones ([#117](https://github.com/dkoenawan/mycelia/issues/117)) is planned. Whether it is right is open ([issues](09-raid.md#issues)).
+A first information architecture is live ([D11](08-decisions.md)). A note names the broader note it sits inside, up to an area ([D27](08-decisions.md)). A draft sets it on new notes, and a plan on old ones. Whether it is right is open ([issues](09-raid.md#issues)).
 
 ### F1. Capture something as notes
 
@@ -112,6 +112,8 @@ A first information architecture is live ([D11](08-decisions.md)). A note can na
 | **F1.5** | Leave what it cannot decide as an ask in the inbox, and go on | T4 |
 | **F1.6** | File nothing until the operator approves that exact draft. They can also change or drop it ([D22](08-decisions.md)) | T4, T19 |
 | **F1.7** | Keep the operator's own words apart from what research found | T9 |
+| **F1.8** | Put each new note under the closest broader one, show its path in the draft, and let the operator change that without drafting again | T5, T6, T9, T19 |
+| **F1.9** | Add a page for a new subject when nothing under the area fits, approved with the draft | T5, T6 |
 
 **Also meets:** N1 to N6. **Patterns:** P1 to P5. Details: [how capture works](../capture.md) and [the ingest pipeline](../../reference/ingest-pipeline.md).
 

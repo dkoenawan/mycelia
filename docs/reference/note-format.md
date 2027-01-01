@@ -38,7 +38,8 @@ carries is defined in [CLAUDE.md](../../CLAUDE.md); this page adds what resource
 - Folders are storage. A note's place among other notes is its [parent](#parent).
 - Folders go no deeper than L2. Deeper is a `depth` problem.
 - A note directly in `30-resources/` is unfiled: it is kept and reported until it has a
-  branch. Creating an L1 or L2 folder is the operator's decision.
+  branch. Creating an L1 or L2 folder is the operator's decision: through a plan, or by approving a
+  draft that adds [a new subject page](capture.md#new-subject-pages).
 - **Links.** Use `[[wikilinks]]` inside one L1 branch. Between branches use `related:`, so
   branches don't touch in the graph. A wikilink from one L1 into another is a
   `cross-branch` problem. Links to areas and projects are fine anywhere.
@@ -71,9 +72,9 @@ The parent decides the folder:
 
 An area note links the subjects in it, not every note below them.
 
-**Existing notes and hubs get a parent through [a plan](../how-to/migrate-resources.md#set-parents-on-existing-notes).** A new
-note doesn't get one yet ([#117](https://github.com/dkoenawan/mycelia/issues/117)), so a note without one is reported but
-never stops a capture or a migration.
+**A capture's draft names the parent of each new note**, and [the operator can change it](capture.md#change-a-parent).
+**Existing notes and hubs get one through [a plan](../how-to/migrate-resources.md#set-parents-on-existing-notes).** Until
+then they are reported, but they never stop a capture or a migration.
 
 ## Atomic notes
 

@@ -18,11 +18,11 @@ code before it is used (`src/notes/application/stages.ts`). The orchestration is
 | 2 | **Research** (thin only, **off by default**) | code, with a **search** call that has only web search | screened questions, nothing else | Page URLs; the guarded fetcher reads them |
 | 3 | **Overlap** | code | the vault index | For each topic, the closest existing notes (the `know find` ranking) |
 | 3b | **Read** | model, only the know reader's tools, its own context | the vault, one question per topic | A cited answer of at most 1,200 characters per topic: what the vault says, and which notes own the topic and its neighbours ([know-reader](know-reader.md)) |
-| 4 | **Place** | model, **no tools** | the reader's answers, the branch list, the closest notes | Per topic: **standalone, fold or widen** with a one-line reason, an existing branch (or none), up to three areas or projects, up to five neighbouring notes |
+| 4 | **Place** | model, **no tools** | the reader's answers, the hubs and their paths, the closest notes | Per topic: **standalone, fold or widen** with a one-line reason, a [parent](#placement) (or none), any new subject page, up to three areas or projects, up to five neighbouring notes |
 | 4b | **Principles** | code, research, draft, review | per principle the how-tos rest on | Explanation reused, written, or left as an open link ([below](#shared-principles)) |
-| 5a | **Draft** (standalone, widen) | model, **no tools** | the capture, the reader's answer on its topic, the neighbours' and siblings' scopes, the branch, research pages | A note of its type: description, scope, that type's sections only, aliases |
+| 5a | **Draft** (standalone, widen) | model, **no tools** | the capture, the reader's answer on its topic, the neighbours' and siblings' scopes, the path above it, research pages | A note of its type: description, scope, that type's sections only, aliases |
 | 5b | **Fold** (fold) | model, **no tools** | the owner note whole (read by code), the capture, research pages | The owner's whole body with the new lines added, contradictions, a scope and `related` |
-| 6 | **Gate** | code | the rendered note, or the folded note | `know check`, which holds each note to its type's sections (for a fold, only what it adds); the additive check for folds. No length floor. A missing parent doesn't count ([#117](https://github.com/dkoenawan/mycelia/issues/117)) |
+| 6 | **Gate** | code | the rendered note, or the folded note | `know check`, which holds each note to its type's sections (for a fold, only what it adds); the additive check for folds. No length floor. Parents are checked at step 4 and again when the draft is filed |
 | 7 | **Review** | model, **no tools**, a separate call | the source, the draft or the added lines, neighbours' scopes | Findings against the standard: unsupported claims, missing content, mixed types, reliance on the source, overlap, contradiction, scope |
 | 8 | **Revise** | model | the draft and its findings | A new full draft or body. At most twice |
 
@@ -112,21 +112,40 @@ principle the old note explains becomes its own explanation note.
 - **Thin, with no research pages** (the default). The note is written from the capture alone and
   is short. The capture is **held** (`ingest_reason: thin`, listing the plan's questions) only
   when even that note fails review after two revisions.
-- **Placement.** The model picks an existing L1 or L2 branch that has a hub with its markers;
-  code validates it. It never creates a folder. Nothing suitable: the note is filed unfiled in
-  `30-resources/` and one ask proposes a branch (`00-inbox/<date>-ask-branch-<slug>.md`).
+- **Placement.** The model names a parent, and code works out the folder ([below](#placement)).
 - **Links.** Code decides. A neighbour in the same L1 branch is a wikilink (in `## Related` and
   in `scope:`); one in another branch, or any neighbour of an unfiled note, is a plain slug in
   `related:`. Model text can't add a live wikilink, heading or URL (the sanitiser).
-- **Areas and projects** are linked as before, but a capture with none is still written when it
-  has a place in the resource tree.
+- **Areas and projects** are linked both ways, apart from the area the note's own path starts at.
+  A capture that names none is still written.
 - **Traceable.** `## Sources` lists the capture and any research pages the note was written
   from.
-- **Hubs.** `know hubs` runs for the touched branch in the same transaction: only the generated
-  list between the markers changes.
+- **Hubs.** `know hubs` runs for the touched folder in the same transaction: only the generated
+  list between the markers changes. A new subject page is written with its list.
 - **Types.** The plan step picks each note's `kind`. The draft schema holds only that type's
   sections, so another type's section can't be written
   ([note-format.md](note-format.md#types-and-their-sections)).
+
+## Placement
+
+The model names one parent for each new note: a hub or note that exists, another topic of the same
+capture, or a new subject page under an area. Code resolves those names, checks them with the tree
+(`src/notes/application/place.ts`, `src/notes/domain/tree.ts`) and derives the folder and the path.
+It never guesses a parent.
+
+| The answer | What code does |
+|---|---|
+| A parent that doesn't exist, isn't allowed, or makes a loop. A page with a taken name, or not under an area | Asks once more with the problems listed. Still wrong: the capture fails, and counts as a failed try |
+| A parent under another area than the capture names, or none although it names one | Asks once more. Then keeps the answer, for the operator to see |
+| No parent, with no area named | Files the note in `30-resources/` with one ask (`00-inbox/<date>-ask-branch-<slug>.md`) |
+| A new page that no note sits under | Leaves it out |
+
+- A parent must be in a folder at most two levels deep, and a hub needs the markers of its list.
+- A [shared explanation](#shared-principles) goes under the page the model names, otherwise under the
+  first hub above the how-to. Never under the how-to. With no such hub it is unfiled, with an ask.
+- A note that a capture is folded into keeps its parent.
+- The draft keeps each note's parent, its path as shown, and what it says apart from its place. So
+  [another parent](capture.md#change-a-parent) is worked out without the model (`src/notes/application/reparent.ts`).
 
 ## The pause for review
 
@@ -135,19 +154,20 @@ The pipeline stops with every change of one capture worked out and checked, and 
 day's note, the list of drafts in `00-inbox/` and, when a capture is held, its ask. When the operator approves that draft, it is filed as one transaction:
 
 - The draft holds the new notes and the new text of any note it folds into, with what that
-  note said when it was drafted. If the capture or such a note changed, a new note's name is taken, or
-  a folder, area or project is gone, the draft is removed, the ledger records `stale`, and the next run drafts the capture again.
+  note said when it was drafted. If the capture or such a note changed, a new note's name is taken, a new note's path
+  is no longer the one shown, or a folder, area or project is gone, the draft is removed, the ledger records `stale`, and the next run drafts the capture again.
 - Hubs, back-links and side asks are worked out when the draft is filed, so filing one draft doesn't
   make the others out of date.
 - A dropped capture goes to the archive and the ledger records `dropped`.
 
 ## One transaction
 
-When a draft is filed, all notes of one capture, their hubs, the area and project back-links, any side asks and the
+When a draft is filed, all notes of one capture, any new subject page with its folder, their hubs, the area and project back-links, any side asks and the
 archive move are one journalled transaction. The post-apply check runs `know check` over the
 vault and fails the item on any problem in a path it wrote (the expected `unfiled` finding of a
-deliberately unfiled note is allowed, and so is anything about [parents](note-format.md#parent), which a capture doesn't write yet), then re-checks sources, links, exact back-link diffs and
-the write set. Any failure rolls every file back together.
+deliberately unfiled note is allowed). It also fails on any new `parent`, `folder` or `no-parent` problem, apart from
+`no-parent` on an unfiled note with an ask. `no-area`, and problems the notes had before, never fail it. It then re-checks sources, links, exact back-link diffs and
+the write set. Any failure rolls every file back together, and takes a new folder away again.
 
 ## Containment (ADR-0006, kept)
 
@@ -167,7 +187,7 @@ call whose init message offers any other tool or MCP server.
   20 / 15 min, review 3 / 10 min (`STAGE_LIMITS`).
 - A capture's ledger records carry, on `drafted`, what drafting took, and on `ingested`, what was
   filed: `usage` summed over every call, search calls included
-  (tokens, cost, `calls`), `stageCalls`, `resources` (every note), `asksRaised`, `scopes` (the
+  (tokens, cost, `calls`), `stageCalls`, `resources` (every note), `pages` (new subject pages), `asksRaised`, `scopes` (the
   decision and reason per topic), `folds` and `foldArchives`, and `research`: `searches`, `pages`,
   `pagesFailed`, `queriesDropped` with `droppedReasons`, `rounds` (always 1) and `timedOut`.
 
