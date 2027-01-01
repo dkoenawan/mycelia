@@ -39,6 +39,9 @@ export interface Place {
   addition?: string;
   widened_title?: string;
   widened_covers?: string;
+  /** The broader note, as the model names it. */
+  parent?: string;
+  /** The folder of a hub, as a short way to name that hub as the parent. */
   branch?: string;
   proposed_branch?: string;
   targets?: string[];
@@ -51,7 +54,9 @@ export interface Script {
   thin?: boolean;
   /** First principles the plan names, and where place puts each (by index). */
   principles?: { title: string; stated?: boolean; used_by?: number[] }[];
-  principlePlaces?: { owner?: string; addition?: string; branch?: string }[];
+  principlePlaces?: { owner?: string; addition?: string; parent?: string; branch?: string }[];
+  /** New subject pages the place step proposes. */
+  pages?: { name: string; area: string; description?: string; scope?: string }[];
   /** One per topic, by index. */
   places?: Place[];
   /** Per topic title and draft attempt (0 is the first draft). */
@@ -68,6 +73,11 @@ export interface Script {
   usage?: Record<string, number>;
   /** Replace a stage's answer entirely. */
   raw?: Partial<Record<Stage, (req: AgentRequest) => unknown>>;
+}
+
+/** `branch: "baking/bread"` is the parent `bread`, the hub of that folder. */
+function underHub<T extends { parent?: string; branch?: string }>({ branch, ...rest }: T): Omit<T, "branch"> & { parent: string } {
+  return { ...rest, parent: rest.parent ?? branch?.split("/").pop() ?? "" };
 }
 
 /** The body of a whole note (everything after the frontmatter). */
@@ -109,8 +119,9 @@ export function staged(script: Script = {}): FakeResponder {
       case "place":
         return structured({
           canary,
-          principles: (script.principles ?? []).map((_, i) => ({ principle: i, reason: "the steps rest on it", owner: "", addition: "", branch: "", ...(script.principlePlaces?.[i] ?? {}) })),
-          placements: [...req.userPrompt.matchAll(/^- topic \d+ /gm)].map((_, i) => ({ topic: i, decision: "standalone", reason: "complete and specific in itself", branch: "", targets: ["career"], neighbours: [], ...(script.places?.[i] ?? {}) })),
+          principles: (script.principles ?? []).map((_, i) => ({ principle: i, reason: "the steps rest on it", owner: "", addition: "", ...underHub(script.principlePlaces?.[i] ?? {}) })),
+          ...(script.pages ? { pages: script.pages.map((p) => ({ description: `About ${p.name.toLowerCase()}.`, scope: `Covers ${p.name.toLowerCase()}. Leaves out cooking.`, ...p })) } : {}),
+          placements: [...req.userPrompt.matchAll(/^- topic \d+ /gm)].map((_, i) => ({ topic: i, decision: "standalone", reason: "complete and specific in itself", targets: ["career"], neighbours: [], ...underHub(script.places?.[i] ?? {}) })),
         });
       case "fold": {
         const note = /source="note" name="[^"]*">>>\n([\s\S]*?)\n<<<END-UNTRUSTED/.exec(req.userPrompt)?.[1] ?? "";

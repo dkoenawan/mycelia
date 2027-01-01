@@ -2,7 +2,10 @@
 
 /** One thing a draft would do to the notes, with the exact text to review. */
 export type DraftChange =
-  | { kind: "new"; slug: string; description: string; folder: string; links: string[]; text: string }
+  /** `path` runs from the broadest note down to its own name. `parent` is null when it has none yet. */
+  | { kind: "new"; slug: string; description: string; folder: string; path: string[]; parent: string | null; links: string[]; text: string }
+  /** A new page for a subject, with its folder, under an area (#117). Approving the draft approves it. */
+  | { kind: "page"; slug: string; description: string; scope: string; folder: string; path: string[]; text: string }
   /** Lines added to a note that exists. Its own lines stay as they are. */
   | { kind: "addition"; slug: string; folder: string; added: string[] }
   /** An existing note that only gains a link. */
@@ -24,7 +27,8 @@ export type CaptureState =
   | { state: "waiting"; lastFailure?: string }
   /** `decided` when a decision is recorded and lands with the next run. */
   | { state: "ready"; draft: DraftView; decided?: "approve" | "drop" }
-  | { state: "landed"; notes: string[]; changed: string[] }
+  /** `pages`: new subject pages, when there are any. */
+  | { state: "landed"; notes: string[]; changed: string[]; pages?: string[] }
   | { state: "dropped"; reason: string }
   | { state: "stuck"; reason: string; findings: string[]; ask: string };
 
@@ -48,7 +52,7 @@ export function holdCause(reason: string): string {
 export type Decision = { id: string; action: "approve"; draft: string } | { id: string; action: "drop"; reason: string };
 
 export type DecisionResult = { id: string } & (
-  | { result: "landed"; notes: string[]; changed: string[] }
+  | { result: "landed"; notes: string[]; changed: string[]; pages?: string[] }
   | { result: "dropped" }
   /** A drafting run is busy: the decision is recorded and lands during it or with the next one. */
   | { result: "recorded" }
@@ -57,3 +61,14 @@ export type DecisionResult = { id: string } & (
   /** Nothing changed. */
   | { result: "refused"; reason: string }
 );
+
+export const staleDraft = (current: string): string => `that draft is out of date: the current one is ${current}`;
+
+/** Another parent for one note of a draft (#117). */
+export interface ParentChange {
+  id: string;
+  /** The draft it changes. Any other one is refused. */
+  draft: string;
+  note: string;
+  parent: string;
+}

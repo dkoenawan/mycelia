@@ -243,7 +243,7 @@ export function renderSideAsk(o: { stem: string; date: string; ask: SideAsk }): 
     : [
       `[[${a.note}]] was written from [[${a.archivedLinkTarget}]], but no existing subject or topic folder fits it, so it sits unfiled in the resources root.`, "",
       `Proposed branch: ${a.text === "" ? "(none suggested)" : `\`${a.text.replace(/`/g, "'")}\``}`, "",
-      "To resolve it:", "", "- Create the folder and its hub, move the note into it, then delete this ask.", "- Or name another branch that fits.",
+      "To resolve it:", "", "- Create the folder and its hub, or pick a note that fits after all.", `- Then set \`parent: "[[its name]]"\` in [[${a.note}]], move the note into the same folder, and delete this ask.`,
     ];
   return `${fm}\n${lines.join("\n")}\n`;
 }

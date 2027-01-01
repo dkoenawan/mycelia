@@ -2,7 +2,7 @@
 // scheduled drafting run. Review is a rule here, not a courtesy of a channel:
 // only decide() can make a draft land, and only the exact draft it names.
 import { captureId, refusal, renderCapture, reviseCapture, sameCapture, targetSlug, textRefusal, type CaptureText, type NewCapture } from "../domain/capture.ts";
-import type { CaptureStatus, Decision, DecisionResult } from "../domain/outcome.ts";
+import { staleDraft, type CaptureStatus, type Decision, type DecisionResult, type ParentChange } from "../domain/outcome.ts";
 import type { CaptureDeps } from "./ports.ts";
 
 export type Refused = { ok: false; reason: string };
@@ -97,13 +97,29 @@ export async function decide(d: CaptureDeps, decisions: readonly Decision[]): Pr
   return [...new Set(decisions.map((x) => x.id))].flatMap((id) => results.get(id) ?? []);
 }
 
+/**
+ * Put a note of a draft under another parent (#117). No sentence changes and no model is called,
+ * but it is another draft: only the new ID can be approved.
+ */
+export async function setParent(d: CaptureDeps, c: ParentChange): Promise<{ ok: true; draft: string } | Refused> {
+  const reason = cannot({ id: c.id, action: "approve", draft: c.draft }, await d.outcomes.of(c.id));
+  if (reason !== null) return { ok: false, reason };
+  const r = await d.engine.setParent(c);
+  if (r === "busy") return { ok: false, reason: BUSY };
+  if (!r.ok) return r;
+  // A decision recorded for the earlier draft can't land any more.
+  await d.queue.remove(c.id);
+  await refreshWaiting(d);
+  return r;
+}
+
 function cannot(x: Decision, s: CaptureStatus | null): string | null {
   if (s === null) return "there is no such capture";
   if (s.state === "landed") return "it has already landed";
   if (s.state === "dropped") return "it was already dropped";
   if (x.action === "drop") return null;
   if (s.state !== "ready") return "it has no draft to approve";
-  return s.draft.id === x.draft ? null : `that draft is out of date: the current one is ${s.draft.id}`;
+  return s.draft.id === x.draft ? null : staleDraft(s.draft.id);
 }
 
 /** The scheduled run: apply decisions made while the engine was busy, then draft what is waiting. Returns the exit code. */

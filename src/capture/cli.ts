@@ -5,6 +5,7 @@
 //   mycelia capture status [<id>] [--json]
 //   mycelia capture revise <id> --title T [--link URL]… [--keep-link URL]… [--area SLUG] < text
 //   mycelia capture revise <id> --as-is
+//   mycelia capture set-parent <id>@<draft> --note <name> --parent <name>
 //   mycelia capture decide [--approve <id>@<draft>]… [--drop <id>]… [--reason R]
 //   mycelia capture draft [--preflight]        the scheduled job
 //
@@ -17,7 +18,7 @@ import { REPO_ROOT } from "../lib/paths.ts";
 import { gitIgnoreProbes } from "../notes/adapters.ts";
 import { CantStart, RunAbort } from "../notes/index.ts";
 import { CaptureFolderMissing } from "./application/item.ts";
-import { decide, draftWaiting, openCaptures, revise, save, status } from "./application/use-cases.ts";
+import { decide, draftWaiting, openCaptures, revise, save, setParent, status } from "./application/use-cases.ts";
 import { captureCore } from "./core.ts";
 import type { CaptureLink } from "./domain/capture.ts";
 import type { CaptureStatus, Decision, DecisionResult, DraftChange } from "./domain/outcome.ts";
@@ -31,6 +32,8 @@ export const USAGE = [
   "  revise <id> --title T [--link URL] [--keep-link URL] [--area SLUG]",
   "                                     replace the capture with the text on standard input and draft it again",
   "  revise <id> --as-is                draft it again without a change",
+  "  set-parent <id>@<draft> --note NAME --parent NAME",
+  "                                     put a new note of a draft under another note; gives a new draft to approve",
   "  decide [--approve <id>@<draft>] [--drop <id>] [--reason R]",
   "                                     land the exact drafts named, or drop captures; repeat for several",
   "  draft [--preflight]                write drafts for what is waiting (the scheduled job)",
@@ -69,7 +72,8 @@ function indent(text: string): string {
 
 function changeLines(c: DraftChange, full: boolean): string[] {
   switch (c.kind) {
-    case "new": return [`    new note ${c.slug} in ${c.folder || "no folder yet"}: ${c.description}`, ...(c.links.length > 0 ? [`      linked from: ${c.links.join(", ")}`] : []), ...(full ? [indent(c.text)] : [])];
+    case "page": return [`    new page ${c.slug}, a new subject with its own folder: ${c.description}`, `      path: ${c.path.join(" > ")}`, `      scope: ${c.scope}`, ...(full ? [indent(c.text)] : [])];
+    case "new": return [`    new note ${c.slug} in ${c.folder || "no folder yet"}: ${c.description}`, `      path: ${c.parent === null ? "no parent yet" : c.path.join(" > ")}`, ...(c.links.length > 0 ? [`      linked from: ${c.links.join(", ")}`] : []), ...(full ? [indent(c.text)] : [])];
     case "addition": return [`    added to ${c.slug}${c.folder ? ` in ${c.folder}` : ""}:`, ...c.added.map((l) => `      + ${l}`)];
     case "link": return [`    link added to ${c.slug}:`, ...c.added.map((l) => `      + ${l}`)];
     case "ask": return [`    question for you about ${c.slug} (${c.about}):`, indent(c.text)];
@@ -87,7 +91,7 @@ export function statusLines(s: CaptureStatus, full: boolean): string[] {
       ...(s.draft.suspicious ? ["    CAREFUL: its text tried to give instructions to the model. Read the full draft before you approve it."] : []),
       ...s.draft.changes.flatMap((c) => changeLines(c, full)),
     ];
-    case "landed": return [head, `    landed: ${s.notes.length > 0 ? s.notes.join(", ") : "no new note"}${s.changed.length > 0 ? `; changed: ${s.changed.join(", ")}` : ""}`];
+    case "landed": return [head, `    landed: ${s.notes.length > 0 ? s.notes.join(", ") : "no new note"}${s.pages ? `; new page: ${s.pages.join(", ")}` : ""}${s.changed.length > 0 ? `; changed: ${s.changed.join(", ")}` : ""}`];
     case "dropped": return [head, `    dropped${s.reason ? `: ${s.reason}` : ""}`];
     case "stuck": return [head, `    stuck: ${s.reason}`, ...s.findings.map((f) => `      - ${f}`), `    details: ${s.ask}`];
   }
@@ -95,7 +99,7 @@ export function statusLines(s: CaptureStatus, full: boolean): string[] {
 
 function resultLine(r: DecisionResult): string {
   switch (r.result) {
-    case "landed": return `${r.id}: landed${r.notes.length > 0 ? `, new: ${r.notes.join(", ")}` : ""}${r.changed.length > 0 ? `, changed: ${r.changed.join(", ")}` : ""}`;
+    case "landed": return `${r.id}: landed${r.notes.length > 0 ? `, new: ${r.notes.join(", ")}` : ""}${r.pages ? `, new page: ${r.pages.join(", ")}` : ""}${r.changed.length > 0 ? `, changed: ${r.changed.join(", ")}` : ""}`;
     case "dropped": return `${r.id}: dropped`;
     case "recorded": return `${r.id}: recorded. A drafting run is busy; it takes effect during it or with the next one`;
     case "redraft": return `${r.id}: NOT landed, ${r.reason}. It will be drafted again for a new review`;
@@ -153,13 +157,39 @@ async function runRevise(args: string[], d: Deps): Promise<number> {
   return EXIT.ok;
 }
 
+/** `<id>@<draft>`, as status prints it. */
+function draftRef(s: string, option: string): { id: string; draft: string } {
+  const at = s.lastIndexOf("@");
+  if (at <= 0 || at === s.length - 1) throw new Usage(`${option} needs <id>@<draft>, as status prints it, not ${s}`);
+  return { id: s.slice(0, at), draft: s.slice(at + 1) };
+}
+
+/** A note's name, as typed or copied from a link. */
+const nameOf = (s: string | undefined): string => (s ?? "").trim().replace(/^\[\[|\]\]$/g, "");
+
+async function runSetParent(args: string[], d: Deps): Promise<number> {
+  const { values: v, positionals: p } = parseArgs({ args, options: { note: { type: "string" }, parent: { type: "string" } }, allowPositionals: true });
+  const [ref] = p;
+  const [note, parent] = [nameOf(v.note), nameOf(v.parent)];
+  if (p.length !== 1 || ref === undefined || note === "" || parent === "") throw new Usage("set-parent needs <id>@<draft>, --note and --parent");
+  const { id, draft } = draftRef(ref, "set-parent");
+  await d.guard();
+  const r = await setParent(d.core, { id, draft, note, parent });
+  if (!r.ok) {
+    d.err(`refused: ${r.reason}`);
+    return EXIT.refused;
+  }
+  d.out(`${id}: ${note} is under ${parent} now, and nothing else it says changed`);
+  const s = await status(d.core, id);
+  if (s) for (const l of statusLines(s, false)) d.out(l);
+  return EXIT.ok;
+}
+
 async function runDecide(args: string[], d: Deps): Promise<number> {
   const { values: v } = parseArgs({ args, options: { approve: { type: "string", multiple: true }, drop: { type: "string", multiple: true }, reason: { type: "string" } } });
   const decisions: Decision[] = [];
   for (const a of v.approve ?? []) {
-    const at = a.lastIndexOf("@");
-    if (at <= 0 || at === a.length - 1) throw new Usage(`--approve needs <id>@<draft>, as status prints it, not ${a}`);
-    decisions.push({ id: a.slice(0, at), action: "approve", draft: a.slice(at + 1) });
+    decisions.push({ ...draftRef(a, "--approve"), action: "approve" });
   }
   for (const id of v.drop ?? []) decisions.push({ id, action: "drop", reason: v.reason?.replace(/\s+/g, " ").trim() || "dropped in review" });
   if (decisions.length === 0) throw new Usage("decide needs --approve or --drop");
@@ -174,7 +204,7 @@ async function runDraft(args: string[], d: Deps): Promise<number> {
   return v.preflight ? d.core.engine.preflight() : draftWaiting(d.core);
 }
 
-const COMMANDS: Readonly<Record<string, (args: string[], d: Deps) => Promise<number>>> = { save: runSave, status: runStatus, revise: runRevise, decide: runDecide, draft: runDraft };
+const COMMANDS: Readonly<Record<string, (args: string[], d: Deps) => Promise<number>>> = { save: runSave, status: runStatus, revise: runRevise, "set-parent": runSetParent, decide: runDecide, draft: runDraft };
 
 async function readStdin(): Promise<string> {
   if (process.stdin.isTTY) return "";

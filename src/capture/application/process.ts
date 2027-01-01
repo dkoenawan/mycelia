@@ -4,7 +4,7 @@
 // step is model-driven, and it is composeNotes in src/notes.
 import path from "node:path";
 import {
-  addBacklink, ARCHIVE_CAPTURE_DIR, archiveBase, checkHold, checkIngest, composeNotes, extractUrls, hubOps, INBOX_DIR, isThin, itemStem, keptUrls,
+  addBacklink, ARCHIVE_CAPTURE_DIR, archiveBase, checkHold, checkIngest, checkTree, composeNotes, extractUrls, hubOps, INBOX_DIR, isThin, itemStem, keptUrls,
   parseWikilinks, planAsk, planResolvedAsks, renderSideAsk, setFrontmatterKey, sha256, splitFrontmatter, transact, type AskDetails,
   type ItemRecord, type OpenAsk, type PlanOp, type SourcesResult, type Target, type TargetIndex, type VaultIndex,
 } from "../../notes/index.ts";
@@ -80,11 +80,11 @@ async function fail(ctx: CaptureContext, item: CaptureItem, reason: string, stri
 }
 
 async function ingest(ctx: CaptureContext, item: CaptureItem, composed: Ready, archivedRel: string, archivedLinkTarget: string, undo: () => void, noteDate = ctx.runDate): Promise<ItemOutcome> {
-  const { notes, folds, links } = composed;
+  const { notes, pages, folds, links } = composed;
   const added: string[] = [];
   const reg = (rel: string): void => { ctx.vault.add(rel); added.push(rel); };
   const plan: PlanOp[] = notes.map((n) => ({ op: "create", path: n.rel, content: n.text }));
-  const hubs = hubOps(ctx.files, { added: notes, reach: "own" }, ctx.runDate);
+  const hubs = hubOps(ctx.files, { added: notes, reach: "own", pages }, ctx.runDate);
   plan.push(...hubs);
   // Folds: the owner is rewritten (additively) and its earlier version kept in 40-archive/, in the same transaction.
   for (const f of folds) {
@@ -102,9 +102,10 @@ async function ingest(ctx: CaptureContext, item: CaptureItem, composed: Ready, a
     askRels.push(rel);
     plan.push({ op: "create", path: rel, content: renderSideAsk({ stem, date: ctx.runDate, ask: a }) });
   }
-  // Areas and projects get one back-link per note that names them.
+  // Areas and projects get one back-link per note that names them, and an area one per new page under it.
   const chosen = new Map<string, Target>();
-  for (const n of notes) for (const slug of n.targets) {
+  const linking = [...pages.map((p) => ({ slug: p.slug, targets: [p.area] })), ...notes];
+  for (const n of linking) for (const slug of n.targets) {
     const t = ctx.targets.bySlug(slug);
     if (t) chosen.set(t.relPath, t);
   }
@@ -112,7 +113,7 @@ async function ingest(ctx: CaptureContext, item: CaptureItem, composed: Ready, a
   for (const t of chosen.values()) {
     let content = ctx.files.read(t.relPath);
     const pre = content;
-    const slugs = notes.filter((n) => n.targets.includes(t.slug)).map((n) => n.slug);
+    const slugs = linking.filter((n) => n.targets.includes(t.slug)).map((n) => n.slug);
     for (const slug of slugs) content = addBacklink(content, slug).content;
     if (content !== pre) plan.push({ op: "modify", path: t.relPath, content });
     backlinks.push({ relPath: t.relPath, slugs });
@@ -120,39 +121,41 @@ async function ingest(ctx: CaptureContext, item: CaptureItem, composed: Ready, a
   const resolved = planResolvedAsks(item.name, ctx.asks, ctx.ledger, ctx.vault);
   plan.push(...resolved.ops);
   plan.push({ op: "move", src: item.rel, dst: archivedRel });
+  const hubRels = hubs.flatMap((o) => (o.op === "modify" || o.op === "create" ? [o.path] : []));
   const allowed = new Set([
-    ...notes.map((n) => n.rel), ...folds.flatMap((f) => [f.rel, f.archiveRel]), ...hubs.flatMap((o) => (o.op === "modify" ? [o.path] : [])), ...links.map((l) => l.rel), ...askRels, item.rel, archivedRel, ...chosen.keys(),
+    ...notes.map((n) => n.rel), ...folds.flatMap((f) => [f.rel, f.archiveRel]), ...hubRels, ...links.map((l) => l.rel), ...askRels, item.rel, archivedRel, ...chosen.keys(),
     ...resolved.ops.flatMap((o) => (o.op === "move" ? [o.src, o.dst] : [])),
   ]);
   const askSrcs = resolved.ops.flatMap((o) => (o.op === "move" ? [o.src] : []));
   const rels = notes.map((n) => n.rel);
   const record: ItemRecord = {
-    ...base(ctx, item), outcome: "ingested", ...(rels[0] ? { resource: rels[0] } : {}), resources: rels, targets: [...chosen.keys()], archived: archivedRel,
+    ...base(ctx, item), outcome: "ingested", ...(rels[0] ? { resource: rels[0] } : {}), resources: rels, ...(pages.length > 0 ? { pages: pages.map((p) => p.rel) } : {}), targets: [...chosen.keys()], archived: archivedRel,
     ...(folds.length > 0 ? { folds: folds.map((f) => f.rel), foldArchives: folds.map((f) => f.archiveRel) } : {}),
     ...(links.length > 0 ? { linked: links.map((l) => l.rel) } : {}),
     ...(askRels.length > 0 ? { asksRaised: askRels } : {}), ...(resolved.dsts.length > 0 ? { asksArchived: resolved.dsts } : {}), ...composed.extra,
   };
+  const treeBefore = checkTree(ctx.files.notes());
   const res = await transact(
     ctx, item, plan, record,
     (txn) => checkIngest({
       kind: "ingest", files: ctx.files, runDate: noteDate, vault: ctx.vault, itemRel: item.rel, itemName: item.name, itemSha: item.sha,
-      archivedRel, archivedLinkTarget, urls: composed.urls, notes: notes.map((n) => ({ rel: n.rel, slug: n.slug, unfiled: n.unfiled, targets: n.targets, ...(n.urls ? { urls: n.urls } : {}) })),
-      links,
+      archivedRel, archivedLinkTarget, urls: composed.urls, notes: notes.map((n) => ({ rel: n.rel, slug: n.slug, unfiled: n.unfiled, asked: composed.asks.some((a) => a.kind === "branch" && a.note === n.slug), targets: n.targets, ...(n.urls ? { urls: n.urls } : {}) })),
+      links, treeBefore,
       folds: folds.map((f) => ({ rel: f.rel, archiveRel: f.archiveRel, original: f.original, text: f.text, archiveText: f.archiveText, ...(f.moved ? { moved: f.moved } : {}) })),
-      hubs: hubs.flatMap((o) => (o.op === "modify" ? [o.path] : [])), askRels, backlinks, pre: txn.pre, ops: txn.journal.ops, allowed,
+      hubs: hubRels, askRels, backlinks, pre: txn.pre, ops: txn.journal.ops, allowed,
     }),
     async () => (await ctx.items.sha({ ...item, rel: archivedRel })) === item.sha,
   );
   if (!res.ok) {
     // Undo the in-memory index changes too.
     for (const r of added) ctx.vault.remove(r);
-    for (const n of notes) ctx.vault.remove(n.rel);
+    for (const n of [...pages, ...notes]) ctx.vault.remove(n.rel);
     undo();
     for (const o of resolved.ops) if (o.op === "move") { ctx.vault.remove(o.dst); ctx.vault.add(o.src); }
     return fail(ctx, item, res.reason, res.strike, composed.extra);
   }
   refreshAsks(ctx, askSrcs);
-  ctx.log(`ingested ${item.name} -> ${rels.join(", ") || "(no new note)"}${folds.length > 0 ? ` and folded into ${folds.map((f) => f.rel).join(", ")}` : ""}${askRels.length > 0 ? ` and ${String(askRels.length)} ask(s)` : ""}`);
+  ctx.log(`ingested ${item.name} -> ${[...pages.map((p) => p.rel), ...rels].join(", ") || "(no new note)"}${folds.length > 0 ? ` and folded into ${folds.map((f) => f.rel).join(", ")}` : ""}${askRels.length > 0 ? ` and ${String(askRels.length)} ask(s)` : ""}`);
   return { kind: "ingested", record, resource: rels[0] ?? "", resources: rels };
 }
 
@@ -199,7 +202,7 @@ export async function processItem(ctx: CaptureContext, item: CaptureItem): Promi
   if (composed.kind === "hold") return holdItem(ctx, item, composed.details, composed.extra);
   if (ctx.review === null) return ingest(ctx, item, composed, archivedRel, archivedLinkTarget, undo);
   // Stop here: keep what would be written, and put the in-memory index back as it was.
-  for (const n of composed.notes) ctx.vault.remove(n.rel);
+  for (const n of [...composed.pages, ...composed.notes]) ctx.vault.remove(n.rel);
   undo();
   const draft = newDraft({ item: item.name, sha: item.sha, runDate: ctx.runDate, created: ctx.run, archivedRel, archivedLinkTarget, composed });
   const record: ItemRecord = { ...base(ctx, item), outcome: "drafted", draft: draft.id, ...composed.extra };
@@ -227,7 +230,7 @@ export async function landDraft(ctx: CaptureContext, item: CaptureItem, draft: D
   }
   ctx.vault.remove(item.rel);
   ctx.vault.add(draft.archivedRel);
-  for (const n of draft.composed.notes) ctx.vault.add(n.rel);
+  for (const n of [...draft.composed.pages, ...draft.composed.notes]) ctx.vault.add(n.rel);
   const undo = (): void => { ctx.vault.remove(draft.archivedRel); ctx.vault.add(item.rel); };
   const composed: Ready = { ...draft.composed, extra: { ...landingExtra(draft.composed.extra), draft: draft.id } };
   const out = await ingest(ctx, item, composed, draft.archivedRel, draft.archivedLinkTarget, undo, draft.runDate);

@@ -47,17 +47,20 @@ agree(PLAN_SCHEMA, [
 ], (x) => validatePlan(x, n));
 
 const ctx: PlaceContext = {
-  ...n, topics: 2, targetSlugs: ["career", "health"], fixedTargets: [], resourceSlugs: ["bread-crumb"], branches: ["baking", "baking/bread"],
+  ...n, topics: 2, targetSlugs: ["career", "health"], fixedTargets: [], resourceSlugs: ["bread-crumb"],
 };
-const place = (o: Record<string, unknown> = {}): Record<string, unknown> => ({ topic: 0, decision: "standalone", reason: "complete in itself", branch: "baking", targets: ["Career"], neighbours: ["bread-crumb"], ...o });
-const placed = { canary: CANARY, placements: [place(), place({ topic: 1, branch: "", proposed_branch: "Cooking" })] };
+const place = (o: Record<string, unknown> = {}): Record<string, unknown> => ({ topic: 0, decision: "standalone", reason: "complete in itself", parent: "baking", targets: ["Career"], neighbours: ["bread-crumb"], ...o });
+const placed = { canary: CANARY, placements: [place(), place({ topic: 1, parent: "", proposed_branch: "Cooking" })] };
 
 agree(PLACE_SCHEMA, [
   ["place: new notes, one unfiled", placed, true],
   ["place: owned with an addition", { ...placed, placements: [place({ decision: "fold", owner: "Bread-Crumb", addition: "More." }), place({ topic: 1 })] }, true],
   ["place: owned without an addition", { ...placed, placements: [place({ decision: "fold", owner: "bread-crumb" }), place({ topic: 1 })] }, false],
   ["place: owned by a note that doesn't exist", { ...placed, placements: [place({ decision: "fold", owner: "nope", addition: "x" }), place({ topic: 1 })] }, false],
-  ["place: a branch that doesn't exist", { ...placed, placements: [place({ branch: "invented" }), place({ topic: 1 })] }, false],
+  ["place: a parent that isn't a name", { ...placed, placements: [place({ parent: ["baking"] }), place({ topic: 1 })] }, false],
+  ["place: a new subject page", { ...placed, pages: [{ name: "Food preservation", area: "health", description: "d", scope: "s" }] }, true],
+  ["place: a new page without a scope", { ...placed, pages: [{ name: "Food preservation", area: "health", description: "d" }] }, false],
+  ["place: four new pages", { ...placed, pages: Array.from({ length: 4 }, () => ({ name: "n", area: "health", description: "d", scope: "s" })) }, false],
   ["place: a topic placed twice", { ...placed, placements: [place(), place()] }, false],
   ["place: a topic left out", { ...placed, placements: [place()] }, false],
   ["place: a topic past the plan", { ...placed, placements: [place(), place({ topic: 2 })] }, false],

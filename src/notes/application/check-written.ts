@@ -2,11 +2,11 @@
 // collects every problem. Any problem rolls the item back.
 import { addBacklink } from "../domain/backlinks.ts";
 import { writtenPaths, type JournalOp } from "../domain/change.ts";
-import { checkIndex } from "../domain/check.ts";
+import { checkIndex, checkTree } from "../domain/check.ts";
 import { checkAdditive } from "../domain/fold.ts";
 import { parseFrontmatter, splitFrontmatter } from "../domain/frontmatter.ts";
 import { parseWikilinks } from "../domain/links.ts";
-import { isTreeCode, principlesOf } from "../domain/model.ts";
+import { isTreeCode, principlesOf, type Finding } from "../domain/model.ts";
 import type { VaultIndex } from "../domain/names.ts";
 import { relink } from "../domain/principles.ts";
 import { readOrNull, type VaultFiles } from "./ports.ts";
@@ -14,8 +14,10 @@ import { readOrNull, type VaultFiles } from "./ports.ts";
 export interface CheckedNote {
   rel: string;
   slug: string;
-  /** Filed in the resources root on purpose, with a branch ask. */
+  /** Filed in the resources root on purpose. */
   unfiled: boolean;
+  /** It has no parent, and an ask says so. */
+  asked: boolean;
   /** Area and project slugs the note links. */
   targets: readonly string[];
   /** The addresses its Sources must list, when they aren't the capture's. */
@@ -38,7 +40,9 @@ export interface IngestCheck {
   folds?: readonly { rel: string; archiveRel: string; original: string; text: string; archiveText: string; moved?: readonly string[] }[];
   /** Existing notes that change only by a link to a principle's explanation (#73). */
   links?: readonly { rel: string; original: string; text: string }[];
-  /** Hubs the transaction rewrote. */
+  /** What the tree's check said before this change: a problem that was there never blocks a capture. */
+  treeBefore: readonly Finding[];
+  /** Hubs the transaction wrote, new pages included. */
   hubs: readonly string[];
   /** Side asks the transaction created. */
   askRels: readonly string[];
@@ -88,10 +92,19 @@ export async function checkIngest(c: IngestCheck): Promise<string[]> {
   const written = new Set([...c.notes.map((n) => n.rel), ...c.hubs]);
   const unfiled = new Set(c.notes.filter((n) => n.unfiled).map((n) => n.rel));
   for (const f of findings) {
-    // A capture writes no parent yet (#117), so a problem with one was there before.
-    if (isTreeCode(f.code)) continue;
+    if (isTreeCode(f.code)) continue; // below, by its own rule
     const ours = written.has(f.path) || [...written].some((w) => f.message.includes(w));
     if (ours && !(f.code === "unfiled" && unfiled.has(f.path))) problems.push(`${f.path}: ${f.code}: ${f.message}`);
+  }
+  // 1b. The tree: nothing this change adds may be wrong, except what the brief only reports (#117).
+  const before = new Set(c.treeBefore.map((f) => `${f.code} ${f.path}`));
+  const asked = new Set(c.notes.filter((n) => n.unfiled && n.asked).map((n) => n.rel));
+  for (const f of checkTree(index)) {
+    if (f.code === "no-area" || before.has(`${f.code} ${f.path}`)) continue;
+    // A parent that can be used again shows a folder that was wrong all along.
+    if (f.code === "folder" && before.has(`parent ${f.path}`)) continue;
+    if (f.code === "no-parent" && asked.has(f.path)) continue;
+    problems.push(`${f.path}: ${f.code}: ${f.message}`);
   }
   // 2. Each note: written, dated, sourced, linking its areas and projects.
   for (const n of c.notes) {

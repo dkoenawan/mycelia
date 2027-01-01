@@ -2,7 +2,7 @@
 // use-cases.ts; the use cases reach the vault only through these. The run over the
 // captures (run.ts, process.ts) has its own, at the end.
 import type { WriteContext } from "../../notes/index.ts";
-import type { CaptureStatus, Decision, DecisionResult } from "../domain/outcome.ts";
+import type { CaptureStatus, Decision, DecisionResult, ParentChange } from "../domain/outcome.ts";
 import type { Draft } from "./draft.ts";
 import type { CaptureItem } from "./item.ts";
 
@@ -33,6 +33,8 @@ export interface FilingEngine {
   apply(decisions: readonly Decision[]): Promise<DecisionResult[] | "busy">;
   /** Send a capture back to be drafted: forget its draft and clear its hold. "busy" when a run holds the engine. */
   reopen(id: string): Promise<"ok" | "busy">;
+  /** Put a note of a waiting draft under another parent, without a model. Gives the new draft's ID. "busy" when a run holds the engine. */
+  setParent(c: ParentChange): Promise<{ ok: true; draft: string } | { ok: false; reason: string } | "busy">;
   /**
    * Draft what is waiting. Does nothing when nothing is, unless `decisions` says some are recorded.
    * `between` runs under the engine's own lock, with a way to apply decisions there.

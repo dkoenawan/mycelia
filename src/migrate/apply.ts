@@ -7,7 +7,7 @@ import { buildNames, readIndex, sha256File } from "../notes/adapters.ts";
 import {
   addBacklink, ARCHIVE_CAPTURE_DIR, branchDir, checkIndex, checkTree, composeNotes, extractUrls, hubOps, INBOX_DIR, isThin, isTreeCode, itemStem, noteFromText, NoteTree, pagePath,
   parentSlug, placeNote, ProviderUnavailable, renderAsk, renderSideAsk, RESOURCES_DIR, RunAbort, transact, writeParent, type AskDetails, type Composed,
-  type ItemRecord, type JournalOp, type KnowNote, type PlannedNote, type PlanOp, type ResearchPort, type ResearchRequest, type Source,
+  type ItemRecord, type JournalOp, type KnowNote, type FiledNote, type PlanOp, type ResearchPort, type ResearchRequest, type Source,
   type WriteContext,
 } from "../notes/index.ts";
 import { inboundFiles, pointsAt, retarget, unresolvedLinks } from "./links.ts";
@@ -101,7 +101,7 @@ function planMove(env: EntryEnv, e: PlanEntry): Outcome {
   const dst = `${RESOURCES_DIR}/${e.to}/${e.slug}.md`;
   if (existsSync(path.join(ctx.root, dst))) return blocked(`${dst} already exists`);
   const note = readNote(ctx.root, e.path);
-  const moved = { rel: dst, slug: e.slug, branch: e.to, text: note.text, targets: [], unfiled: false } satisfies PlannedNote;
+  const moved = { rel: dst, slug: e.slug, branch: e.to, text: note.text, targets: [], unfiled: false } satisfies FiledNote;
   const hubs = hubOps(ctx.files, { added: [moved], removed: [e.path], reach: "tree", branches: plan.branches }, today(ctx));
   return { kind: "ops", built: { ops: [{ op: "move", src: e.path, dst }, ...hubs], written: [], archived: dst, gone: [e.path], kept: [dst] }, undo: () => { ctx.vault.remove(dst); ctx.vault.add(e.path); } };
 }
@@ -513,7 +513,7 @@ async function applyParent(env: EntryEnv, e: PlanEntry): Promise<EntryResult> {
   const own = stepOps(ctx, step);
   const from = [n.path, ...step.moves.slice(1).map((m) => m.from)];
   const added = [step.after, ...step.moves.slice(1).flatMap((m) => step.notes.filter((x) => x.path === m.to))]
-    .map((x): PlannedNote => ({ rel: x.path, slug: x.slug, branch: x.folders.join("/"), text: x.text, targets: [], unfiled: x.folders.length === 0 }));
+    .map((x): FiledNote => ({ rel: x.path, slug: x.slug, branch: x.folders.join("/"), text: x.text, targets: [], unfiled: x.folders.length === 0 }));
   const hubs = hubOps(ctx.files, { added, removed: from, reach: "tree", branches: plan.branches }, today(ctx));
   // A hub whose own list changes too is written once, with both.
   const ops = [...own.ops.filter((o) => o.op !== "modify" || !hubs.some((h) => h.op !== "move" && h.path === o.path)), ...hubs];
