@@ -30,7 +30,11 @@ async function ensureShown(vault: VisionVault, year: number, shown: string | und
   if (shown === undefined) return null;
   const draft = await vault.readDraft(year);
   if ((draft === null ? NO_DRAFT : draftCode(draft)) === shown) return null;
-  const what = draft === null ? `there is no draft for ${year} any more` : "the draft has changed since it was shown";
+  return draftChanged(year, draft !== null);
+}
+
+function draftChanged(year: number, exists: boolean): Refusal {
+  const what = exists ? "the draft has changed since it was shown" : `there is no draft for ${year} any more`;
   return { ok: false, kind: "changed", message: `${what}. Look at it again with \`npx mycelia goals show ${year}\`. Nothing was changed.`, diagnostics: [] };
 }
 
@@ -189,7 +193,7 @@ export async function signOff(
   deps: { vault: VisionVault; probe: IgnoreProbe; clock: Clock; areas?: AreaIndex },
   shown?: string,
 ): Promise<SignOffResult> {
-  const changed = await ensureShown(deps.vault, year, shown);
+  const changed = shown === NO_DRAFT ? draftChanged(year, false) : await ensureShown(deps.vault, year, shown);
   if (changed) return changed;
   const draft = await deps.vault.readDraft(year);
   if (draft === null) return refuse(`no draft for ${year} in 00-inbox/ (expected 00-inbox/${year}-goals.md). Run \`npx mycelia goals session ${year}\` first. Nothing was changed.`);

@@ -76,7 +76,6 @@ const AREAS_LINE = /^Areas:[ \t]*(.*)$/i;
 const NOTES_LINE = /^Notes:[ \t]*(.*)$/i;
 /** A line with nothing but Markdown marks, such as a fence or a rule. */
 const ONLY_MARKS = /^[\s`~*_=\-+#>|]*$/;
-const TITLE = /^\d{4} goals$/i;
 const WIKILINK = /\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]/g;
 
 /** Area slugs from the `[[wikilinks]]` in a piece of text, in order, without duplicates. */
@@ -89,9 +88,9 @@ export function wikilinks(text: string): string[] {
   return out;
 }
 
-/** True when an `Areas:` text holds more than links, so reading the links alone loses some of it. */
+/** True when an `Areas:` text holds more than plain links, so reading the slugs alone loses some of it. */
 function moreThanLinks(text: string): boolean {
-  return text.replace(WIKILINK, "").replace(/\band\b/gi, "").replace(/[\s,;.]/g, "") !== "";
+  return text.replace(/\[\[[^\]|#]+\]\]/g, "").replace(/\band\b/gi, "").replace(/[\s,;.]/g, "") !== "";
 }
 
 /** Split a secondary goal item into its statement and its `Areas:` suffix. */
@@ -140,6 +139,7 @@ export function parseDetailed(text: string): ParsedNote {
   const keep = (text: string, line: number): void => {
     if (!ONLY_MARKS.test(text)) note.extra.push({ text: text.trim(), line });
   };
+  const ownTitle = `${asYear(frontmatter.data?.["year"]) ?? ""} goals`;
   let section: Section = "none";
   let goal: LocatedMainGoal | null = null;
   let pillar: LocatedPillar | null = null;
@@ -151,11 +151,12 @@ export function parseDetailed(text: string): ParsedNote {
     const f = FENCE.exec(line);
     if (fence !== null) {
       if (f && (f[1] ?? "").startsWith(fence)) fence = null;
-      else keep(line, n);
+      keep(line, n);
       continue;
     }
     if (f) {
       fence = (f[1] ?? "").slice(0, 3);
+      keep(line, n);
       continue;
     }
 
@@ -182,7 +183,7 @@ export function parseDetailed(text: string): ParsedNote {
       } else if (level === 1) {
         section = "none";
         goal = null;
-        if (!TITLE.test(title)) keep(line, n);
+        if (title !== ownTitle) keep(line, n);
       } else if (section === "main" && goal !== null) {
         const p = level === 3 ? /^pillar:(.*)$/i.exec(title) : null;
         if (p) {

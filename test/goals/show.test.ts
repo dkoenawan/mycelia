@@ -132,6 +132,7 @@ test("show lists what the note holds beyond goals, pillars, actions and areas, i
   assert.deepEqual(view.notOnChart, [
     "Written on a rainy day.",
     "- Spring: seeds",
+    "Planting: Areas: [[home-environment|home]], [[career]]",
     "Planting: Notes: [[bed-plans]]",
     "Draw a bed plan: Cadence: weekly",
     "- on squared paper",
@@ -147,6 +148,28 @@ test("show lists what the note holds beyond goals, pillars, actions and areas, i
 test("show lists an area written without brackets, because no area is read from it", () => withVault(async (v) => {
   v.write(DRAFT, draft("## Main goal: Grow vegetables\n\n### Pillar: Planting\n\nAreas: home-environment\n"));
   assert.deepEqual((await shown(v)).notOnChart, ["Planting: Areas: home-environment"]);
+}));
+
+test("every word that saving the shown goals drops from the note was listed by show", () => withVault(async (v) => {
+  const bodyOf = (text: string): string[] => (text.split(/^---$/m)[2] ?? "").match(/[\p{L}\p{N}]+/gu) ?? [];
+  for (const extra of [
+    "```text compost ratio three to one\na sketch\n``` remember the peas",
+    "```compost ratio three to one```",
+    "~~~\nan open block",
+    "Areas: [[home-environment#Greenhouse]]",
+    "Areas: [[home-environment|the back yard]]",
+    "# 2026 goals",
+    "#### Later\n\n> quoted words\n\n1. numbered",
+    "- Sow peas Notes: [[peas]] Cadence: odd order\n\tindented",
+  ]) {
+    const text = draft(`## Main goal: Grow vegetables\n\n### Pillar: Planting\n\n- Draw a bed plan\n\n${extra}\n`);
+    v.write(DRAFT, text);
+    const view = await shown(v);
+    const r = await goals(v, ["save-draft", "2027", "--over", view.code ?? ""], view);
+    assert.equal(r.code, EXIT.ok, r.stderr);
+    const kept = new Set([...bodyOf(readFileSync(path.join(v.root, DRAFT), "utf8")), ...bodyOf(`---\n---\n${view.notOnChart.join("\n")}`)]);
+    assert.deepEqual(bodyOf(text).filter((w) => !kept.has(w)), [], extra);
+  }
 }));
 
 test("show says which signed-off goals a sign-off of the draft would archive", () => withVault(async (v) => {
@@ -259,7 +282,7 @@ test("sign-off --draft exits 3 and changes nothing when the draft was edited, or
   assert.deepEqual(files(v), before);
 
   execFileSync("rm", [path.join(v.root, DRAFT)]);
-  assert.equal((await goals(v, ["sign-off", "2027", "--draft", code ?? ""])).code, 3);
+  for (const gone of [code ?? "", "none"]) assert.equal((await goals(v, ["sign-off", "2027", "--draft", gone])).code, 3);
 }));
 
 test("with --over or --draft, the other refusals keep their exit codes", () => withVault(async (v) => {
