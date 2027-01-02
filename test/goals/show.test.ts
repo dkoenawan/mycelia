@@ -172,6 +172,11 @@ test("every word that saving the shown goals drops from the note was listed by s
   }
 }));
 
+test("the note's own title isn't listed, however it is cased or spaced", () => withVault(async (v) => {
+  v.write(DRAFT, draft("## Secondary goals\n\n- Bake\n").replace("# 2027 goals", "# 2027  Goals"));
+  assert.deepEqual((await shown(v)).notOnChart, []);
+}));
+
 test("show says which signed-off goals a sign-off of the draft would archive", () => withVault(async (v) => {
   v.write(CURRENT, signed("## Main goal: Grow herbs\n\n### Pillar: Pots\n\n- Buy pots Cadence: monthly\n"));
   assert.equal((await goals(v, ["save-draft", "2027"], GARDEN)).code, EXIT.ok);
@@ -280,6 +285,10 @@ test("sign-off --draft exits 3 and changes nothing when the draft was edited, or
   assert.equal(edited.code, 3);
   assert.match(edited.stderr, /the draft has changed since it was shown/);
   assert.deepEqual(files(v), before);
+
+  const exists = await goals(v, ["sign-off", "2027", "--draft", "none"]);
+  assert.equal(exists.code, 3);
+  assert.match(exists.stderr, /the draft has changed since it was shown/);
 
   execFileSync("rm", [path.join(v.root, DRAFT)]);
   for (const gone of [code ?? "", "none"]) assert.equal((await goals(v, ["sign-off", "2027", "--draft", gone])).code, 3);

@@ -183,7 +183,7 @@ export function parseDetailed(text: string): ParsedNote {
       } else if (level === 1) {
         section = "none";
         goal = null;
-        if (title !== ownTitle) keep(line, n);
+        if (title.replace(/\s+/g, " ").toLowerCase() !== ownTitle) keep(line, n);
       } else if (section === "main" && goal !== null) {
         const p = level === 3 ? /^pillar:(.*)$/i.exec(title) : null;
         if (p) {

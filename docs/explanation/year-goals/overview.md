@@ -94,7 +94,8 @@ secondary goals.
 **Saving.** After each agreed step, the agent passes the whole draft so far, as
 structured JSON, to `save-draft`. That command checks the shape, renders the note and
 writes `00-inbox/<year>-goals.md` with `status: draft`. Stopping early keeps the last
-saved step. The draft sits in the inbox root, not in `00-inbox/capture/`, so the inbox
+saved step. In a Claude project the steps are larger: a goal's pillars, each finished
+pillar, and the secondary goals. The draft sits in the inbox root, not in `00-inbox/capture/`, so the inbox
 ingester never touches it. When Claude Code exits, the launcher validates the draft and
 prints the sign-off command.
 

@@ -193,7 +193,7 @@ export async function signOff(
   deps: { vault: VisionVault; probe: IgnoreProbe; clock: Clock; areas?: AreaIndex },
   shown?: string,
 ): Promise<SignOffResult> {
-  const changed = shown === NO_DRAFT ? draftChanged(year, false) : await ensureShown(deps.vault, year, shown);
+  const changed = shown === NO_DRAFT ? draftChanged(year, (await deps.vault.readDraft(year)) !== null) : await ensureShown(deps.vault, year, shown);
   if (changed) return changed;
   const draft = await deps.vault.readDraft(year);
   if (draft === null) return refuse(`no draft for ${year} in 00-inbox/ (expected 00-inbox/${year}-goals.md). Run \`npx mycelia goals session ${year}\` first. Nothing was changed.`);

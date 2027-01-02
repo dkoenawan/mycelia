@@ -49,12 +49,12 @@ Ask **one thing at a time**, in plain language, and keep your turns short:
 
 **Suggest pillars or actions only when the person is stuck or asks.** Keep suggestions apart from what is agreed. One goes into a save only once they take it, in the words they settle on. Never fill a cell to make the chart look complete.
 
-Keep `Areas:`, `Notes:` and `Cadence:` out of the texts, also in lower case: the note reads them as something else. "Keep notes: sowing dates" would be cut to "Keep".
+Keep `Areas:`, `Notes:` and `Cadence:` out of the texts, also in lower case: the note can read them as something else. The action "Keep notes: sowing dates" would be cut to "Keep".
 
 **Save** (section 6) after a goal's pillars are agreed, after each finished pillar, after the secondary goals, and when they want to stop. A save replaces the whole draft, so send everything agreed so far, from every goal, with the latest `code`. Then:
 
 - **Before a save, look at `notOnChart`.** If it holds anything, say what would be dropped, and save only once they agree.
-- **It prints the year again,** with a new `code`. Keep that one. If a text came back cut or changed, agree other words for it and save again.
+- **It prints the year again,** with a new `code`. Keep that one. If a text came back cut or changed, agree other words for it and save again. What was cut off is then in `notOnChart`: you needn't ask about dropping that.
 - **If it is refused because the draft has changed,** nothing was saved. Show the year again, redraw the chart, say what is different, and ask how to put the two together. Never save again with the new code before that.
 
 ## 4. Draw the chart
@@ -82,7 +82,7 @@ Only when the person asks to, or says the goals are ready:
 
 Run everything from the top folder of the private Mycelia. Change the goals **only** through these commands: never edit, move or delete a file under the numbered folders, and never use git there.
 
-**If the person is talking to you here,** and no Claude project sent you, follow sections 2 to 5 with them and run these commands yourself. If you can't publish an artifact here, say so, and that they can see the chart from their Claude project. They can also set goals with `npx mycelia goals session <year>` in a terminal of their own: never start that one for them.
+**If the person is talking to you here,** and no Claude project sent you, follow sections 2 to 5 with them and run these commands yourself. Tell them what happened in plain words: the replies in the table below are for a project that sent you. If you can't publish an artifact here, say so, and write out the whole draft in place of the chart, from the JSON that was printed last: every goal, pillar, area and action, and what is still empty. Do that before they sign off too. They can also set goals with `npx mycelia goals session <year>` in a terminal of their own: never start that one for them.
 
 **Show** a year. It changes nothing:
 
@@ -113,7 +113,7 @@ npx mycelia goals sign-off 2027 --draft 3f9a1c20b7de
 | Exit code | Means | Reply |
 |---|---|---|
 | 0 | Done | Exactly what it printed, all of the JSON included |
-| 1 | Refused, with the reason. Nothing was changed | The reason. An error in the note is the person's to fix by hand |
+| 1 | Refused, with the reason. Nothing was changed | The reason. An error in the JSON you sent is yours to fix, and an error in the saved note is the person's to fix by hand |
 | 2, and it prints how to use the command | Check your command against this page first: a four-digit year, and a code. If it is right, the code on this machine is too old. Nothing was changed | "Upgrade Mycelia on your machine: this version can't do that yet." Don't try the command without `--over` or `--draft`, or another way |
 | 2, with another reason | It can't start. Nothing was changed | The reason |
 | 3, the draft has changed or is gone | It isn't the draft with that code. Nothing was changed | That, and what `show` prints now. Don't save or sign off with the new code |
