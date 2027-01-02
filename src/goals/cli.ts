@@ -144,8 +144,13 @@ export function parseDraftJson(text: string): { ok: true; body: DraftBody } | { 
 
 // --- subcommands ----------------------------------------------------------
 
-/** A year as `show` prints it. `<` is written as an escape, so the text can't close the script block it is pasted into. */
-export const showJson = (view: YearView): string => JSON.stringify(view, null, 2).replaceAll("<", "\\u003c");
+const ESCAPES: Readonly<Record<string, string>> = { "<": "\\u003c", ">": "\\u003e", "&": "\\u0026" };
+
+/**
+ * A year as `show` prints it. `<`, `>` and `&` are written as escapes: the text can't close the script block
+ * it is pasted into, and a message that carries it between the project and the machine can't change it.
+ */
+export const showJson = (view: YearView): string => JSON.stringify(view, null, 2).replace(/[<>&]/g, (c) => ESCAPES[c] ?? c);
 
 async function printYear(year: number, deps: CliDeps): Promise<number> {
   const r = await showYear(year, { vault: new FsVisionVault(deps.root), areas: new FsAreaIndex(deps.root) });

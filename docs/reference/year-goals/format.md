@@ -225,7 +225,7 @@ one line. Area names are slugs, written with or without `[[ ]]`.
 | `warnings` | The validator's warnings, as `<where>: <message>` |
 | `knownAreas` | The names of the notes in `20-areas/` |
 
-A `<` inside a text is written as `\u003c`, which is the same JSON, so the output can be pasted into a page safely.
+Inside a text, `<`, `>` and `&` are written as `\u003c`, `\u003e` and `\u0026`. It is the same JSON, and it can then be pasted into a page, or sent in a message that escapes those characters, without changing a goal. `save-draft` reads them either way.
 
 ## Reading the goals from code
 

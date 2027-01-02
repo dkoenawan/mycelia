@@ -51,7 +51,7 @@ Ask **one thing at a time**, in plain language, and keep your turns short:
 
 Keep `Areas:`, `Notes:` and `Cadence:` out of the texts, also in lower case: the note can read them as something else. The action "Keep notes: sowing dates" would be cut to "Keep".
 
-**Save** (section 6) after a goal's pillars are agreed, after each finished pillar, after the secondary goals, and when they want to stop. A save replaces the whole draft, so send everything agreed so far, from every goal, with the latest `code`. Then:
+**Save** (section 6) after a goal's pillars are agreed, after each finished pillar, after the secondary goals, and when they want to stop. A save replaces the whole draft, so send everything agreed so far, from every goal, with the latest `code`. In the JSON you send, write `<` as `\u003c`, `>` as `\u003e` and `&` as `\u0026`, as the machine does: a message can change the plain characters on the way. Then:
 
 - **Before a save, look at `notOnChart`.** If it holds anything, say what would be dropped, and save only once they agree.
 - **It prints the year again,** with a new `code`. Keep that one. If a text came back cut or changed, agree other words for it and save again. What was cut off is then in `notOnChart`: you needn't ask about dropping that.
@@ -62,7 +62,7 @@ Keep `Areas:`, `Notes:` and `Cadence:` out of the texts, also in lower case: the
 Draw it from the JSON the machine printed last, **never from the conversation**. Draw it at the start of a sitting, after a pillar is finished, whenever they ask, and always before a sign-off.
 
 1. Take `chart.html` from this skill's folder.
-2. Put the JSON in place of `PASTE THE JSON HERE`, exactly as printed. It writes each `<` as `\u003c`: leave those as they are, and never write a plain `<` there.
+2. Put the JSON in place of `PASTE THE JSON HERE`, exactly as printed. It writes `<`, `>` and `&` as `\u003c`, `\u003e` and `\u0026`: leave those as they are, and never write the plain characters there.
 3. Change nothing else in the page, except its `<title>` if your tool takes the artifact's title from there: make that `<year> goals`.
 4. Publish it as a private artifact titled `<year> goals`. Look for one of theirs with that title first, and update it. Make a new one only if there is none.
 

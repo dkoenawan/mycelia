@@ -221,12 +221,18 @@ test("show needs a four-digit year and nothing else, or prints its usage and exi
   }
 }));
 
-test("show writes < as an escape, so its JSON can't end the script block of the page it is pasted into", () => withVault(async (v) => {
-  const centre = "Grow </script><!-- <script> & \"more\"";
-  await goals(v, ["save-draft", "2027"], { mainGoals: [{ centre }] });
+test("show and a save write <, > and & as escapes, so neither a page nor a message can change the goals", () => withVault(async (v) => {
+  const centre = "Grow </script><!-- <script> & > 3 &lt; \"more\"";
+  const json = JSON.stringify({ mainGoals: [{ centre, pillars: [{ name: "Peas & beans", areas: ["orchard"] }] }] });
+  // The machine is sent the three characters as escapes too.
+  const sent = json.replaceAll("<", "\\u003c").replaceAll(">", "\\u003e").replaceAll("&", "\\u0026");
+  const saved = await goals(v, ["save-draft", "2027", "--over", "none"], sent);
   const r = await goals(v, ["show", "2027"]);
-  assert.ok(!r.stdout.includes("<"));
-  assert.deepEqual((JSON.parse(r.stdout) as View).mainGoals, [{ centre, pillars: [] }]);
+  assert.equal(saved.stdout, r.stdout);
+  assert.doesNotMatch(r.stdout, /[<>&]/);
+  const view = JSON.parse(r.stdout) as View;
+  assert.deepEqual(view.mainGoals, [{ centre, pillars: [{ name: "Peas & beans", areas: ["orchard"], actions: [] }] }]);
+  assert.match(view.warnings[0] ?? "", / > pillar "Peas & beans"/);
 }));
 
 // --- saving over, and signing off, only the draft that was shown ------------
