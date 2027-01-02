@@ -61,6 +61,9 @@ flowchart LR
   LAUNCH -->|"login check"| PROV["ClaudeCodeProvider preflight (src/notes)"]
   LAUNCH -->|"spawns with the prompt, the areas and only the save step"| CC["Claude Code, interactive"]
   OP -->|"converses"| CC
+  OP -->|"talks in their Claude project"| PLUG["Mycelia plugin: the goals skill"]
+  PLUG -->|"goals show / save-draft --over / sign-off --draft"| BIN
+  PLUG -->|"draws what show printed"| CHART["Chart page: a private Claude artifact"]
   CC -->|"node src/mycelia.ts goals save-draft year"| CLI
   CLI --> APP["application: use cases and ports"]
   APP --> DOM["domain: parse, validate, render, edit"]
@@ -89,8 +92,7 @@ actions and each pillar's areas, offering the existing areas by name. Then it as
 secondary goals.
 
 **Saving.** After each agreed step, the agent passes the whole draft so far, as
-structured JSON, to `save-draft`. In a Claude project, a save comes after the pillars and
-after each finished pillar. That command checks the shape, renders the note and
+structured JSON, to `save-draft`. That command checks the shape, renders the note and
 writes `00-inbox/<year>-goals.md` with `status: draft`. Stopping early keeps the last
 saved step. The draft sits in the inbox root, not in `00-inbox/capture/`, so the inbox
 ingester never touches it. When Claude Code exits, the launcher validates the draft and
@@ -111,8 +113,8 @@ overwritten.
 
 ```mermaid
 flowchart LR
-  NONE["No note for the year"] -->|"goals session"| DRAFT["Draft in 00-inbox/"]
-  DRAFT -->|"session --continue, or hand edits"| DRAFT
+  NONE["No note for the year"] -->|"goals session, or a Claude project"| DRAFT["Draft in 00-inbox/"]
+  DRAFT -->|"session --continue, a Claude project, or hand edits"| DRAFT
   DRAFT -->|"sign-off with errors: refused, nothing changes"| DRAFT
   DRAFT -->|"sign-off"| CUR["Current goals in 01-vision/"]
   CUR -->|"a later draft is signed off over it"| ARC["Replaced copy in 40-archive/vision/"]

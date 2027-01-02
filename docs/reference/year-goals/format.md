@@ -220,7 +220,7 @@ one line. Area names are slugs, written with or without `[[ ]]`.
 | `state` | `none`, `draft` or `signed-off` |
 | `code` | The first 12 characters of the SHA-256 of the whole draft note, so any edit changes it. Null unless the state is `draft` |
 | `mainGoals`, `secondaryGoals` | The goals, in the shape `save-draft` takes |
-| `notOnChart` | What the note holds beyond goals, pillars, actions and areas, in note order: a cadence, linked notes, the operator's own text and, in a draft, its changes entries. A save drops these, a sign-off keeps them. Frontmatter isn't listed |
+| `notOnChart` | What the note holds beyond goals, pillars, actions and areas, in note order: a cadence, linked notes, an area link's alias or heading, the operator's own text and, in a draft, its changes entries. A save drops these, a sign-off keeps them. Frontmatter isn't listed |
 | `replaces` | Null unless a note is already in `01-vision/` beside the draft. What a sign-off would archive: its sign-off date, and what it holds beyond the chart. Its changes entries aren't listed, since they are carried over |
 | `warnings` | The validator's warnings, as `<where>: <message>` |
 | `knownAreas` | The names of the notes in `20-areas/` |
