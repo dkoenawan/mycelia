@@ -6,7 +6,7 @@
     {
       "name": "mycelia",
       "source": "./plugin",
-      "description": "Capture what is worth keeping, review the drafts, and ask your notes, from a Claude project or on the machine that holds them."
+      "description": "Capture what is worth keeping, review the drafts, ask your notes, and set the year's goals, from a Claude project or on the machine that holds them."
     }
   ]
 }

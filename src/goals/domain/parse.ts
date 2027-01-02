@@ -61,6 +61,12 @@ export interface ParsedNote {
   mainGoals: LocatedMainGoal[];
   secondaryGoals: LocatedSecondary[];
   changes: LocatedChange[];
+  /**
+   * What the note holds and `YearGoals` doesn't, in note order: an action's
+   * `Cadence:` and `Notes:`, a pillar's `Notes:`, and the operator's own text.
+   * Rendering the model drops these.
+   */
+  extra: LocatedText[];
 }
 
 const HEADING = /^(#{1,6})(?:[ \t]+(.*?))?(?:[ \t]+#+)?[ \t]*$/;
@@ -68,6 +74,8 @@ const LIST_ITEM = /^[-*+](?:[ \t]+(.*))?$/;
 const FENCE = /^[ \t]{0,3}(`{3,}|~{3,})/;
 const AREAS_LINE = /^Areas:[ \t]*(.*)$/i;
 const NOTES_LINE = /^Notes:[ \t]*(.*)$/i;
+/** A line with nothing but Markdown marks, such as a fence or a rule. */
+const ONLY_MARKS = /^[\s`~*_=\-+#>|]*$/;
 const WIKILINK = /\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]/g;
 
 /** Area slugs from the `[[wikilinks]]` in a piece of text, in order, without duplicates. */
@@ -78,6 +86,11 @@ export function wikilinks(text: string): string[] {
     if (slug && !out.includes(slug)) out.push(slug);
   }
   return out;
+}
+
+/** True when an `Areas:` text holds more than plain links, so reading the slugs alone loses some of it. */
+function moreThanLinks(text: string): boolean {
+  return text.replace(/\[\[[^\]|#]+\]\]/g, "").replace(/\band\b/gi, "").replace(/[\s,;.]/g, "") !== "";
 }
 
 /** Split a secondary goal item into its statement and its `Areas:` suffix. */
@@ -122,7 +135,11 @@ type Section = "none" | "main" | "secondary" | "changes";
 export function parseDetailed(text: string): ParsedNote {
   const lines = toLines(text);
   const frontmatter = readFrontmatter(lines);
-  const note: ParsedNote = { frontmatter, mainGoals: [], secondaryGoals: [], changes: [] };
+  const note: ParsedNote = { frontmatter, mainGoals: [], secondaryGoals: [], changes: [], extra: [] };
+  const keep = (text: string, line: number): void => {
+    if (!ONLY_MARKS.test(text)) note.extra.push({ text: text.trim(), line });
+  };
+  const ownTitle = `${asYear(frontmatter.data?.["year"]) ?? ""} goals`;
   let section: Section = "none";
   let goal: LocatedMainGoal | null = null;
   let pillar: LocatedPillar | null = null;
@@ -134,10 +151,12 @@ export function parseDetailed(text: string): ParsedNote {
     const f = FENCE.exec(line);
     if (fence !== null) {
       if (f && (f[1] ?? "").startsWith(fence)) fence = null;
+      keep(line, n);
       continue;
     }
     if (f) {
       fence = (f[1] ?? "").slice(0, 3);
+      keep(line, n);
       continue;
     }
 
@@ -159,38 +178,56 @@ export function parseDetailed(text: string): ParsedNote {
           section = "changes";
         } else {
           section = "none";
+          keep(line, n);
         }
       } else if (level === 1) {
         section = "none";
         goal = null;
+        if (title.replace(/\s+/g, " ").toLowerCase() !== ownTitle) keep(line, n);
       } else if (section === "main" && goal !== null) {
         const p = level === 3 ? /^pillar:(.*)$/i.exec(title) : null;
         if (p) {
           pillar = { text: (p[1] ?? "").trim(), line: n, areas: [], notes: [], actions: [] };
           goal.pillars.push(pillar);
+        } else {
+          keep(line, n);
         }
       } else {
         // A sub-heading under Secondary goals or Changes ends what we read there.
         section = "none";
+        keep(line, n);
       }
       continue;
     }
 
     const li = LIST_ITEM.exec(line);
+    const item = (li?.[1] ?? "").trim();
     if (section === "main" && pillar !== null) {
-      if (li) {
-        pillar.actions.push({ ...splitAction((li[1] ?? "").trim()), line: n });
-        continue;
-      }
       const a = AREAS_LINE.exec(line);
-      if (a) for (const slug of wikilinks(a[1] ?? "")) if (!pillar.areas.includes(slug)) pillar.areas.push(slug);
       const nl = NOTES_LINE.exec(line);
-      if (nl) for (const slug of wikilinks(nl[1] ?? "")) if (!pillar.notes.includes(slug)) pillar.notes.push(slug);
+      if (li) {
+        const action = splitAction(item);
+        pillar.actions.push({ ...action, line: n });
+        const suffix = item.slice(action.text.length).trim();
+        if (suffix !== "") keep(`${action.text}: ${suffix}`, n);
+      } else if (a) {
+        for (const slug of wikilinks(a[1] ?? "")) if (!pillar.areas.includes(slug)) pillar.areas.push(slug);
+        if (moreThanLinks(a[1] ?? "")) keep(`${pillar.text}: ${line}`, n);
+      } else if (nl) {
+        for (const slug of wikilinks(nl[1] ?? "")) if (!pillar.notes.includes(slug)) pillar.notes.push(slug);
+        if ((nl[1] ?? "").trim() !== "") keep(`${pillar.text}: ${line}`, n);
+      } else {
+        keep(line, n);
+      }
     } else if (section === "secondary" && li) {
-      const s = splitSecondary(li[1] ?? "");
+      const s = splitSecondary(item);
       note.secondaryGoals.push({ text: s.text, line: n, areas: s.areas });
+      const suffix = item.slice(s.text.length).trim();
+      if (moreThanLinks(suffix.replace(/^Areas:/i, ""))) keep(`${s.text}: ${suffix}`, n);
     } else if (section === "changes" && li) {
-      note.changes.push(parseChange((li[1] ?? "").trim(), n));
+      note.changes.push(parseChange(item, n));
+    } else {
+      keep(line, n);
     }
   }
   return note;

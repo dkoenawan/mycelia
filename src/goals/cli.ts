@@ -1,15 +1,18 @@
 // The `goals` command group (DES-005, D5): the composition root, and the only
 // place that builds adapters. Called by the `mycelia` dispatcher (DES-007):
 //
+//   mycelia goals show <year>
 //   mycelia goals validate <path>
 //   mycelia goals session <year> [--continue]
 //   mycelia goals save-draft <year> [<json>]     (the draft JSON, or on stdin)
-//   mycelia goals sign-off <year>
+//   mycelia goals save-draft <year> --over <code> (the same on stdin, over only the draft shown; prints `show`)
+//   mycelia goals sign-off <year> [--draft <code>]
 //   mycelia goals trace <year> [--cell <id> | --note <slug> | --areas <a,b>]
 //   mycelia goals links <year>
 //
 // Exit codes: 0 done; 1 refused (errors, or nothing to do), nothing changed;
-// 2 usage error, unreadable file, or can't start. Never runs git add or commit.
+// 2 usage error, unreadable file, or can't start; 3 the draft isn't the one with
+// the code given in --over or --draft, nothing changed. Never runs git add or commit.
 import path from "node:path";
 import { z } from "zod";
 import { REPO_ROOT } from "../lib/paths.ts";
@@ -21,18 +24,22 @@ import { FsNoteReader } from "./adapters/reader.ts";
 import { defaultSessionDeps, runSession, type SessionDeps } from "./adapters/session.ts";
 import { FsVisionVault } from "./adapters/vault.ts";
 import type { Clock } from "./application/ports.ts";
-import { checkCellLinks, saveDraft, signOff, trace, validateNote, type TraceQuery, type DraftBody, type Refusal } from "./application/use-cases.ts";
+import { checkCellLinks, saveDraft, showYear, signOff, trace, validateNote, type TraceQuery, type DraftBody, type Refusal } from "./application/use-cases.ts";
 import type { Cell } from "./domain/trace.ts";
 import type { Diagnostic, YearGoals } from "./domain/model.ts";
+import type { YearView } from "./domain/view.ts";
 
-export const EXIT = { ok: 0, refused: 1, usage: 2 } as const;
+export const EXIT = { ok: 0, refused: 1, usage: 2, changed: 3 } as const;
 
 export const USAGE = [
   "usage: mycelia goals <command>",
+  "  show <year>                    print what is saved for the year, as JSON",
   "  validate <path>                check a year-goals note",
   "  session <year> [--continue]    draft the year's goals with the agent",
   "  save-draft <year> [<json>]     write the year's inbox draft from JSON (argument or stdin)",
-  "  sign-off <year>                make the year's inbox draft its current goals",
+  "  save-draft <year> --over <code>  the same from stdin, only over the draft `show` gave that code, or `none`",
+  "  sign-off <year> [--draft <code>]",
+  "                                 make the year's inbox draft its current goals; with --draft, only the draft with that code",
   "  trace <year> [--cell <id> | --note <slug> | --areas <a,b>]",
   "                                 list a cell's notes, a note's cells, the cells for areas, or all cells",
   "  links <year>                   check the cell links of the year's current goals against the vault",
@@ -92,11 +99,18 @@ function printDiagnostics(io: Io, label: string, diagnostics: readonly Diagnosti
 function printRefusal(io: Io, label: string, r: Refusal): number {
   printDiagnostics(io, label, r.diagnostics);
   io.err(`${label}: ${r.message}`);
-  return r.kind === "cant-start" ? EXIT.usage : EXIT.refused;
+  return { refused: EXIT.refused, "cant-start": EXIT.usage, changed: EXIT.changed }[r.kind];
 }
 
 function parseYear(s: string | undefined): number | null {
   return s !== undefined && /^\d{4}$/.test(s) ? Number(s) : null;
+}
+
+/** The value of `<year> <flag> <value>`: undefined when there is no flag after the year, null when it is used wrongly. */
+function flagValue(args: readonly string[], flag: string): string | null | undefined {
+  const [, name, value, ...rest] = args;
+  if (!name?.startsWith("--")) return undefined;
+  return name === flag && value !== undefined && value !== "" && rest.length === 0 ? value : null;
 }
 
 const counts = (d: readonly Diagnostic[]): string => {
@@ -130,6 +144,30 @@ export function parseDraftJson(text: string): { ok: true; body: DraftBody } | { 
 
 // --- subcommands ----------------------------------------------------------
 
+const ESCAPES: Readonly<Record<string, string>> = { "<": "\\u003c", ">": "\\u003e", "&": "\\u0026" };
+
+/**
+ * A year as `show` prints it. `<`, `>` and `&` are written as escapes: the text can't close the script block
+ * it is pasted into, and a message that carries it between the project and the machine can't change it.
+ */
+export const showJson = (view: YearView): string => JSON.stringify(view, null, 2).replace(/[<>&]/g, (c) => ESCAPES[c] ?? c);
+
+async function printYear(year: number, deps: CliDeps): Promise<number> {
+  const r = await showYear(year, { vault: new FsVisionVault(deps.root), areas: new FsAreaIndex(deps.root) });
+  if (!r.ok) return printRefusal(deps.io, `show ${year}`, r);
+  deps.io.out(showJson(r.view));
+  return EXIT.ok;
+}
+
+async function cmdShow(args: string[], deps: CliDeps): Promise<number> {
+  const year = parseYear(args[0]);
+  if (year === null || args.length > 1) {
+    deps.io.err("usage: mycelia goals show <year>   (a four-digit year)");
+    return EXIT.usage;
+  }
+  return printYear(year, deps);
+}
+
 async function cmdValidate(args: string[], deps: CliDeps): Promise<number> {
   const [file, ...rest] = args;
   if (file === undefined || rest.length > 0) {
@@ -148,19 +186,21 @@ async function cmdValidate(args: string[], deps: CliDeps): Promise<number> {
 
 async function cmdSaveDraft(args: string[], deps: CliDeps): Promise<number> {
   const year = parseYear(args[0]);
-  if (year === null || args.length > 2) {
-    deps.io.err("usage: mycelia goals save-draft <year> [<json>]   (a four-digit year; the draft JSON as the argument or on stdin)");
+  const over = flagValue(args, "--over");
+  if (year === null || over === null || (over === undefined && args.length > 2)) {
+    deps.io.err("usage: mycelia goals save-draft <year> [<json>]   (a four-digit year; the draft JSON as the argument or on stdin)\n       mycelia goals save-draft <year> --over <code>|none   (the draft JSON on stdin)");
     return EXIT.usage;
   }
   const label = `save-draft ${year}`;
-  const json = args[1] ?? (await deps.io.readStdin());
+  const json = (over === undefined ? args[1] : undefined) ?? (await deps.io.readStdin());
   const parsed = parseDraftJson(json);
   if (!parsed.ok) {
     deps.io.err(`${label}: ${parsed.message}\nNothing was changed.`);
     return EXIT.refused;
   }
-  const r = await saveDraft(year, parsed.body, { vault: new FsVisionVault(deps.root), probe: new GitIgnoreProbe(deps.root), clock: deps.clock, areas: new FsAreaIndex(deps.root) });
+  const r = await saveDraft(year, parsed.body, { vault: new FsVisionVault(deps.root), probe: new GitIgnoreProbe(deps.root), clock: deps.clock, areas: new FsAreaIndex(deps.root) }, over);
   if (!r.ok) return printRefusal(deps.io, label, r);
+  if (over !== undefined) return printYear(year, deps);
   printDiagnostics(deps.io, r.path, r.diagnostics);
   deps.io.out(`saved ${r.path}: ${summary({ year, status: "draft", signedOff: null, ...parsed.body, changes: [] })}`);
   return EXIT.ok;
@@ -168,12 +208,13 @@ async function cmdSaveDraft(args: string[], deps: CliDeps): Promise<number> {
 
 async function cmdSignOff(args: string[], deps: CliDeps): Promise<number> {
   const year = parseYear(args[0]);
-  if (year === null || args.length > 1) {
-    deps.io.err("usage: mycelia goals sign-off <year>   (a four-digit year)");
+  const shown = flagValue(args, "--draft");
+  if (year === null || shown === null || (shown === undefined && args.length > 1)) {
+    deps.io.err("usage: mycelia goals sign-off <year> [--draft <code>]   (a four-digit year)");
     return EXIT.usage;
   }
   const label = `00-inbox/${year}-goals.md`;
-  const r = await signOff(year, { vault: new FsVisionVault(deps.root), probe: new GitIgnoreProbe(deps.root), clock: deps.clock, areas: new FsAreaIndex(deps.root) });
+  const r = await signOff(year, { vault: new FsVisionVault(deps.root), probe: new GitIgnoreProbe(deps.root), clock: deps.clock, areas: new FsAreaIndex(deps.root) }, shown);
   if (!r.ok) return printRefusal(deps.io, label, r);
   printDiagnostics(deps.io, label, r.diagnostics);
   if (r.archived !== null) deps.io.out(`archived the earlier note, unchanged: ${r.archived}`);
@@ -243,6 +284,8 @@ function cmdSession(args: string[], deps: CliDeps): Promise<number> {
 export async function run(args: string[], deps: CliDeps = defaultDeps()): Promise<number> {
   const [cmd, ...rest] = args;
   switch (cmd) {
+    case "show":
+      return cmdShow(rest, deps);
     case "validate":
       return cmdValidate(rest, deps);
     case "save-draft":

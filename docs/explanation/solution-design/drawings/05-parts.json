@@ -22,7 +22,7 @@
     },
     "repository": {
       "url": "https://github.com/dkoenawan/mycelia",
-      "revision": "85f6ca659b42b7962211bc965741ae106d1a9f2f"
+      "revision": "579a3933adceb443e6a234046d358ede425835c0"
     }
   },
   "components": [
@@ -240,6 +240,9 @@
       "sources": [
         {
           "path": "plugin/skills/capture/SKILL.md"
+        },
+        {
+          "path": "plugin/skills/goals/SKILL.md"
         }
       ]
     }
@@ -310,6 +313,14 @@
       "fromSide": "bottom",
       "toSide": "top",
       "label": "talks"
+    },
+    {
+      "id": "e4",
+      "from": "pl",
+      "to": "cmd",
+      "fromSide": "left",
+      "toSide": "left",
+      "label": "goals, ask"
     },
     {
       "id": "e5",

@@ -1,7 +1,7 @@
 {
   "name": "mycelia",
-  "version": "0.2.0",
-  "description": "Capture what is worth keeping, review the drafts, and ask your notes, from a Claude project or on the machine that holds them.",
+  "version": "0.3.0",
+  "description": "Capture what is worth keeping, review the drafts, ask your notes, and set the year's goals, from a Claude project or on the machine that holds them.",
   "author": { "name": "dkoenawan" },
   "repository": "https://github.com/dkoenawan/mycelia"
 }

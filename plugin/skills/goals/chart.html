@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Year goals</title>
+<meta name="claude:search" content="One year's goals, drawn as Mandala Charts. Each main goal is a 9 by 9 grid: the goal in the centre, its pillars around it, and each pillar's actions in a block of their own. Empty cells are dashed. Secondary goals are listed below. It is for looking at, not for editing.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#1c1f23);--ink:light-dark(#17191c,#e9ebee);--soft:light-dark(#555c64,#a9b0b8);
+--goal:light-dark(#17191c,#000000);--goal-edge:light-dark(#17191c,#8b929a);
+--pillar:light-dark(#b7bdc4,#59616a);--pillar-ink:light-dark(#17191c,#ffffff);
+--action:light-dark(#eceef0,#31363c);--empty:light-dark(#9aa1a9,#5c646d);
+--miss:light-dark(#8a2c0d,#ffb59a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;overflow-x:clip}
+main{max-width:1180px;margin:0 auto;padding:28px 16px 56px;overflow-wrap:anywhere}
+h1{margin:0;font-size:34px;line-height:1.1}
+h2{margin:40px 0 12px;font-size:22px;line-height:1.25}
+p{margin:8px 0 0}
+ul{margin:0;padding-left:20px}
+li{margin:5px 0}
+.state{color:var(--soft)}
+.state b{color:var(--ink)}
+.chart{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.block{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(74px,1fr);gap:4px}
+/* The goal's block comes first in the page and sits in the middle; the others fill the places around it, in order. */
+.middle{grid-area:2/2}
+.cell{display:flex;flex-direction:column;justify-content:center;gap:4px;padding:6px 5px;border:1px solid transparent;border-radius:4px;text-align:center;font-size:13px;line-height:1.25;hyphens:auto}
+.goal{background:var(--goal);border-color:var(--goal-edge);color:#fff;font-weight:700;font-size:14px}
+.pillar{background:var(--pillar);color:var(--pillar-ink);font-weight:600}
+.action{background:var(--action)}
+.empty{border:1px dashed var(--empty)}
+.area{font-size:11px;font-weight:400}
+.miss{align-self:center;padding:1px 5px;border-radius:3px;background:var(--bg);color:var(--miss);font-style:italic}
+li .area{margin-left:8px;font-size:13px;color:var(--soft)}
+li .miss{color:var(--miss)}
+@media(max-width:960px) and (min-width:681px){
+  .chart{gap:8px}.block{gap:2px}
+  .cell{padding:5px 1px}.cell,.goal{font-size:11px}.cell .area{font-size:10px}.miss{padding:1px 3px}
+}
+@media(max-width:680px){
+  .chart{grid-template-columns:minmax(0,1fr);gap:20px}
+  .middle{grid-area:auto}
+}
+</style>
+</head>
+<body>
+<main id="page"></main>
+
+<!-- Put the JSON that `mycelia goals show` printed between the two script tags below,
+     in place of the words there. Everything on the page is drawn from it, so leave the script and the styles as they are. -->
+<script type="application/json" id="saved">PASTE THE JSON HERE</script>
+
+<script>
+{
+  const PLACES = 8; // the pillars around a goal, and the actions around a pillar
+
+  // Text is only ever added as text, never as HTML.
+  const el = (tag, className, ...children) => {
+    const e = document.createElement(tag);
+    if (className) e.className = className;
+    e.append(...children);
+    return e;
+  };
+
+  const draw = (year) => {
+    const known = new Set(year.knownAreas);
+    const areas = (names) => names.map((a) => known.has(a) ? el("span", "area", a) : el("span", "area miss", `${a}: no note yet`));
+    const pillarAreas = (p) => p.areas.length > 0 ? areas(p.areas) : [el("span", "area miss", "no area yet")];
+
+    const empty = () => el("div", "cell empty");
+    const pillarCell = (p) => p ? el("div", "cell pillar", el("span", "", p.name), ...pillarAreas(p)) : empty();
+    const actionCell = (a) => a === undefined ? empty() : el("div", "cell action", a);
+    // Eight cells around the one in the centre, in reading order.
+    const block = (className, centre, around) => {
+      const cells = Array.from({ length: PLACES }, (_, i) => around(i));
+      cells.splice(PLACES / 2, 0, centre);
+      return el("section", className, ...cells);
+    };
+    const chart = (g) => el("div", "chart",
+      block("block middle", el("div", "cell goal", g.centre), (i) => pillarCell(g.pillars[i])),
+      ...Array.from({ length: PLACES }, (_, i) => block("block", pillarCell(g.pillars[i]), (k) => actionCell(g.pillars[i]?.actions[k]))));
+
+    const list = (title, items) => items.length > 0 ? [el("h2", "", title), el("ul", "", ...items)] : [];
+    const beyond = (g) => [
+      ...g.pillars.slice(0, PLACES).flatMap((p) => p.actions.slice(PLACES).map((a) => el("li", "", `${p.name}: ${a}`))),
+      ...g.pillars.slice(PLACES).map((p) => el("li", "", p.name, ...pillarAreas(p),
+        ...(p.actions.length > 0 ? [el("ul", "", ...p.actions.map((a) => el("li", "", a)))] : []))),
+    ];
+
+    const state = {
+      none: () => [`Nothing is saved for ${year.year} yet.`],
+      draft: () => [el("b", "", "Draft"), ` ${year.code}. Nothing counts until you sign it off.`],
+      "signed-off": () => [el("b", "", "Signed off")],
+    }[year.state]();
+    return [
+      el("h1", "", `${year.year} goals`),
+      el("p", "state", ...state),
+      ...year.mainGoals.flatMap((g) => [el("h2", "", g.centre), chart(g)]),
+      ...year.mainGoals.flatMap((g) => list(`Beyond the chart's ${PLACES}: ${g.centre}`, beyond(g))),
+      ...list("Secondary goals", year.secondaryGoals.map((s) => el("li", "", s.text, ...areas(s.areas)))),
+      ...list("Also in your note, not on the chart", year.notOnChart.map((t) => el("li", "", t))),
+    ];
+  };
+
+  let content;
+  try {
+    content = draw(JSON.parse(document.getElementById("saved").textContent));
+  } catch {
+    content = [el("p", "", "The goals on this page can't be read. Ask Claude to draw the chart again.")];
+  }
+  document.getElementById("page").append(...content);
+}
+</script>
+</body>
+</html>

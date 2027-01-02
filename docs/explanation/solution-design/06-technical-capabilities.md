@@ -13,11 +13,11 @@
 | Capture core | **T19** | Save, draft, show, change, move under another parent and decide captures the same way for every channel | `src/capture` | F1 | live |
 | Notion connector | **T8** | Turn Notion rows into captures and write the outcome back | `integration/notion` | F1 | live |
 | Goals | **T10** | Hold a conversation that can only save a draft | `src/goals`, Claude Code | F5 | live |
-| | **T11** | Parse, check, link and sign off goals and focus | `src/goals`, `src/focus` | F5, F6 | live |
+| | **T11** | Show, parse, check, link and sign off goals and focus, and refuse a draft that changed since it was shown | `src/goals`, `src/focus` | F5, F6 | live |
 | Command | **T16** | One command for runtime features | `src/mycelia.ts` | F1 to F3, F5, F6 | partly |
 | Install and registry | **T12** | Install, and check that an install works | Taskfile, `scripts/` | F12 | live |
 | | **T17** | Create a note for each area on the operator's list | `scripts/` | F9 | live |
 | | **T18** | Append what a run did to the day's note | `src/lib`, `scripts/lib` | F1, F13 | live |
 | | **T13** | Know every scheduled job and say when one fails | `control/` registry | F13 | partly |
-| Mycelia plugin | **T9** | Teach Claude, in a project and on the machine, to capture, review and ask | `plugin/` | F1, F2 | partly |
+| Mycelia plugin | **T9** | Teach Claude, in a project and on the machine, to capture, review, ask, and set and draw the year's goals | `plugin/` | F1, F2, F5 | partly |
 | Growth loop | **T14** | Find a project's gaps, research and plan | [#27](https://github.com/dkoenawan/mycelia/issues/27) | F4 | planned |

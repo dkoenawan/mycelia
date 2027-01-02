@@ -31,20 +31,22 @@ Today it holds the year and the quarter. A longer view is not designed yet.
 
 ### F5. Set the year's goals
 
-**What it can do:** talk goals through, sign them off and trace them to notes.
+**What it can do:** talk goals through, see each main goal as a chart, sign them off and trace them to notes.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="drawings/04-set-the-years-goals-dark.svg">
-  <img alt="Talk, save a draft, edit it, sign it off." src="drawings/04-set-the-years-goals-light.svg">
+  <img alt="Talk, save a draft, see it as a chart, sign it off." src="drawings/04-set-the-years-goals-light.svg">
 </picture>
 
 | | It must | Also needs |
 |---|---|---|
-| **F5.1** | Draft goals in conversation, saving only a draft | T10, T11 |
+| **F5.1** | Draft goals in conversation, in the operator's Claude project or the terminal, saving only a draft | T9, T10, T11 |
 | **F5.2** | Count goals only after sign-off, and keep replaced ones | T11 |
 | **F5.3** | Show which notes serve a goal | T11, T16 |
+| **F5.4** | Draw each main goal as a 9 × 9 chart from the saved draft, with its empty cells and each pillar's area ([D28](08-decisions.md)) | T9, T11 |
+| **F5.5** | From a project, save over or sign off only the draft the operator was shown | T9, T11 |
 
-**Also meets:** N1, N4, N5. **Patterns:** P6. Details: [how year goals work](../year-goals/overview.md).
+**Also meets:** N1, N4, N5. **Patterns:** P6. Details: [how year goals work](../year-goals/overview.md) and [setting them from a project](../../how-to/set-the-years-goals.md).
 
 ### F6. Choose the quarter's focus
 

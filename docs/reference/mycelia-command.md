@@ -21,7 +21,7 @@ From the repository root, after `task deps:node`:
 | Group | Commands | Reference |
 |---|---|---|
 | `capture` | `save`, `status [<id>]`, `revise <id>`, `set-parent <id>@<draft>`, `decide`, `draft [--preflight]` | [Capture](capture.md) |
-| `goals` | `validate <path>`, `session <year> [--continue]`, `save-draft <year> [<json>]`, `sign-off <year>`, `trace <year> […]`, `links <year>` | [Year-goals note format](year-goals/format.md#commands) |
+| `goals` | `show <year>`, `validate <path>`, `session <year> [--continue]`, `save-draft <year> [<json>]`, `save-draft <year> --over <code>`, `sign-off <year> [--draft <code>]`, `trace <year> […]`, `links <year>` | [Year-goals note format](year-goals/format.md#commands) |
 | `focus` | `draft <year>-q<n>`, `confirm <year>-q<n>`, `show <year>-q<n>` | [Quarterly focus](quarterly-focus.md) |
 | `know` | `check`, `hubs`, `ask "question"`, `map [name]`, `find "words"`, `near slug`, `open slug [heading]`, `migrate plan [--parents]`, `migrate apply [--dry-run] [--only slug]` | [Note format](note-format.md#mycelia-know-check), [Vault reader](know-reader.md), [Migration](know-migrate.md) |
 
@@ -36,9 +36,9 @@ and its `--preflight`. `task notion:setup`, `task notion:pull` and `task notion:
 
 | Code | Meaning |
 |---|---|
-| The group's own | A group's exit code is passed through unchanged. For `capture`: see [its reference](capture.md#exit-codes). For `goals`: 0 success, 1 refused, 2 usage error or can't start. For `know`: 0 clean, 1 problems found, a hub skipped, or a read or ask that found nothing, 2 usage error, 4 the model is unavailable (`ask`) |
+| The group's own | A group's exit code is passed through unchanged. For `capture`: see [its reference](capture.md#exit-codes). For `goals`: 0 success, 1 refused, 2 usage error or can't start, 3 the draft isn't the one named by `--over` or `--draft`. For `know`: 0 clean, 1 problems found, a hub skipped, or a read or ask that found nothing, 2 usage error, 4 the model is unavailable (`ask`) |
 | 2 | Usage error from the dispatcher: no group, `help`, or an unknown group |
-| 3 | An unexpected failure in a group (an uncaught error). The stack is printed to stderr |
+| 3 | An unexpected failure in a group (an uncaught error). The stack is printed to stderr, after `mycelia: unexpected failure`, which tells it from a group's own 3 |
 
 ## How groups are wired
 
@@ -50,4 +50,4 @@ and its `--preflight`. `task notion:setup`, `task notion:pull` and `task notion:
   codes are tested under `task check:node` without starting a process.
   `test/mycelia.test.ts` covers the dispatcher.
 
-Origin: #36, #50, #51, #95
+Origin: #36, #50, #51, #95, #122

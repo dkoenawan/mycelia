@@ -131,9 +131,13 @@ Chart (a centre goal, up to 8 pillars, up to 8 actions per pillar), plus a short
 **secondary goals**, each linked to the areas it touches. The goal-pursuit features steer by
 them. Nothing counts until you sign it off, and the notes stay local in `01-vision/`.
 
+Set them in your own Claude project, where you see each main goal as a 9 × 9 chart: [set the
+year's goals from a Claude project](docs/how-to/set-the-years-goals.md). Or use the terminal:
+
 ```bash
 npx mycelia goals session 2027      # talk it through with the agent; the draft lands in 00-inbox/2027-goals.md
 npx mycelia goals sign-off 2027     # make the draft 2027's goals, in 01-vision/; an earlier one moves to 40-archive/vision/
+npx mycelia goals show 2027         # print what is saved for the year, as JSON
 npx mycelia goals validate <path>   # check a note: errors, warnings and what it found
 ```
 
@@ -146,8 +150,8 @@ npx mycelia focus confirm 2027-q1   # make it the quarter's focus, in 01-vision/
 ```
 
 **Needs:** Node.js 22.18 or later (`task deps:node`), and for the session, Claude Code
-installed and logged in. The session's agent can only save the draft; it can't write
-anywhere else, and nothing writes to `20-areas/`.
+installed and logged in. The terminal session's agent can only save the draft; it can't write
+anywhere else, and no goals command writes to `20-areas/`.
 
 - **Reference:** [the note format, its errors and warnings, the commands and their exit
   codes](docs/reference/year-goals/format.md), with a [template](docs/reference/year-goals/template.md)
