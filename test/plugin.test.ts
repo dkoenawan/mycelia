@@ -5,7 +5,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import path from "node:path";
-import { USAGE } from "../src/capture/cli.ts";
+import { USAGE as CAPTURE_USAGE } from "../src/capture/cli.ts";
+import { parseDraftJson, USAGE as GOALS_USAGE } from "../src/goals/cli.ts";
 import { parseFrontmatter, splitFrontmatter } from "../src/notes/domain/frontmatter.ts";
 import { REPO_ROOT } from "../src/lib/paths.ts";
 import { GROUPS } from "../src/mycelia.ts";
@@ -25,7 +26,7 @@ test("the marketplace points at the plugin, and the names agree", () => {
 });
 
 test("each skill is named after its folder, says when to use it, and first checks where it is", () => {
-  assert.deepEqual(skills.map((s) => s.name).sort(), ["ask", "capture"]);
+  assert.deepEqual(skills.map((s) => s.name).sort(), ["ask", "capture", "goals"]);
   for (const s of skills) {
     const fm = parseFrontmatter(splitFrontmatter(s.text).yaml).data;
     assert.equal(fm?.["name"], s.name);
@@ -35,16 +36,27 @@ test("each skill is named after its folder, says when to use it, and first check
   }
 });
 
+const USAGES: Record<string, string> = { capture: CAPTURE_USAGE, goals: GOALS_USAGE };
+
 test("every command and option a skill names exists", () => {
   let seen = 0;
   for (const s of skills) {
     for (const [, group = "", command = "", rest = ""] of s.text.matchAll(/npx mycelia (\w+) ([\w-]+)([^\n`]*)/g)) {
       seen++;
       assert.ok(Object.hasOwn(GROUPS, group), `${s.name}: mycelia ${group}`);
-      if (group !== "capture") continue;
-      assert.match(USAGE, new RegExp(`^  ${command} `, "m"), `${s.name}: mycelia capture ${command}`);
-      for (const [flag] of rest.matchAll(/--[a-z-]+/g)) assert.ok(USAGE.includes(flag), `${s.name}: ${flag}`);
+      const usage = USAGES[group];
+      if (usage === undefined) continue;
+      assert.match(usage, new RegExp(`^  ${command} `, "m"), `${s.name}: mycelia ${group} ${command}`);
+      for (const [flag] of rest.matchAll(/--[a-z-]+/g)) assert.ok(usage.includes(flag), `${s.name}: ${flag}`);
     }
   }
   assert.ok(seen >= 8);
+});
+
+test("the goals skill's example saves as written, and it names the place to paste in the chart page", () => {
+  const goals = skills.find((s) => s.name === "goals")?.text ?? "";
+  const example = /<<'END_OF_GOALS'\n([\s\S]*?)\nEND_OF_GOALS/.exec(goals)?.[1] ?? "";
+  assert.equal(parseDraftJson(example).ok, true);
+  const chart = readFileSync(path.join(PLUGIN, "skills/goals/chart.html"), "utf8");
+  assert.ok(goals.includes("`PASTE THE JSON HERE`") && chart.includes(">PASTE THE JSON HERE<"));
 });
