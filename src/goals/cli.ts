@@ -1,6 +1,7 @@
 // The `goals` command group (DES-005, D5): the composition root, and the only
 // place that builds adapters. Called by the `mycelia` dispatcher (DES-007):
 //
+//   mycelia goals show <year>
 //   mycelia goals validate <path>
 //   mycelia goals session <year> [--continue]
 //   mycelia goals save-draft <year> [<json>]     (the draft JSON, or on stdin)
@@ -21,7 +22,7 @@ import { FsNoteReader } from "./adapters/reader.ts";
 import { defaultSessionDeps, runSession, type SessionDeps } from "./adapters/session.ts";
 import { FsVisionVault } from "./adapters/vault.ts";
 import type { Clock } from "./application/ports.ts";
-import { checkCellLinks, saveDraft, signOff, trace, validateNote, type TraceQuery, type DraftBody, type Refusal } from "./application/use-cases.ts";
+import { checkCellLinks, saveDraft, showYear, signOff, trace, validateNote, type TraceQuery, type DraftBody, type Refusal } from "./application/use-cases.ts";
 import type { Cell } from "./domain/trace.ts";
 import type { Diagnostic, YearGoals } from "./domain/model.ts";
 
@@ -29,6 +30,7 @@ export const EXIT = { ok: 0, refused: 1, usage: 2 } as const;
 
 export const USAGE = [
   "usage: mycelia goals <command>",
+  "  show <year>                    print what is saved for the year, as JSON",
   "  validate <path>                check a year-goals note",
   "  session <year> [--continue]    draft the year's goals with the agent",
   "  save-draft <year> [<json>]     write the year's inbox draft from JSON (argument or stdin)",
@@ -129,6 +131,23 @@ export function parseDraftJson(text: string): { ok: true; body: DraftBody } | { 
 }
 
 // --- subcommands ----------------------------------------------------------
+
+/** Print a year as JSON. `<` is written as an escape, so the text can't close a script block it is pasted into. */
+async function printYear(year: number, deps: CliDeps): Promise<number> {
+  const r = await showYear(year, { vault: new FsVisionVault(deps.root), areas: new FsAreaIndex(deps.root) });
+  if (!r.ok) return printRefusal(deps.io, `show ${year}`, r);
+  deps.io.out(JSON.stringify(r.view, null, 2).replaceAll("<", "\\u003c"));
+  return EXIT.ok;
+}
+
+async function cmdShow(args: string[], deps: CliDeps): Promise<number> {
+  const year = parseYear(args[0]);
+  if (year === null || args.length > 1) {
+    deps.io.err("usage: mycelia goals show <year>   (a four-digit year)");
+    return EXIT.usage;
+  }
+  return printYear(year, deps);
+}
 
 async function cmdValidate(args: string[], deps: CliDeps): Promise<number> {
   const [file, ...rest] = args;
@@ -243,6 +262,8 @@ function cmdSession(args: string[], deps: CliDeps): Promise<number> {
 export async function run(args: string[], deps: CliDeps = defaultDeps()): Promise<number> {
   const [cmd, ...rest] = args;
   switch (cmd) {
+    case "show":
+      return cmdShow(rest, deps);
     case "validate":
       return cmdValidate(rest, deps);
     case "save-draft":

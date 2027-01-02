@@ -1,10 +1,11 @@
 // The goals use cases (DES-003): validateNote, currentGoals, saveDraft and
 // signOff. They see only the domain and the ports.
 import { applySignOff } from "../domain/edit.ts";
-import { isIsoDate, type Change, type Diagnostic, type MainGoal, type SecondaryGoal, type YearGoals } from "../domain/model.ts";
+import { isIsoDate, type Change, type Diagnostic, type MainGoal, type SecondaryGoal, type Status, type YearGoals } from "../domain/model.ts";
 import { parse, parseDetailed } from "../domain/parse.ts";
 import { renderDraft } from "../domain/render.ts";
 import { hasErrors, validate } from "../domain/validate.ts";
+import { draftCode, notOnChart, type YearView } from "../domain/view.ts";
 import { cells, checkLinks, duplicates, proposeCells, traceCell, traceNote, unnamedCells, type Cell, type CellTrace } from "../domain/trace.ts";
 import type { AreaIndex, Clock, IgnoreProbe, NoteCatalog, NoteReader, VisionVault } from "./ports.ts";
 
@@ -31,6 +32,16 @@ async function ensureIgnored(probe: IgnoreProbe, paths: readonly string[]): Prom
     message: `these paths aren't gitignored, so a goals note could be committed: ${open.join(", ")}. Restore the framework's .gitignore. Nothing was changed.`,
     diagnostics: [],
   };
+}
+
+/** The year's note in one state, or why it can't be used as that. `action` ends the sentence about errors. */
+function readNote(rel: string, text: string, year: number, want: Status, known: ReadonlySet<string> | null, action: string): { ok: true; goals: YearGoals; diagnostics: Diagnostic[] } | Refusal {
+  const diagnostics = validate(text, known);
+  if (hasErrors(diagnostics)) return refuse(`${rel} has errors, so it can't be ${action}. Nothing was changed.`, diagnostics);
+  const goals = parse(text);
+  if (goals.status !== want) return refuse(`${rel} isn't ${want === "draft" ? "a draft" : "signed off"} (status: ${goals.status ?? "missing"}). Nothing was changed.`, diagnostics);
+  if (goals.year !== year) return refuse(`${rel} is for year ${goals.year ?? "missing"}, not ${year}. Nothing was changed.`, diagnostics);
+  return { ok: true, goals, diagnostics };
 }
 
 // --- validateNote ---------------------------------------------------------
@@ -62,6 +73,38 @@ export async function currentGoals(year: number, deps: { vault: VisionVault }): 
   if (goals.status !== "signed-off") return { none: true, reason: `01-vision/${year}-goals.md isn't signed off (status: ${goals.status ?? "missing"})` };
   if (goals.year !== year) return { none: true, reason: `01-vision/${year}-goals.md is for year ${goals.year ?? "missing"}, not ${year}` };
   return { none: false, goals };
+}
+
+// --- showYear (#122) --------------------------------------------------------
+
+export type ShowResult = { ok: true; view: YearView } | Refusal;
+
+/** What is saved for the year: its draft if there is one, otherwise its signed-off goals. Changes nothing. */
+export async function showYear(year: number, deps: { vault: VisionVault; areas: AreaIndex }): Promise<ShowResult> {
+  const areas = await deps.areas.list();
+  const draft = await deps.vault.readDraft(year);
+  const current = await deps.vault.readCurrent(year);
+  const text = draft ?? current;
+  if (text === null) {
+    return { ok: true, view: { year, state: "none", code: null, mainGoals: [], secondaryGoals: [], notOnChart: [], replaces: null, warnings: [], knownAreas: areas } };
+  }
+  const state = draft === null ? "signed-off" : "draft";
+  const note = readNote(draft === null ? `01-vision/${year}-goals.md` : `00-inbox/${year}-goals.md`, text, year, state, new Set(areas), "shown");
+  if (!note.ok) return note;
+  return {
+    ok: true,
+    view: {
+      year,
+      state,
+      code: draft === null ? null : draftCode(draft),
+      mainGoals: note.goals.mainGoals,
+      secondaryGoals: note.goals.secondaryGoals,
+      notOnChart: notOnChart(text, state),
+      replaces: draft === null || current === null ? null : { signedOff: parse(current).signedOff, notOnChart: notOnChart(current, "signed-off") },
+      warnings: note.diagnostics.map((d) => `${d.where}: ${d.message}`),
+      knownAreas: areas,
+    },
+  };
 }
 
 // --- saveDraft (REQ-010, REQ-011) -------------------------------------------
@@ -125,11 +168,8 @@ export async function signOff(
 ): Promise<SignOffResult> {
   const draft = await deps.vault.readDraft(year);
   if (draft === null) return refuse(`no draft for ${year} in 00-inbox/ (expected 00-inbox/${year}-goals.md). Run \`npx mycelia goals session ${year}\` first. Nothing was changed.`);
-  const diagnostics = validate(draft, await knownAreas(deps.areas));
-  if (hasErrors(diagnostics)) return refuse(`00-inbox/${year}-goals.md has errors, so it can't be signed off. Nothing was changed.`, diagnostics);
-  const model = parse(draft);
-  if (model.status !== "draft") return refuse(`00-inbox/${year}-goals.md isn't a draft (status: ${model.status ?? "missing"}). Nothing was changed.`, diagnostics);
-  if (model.year !== year) return refuse(`00-inbox/${year}-goals.md is for year ${model.year ?? "missing"}, not ${year}. Nothing was changed.`, diagnostics);
+  const note = readNote(`00-inbox/${year}-goals.md`, draft, year, "draft", await knownAreas(deps.areas), "signed off");
+  if (!note.ok) return note;
 
   const today = deps.clock.today();
   const current = await deps.vault.readCurrent(year);
@@ -143,7 +183,7 @@ export async function signOff(
   const archived = current === null ? null : await deps.vault.archiveCurrent(year, today);
   const path = await deps.vault.commitCurrent(year);
   await deps.vault.removeDraft(year);
-  return { ok: true, path, archived, diagnostics };
+  return { ok: true, path, archived, diagnostics: note.diagnostics };
 }
 
 // --- traceability (#37) -----------------------------------------------------
