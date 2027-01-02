@@ -200,3 +200,83 @@ test("show writes < as an escape, so its JSON can't end the script block of the 
   assert.ok(!r.stdout.includes("<"));
   assert.deepEqual((JSON.parse(r.stdout) as View).mainGoals, [{ centre, pillars: [] }]);
 }));
+
+// --- saving over, and signing off, only the draft that was shown ------------
+
+const OTHER = { mainGoals: [{ centre: "Grow herbs" }] };
+
+test("save-draft --over none saves a year's first draft and prints it as show does", () => withVault(async (v) => {
+  v.write(CURRENT, signed("## Secondary goals\n\n- Bake\n"));
+  const r = await goals(v, ["save-draft", "2027", "--over", "none"], GARDEN);
+  assert.equal(r.code, EXIT.ok, r.stderr);
+  assert.equal(r.stdout, (await goals(v, ["show", "2027"])).stdout);
+  assert.equal((JSON.parse(r.stdout) as View).state, "draft");
+}));
+
+test("save-draft --over <code> replaces the draft with that code, and gives the next code", () => withVault(async (v) => {
+  const first = JSON.parse((await goals(v, ["save-draft", "2027", "--over", "none"], GARDEN)).stdout) as View;
+  const r = await goals(v, ["save-draft", "2027", "--over", first.code ?? ""], OTHER);
+  assert.equal(r.code, EXIT.ok, r.stderr);
+  const second = JSON.parse(r.stdout) as View;
+  assert.deepEqual(second.mainGoals, [{ centre: "Grow herbs", pillars: [] }]);
+  assert.notEqual(second.code, first.code);
+}));
+
+test("save-draft --over exits 3 and changes nothing when the draft isn't the one that was shown", () => withVault(async (v) => {
+  const gone = await goals(v, ["save-draft", "2027", "--over", "3f9a1c20b7de"], GARDEN);
+  assert.equal(gone.code, 3);
+  assert.match(gone.stderr, /there is no draft for 2027/);
+
+  const { code } = JSON.parse((await goals(v, ["save-draft", "2027", "--over", "none"], GARDEN)).stdout) as View;
+  v.write(DRAFT, `${readFileSync(path.join(v.root, DRAFT), "utf8")}\nA line added by hand.\n`);
+  const before = files(v);
+  for (const over of [code ?? "", "none"]) {
+    const r = await goals(v, ["save-draft", "2027", "--over", over], OTHER);
+    assert.equal(r.code, 3);
+    assert.equal(r.stdout, "");
+    assert.match(r.stderr, /the draft has changed since it was shown.*mycelia goals show 2027.*Nothing was changed/);
+  }
+  assert.deepEqual(files(v), before);
+}));
+
+test("sign-off --draft <code> signs off the draft with that code", () => withVault(async (v) => {
+  const { code } = JSON.parse((await goals(v, ["save-draft", "2027", "--over", "none"], GARDEN)).stdout) as View;
+  const r = await goals(v, ["sign-off", "2027", "--draft", code ?? ""]);
+  assert.equal(r.code, EXIT.ok, r.stderr);
+  assert.match(r.stdout, /signed off: 01-vision\/2027-goals\.md/);
+  assert.equal((await shown(v)).state, "signed-off");
+}));
+
+test("sign-off --draft exits 3 and changes nothing when the draft was edited, or is gone", () => withVault(async (v) => {
+  v.write(CURRENT, signed("## Secondary goals\n\n- Bake\n"));
+  const { code } = JSON.parse((await goals(v, ["save-draft", "2027", "--over", "none"], GARDEN)).stdout) as View;
+  // An edit that also breaks the note still counts as an edit first.
+  v.write(DRAFT, readFileSync(path.join(v.root, DRAFT), "utf8").replace("- Draw a bed plan", "-"));
+  const before = files(v);
+  const edited = await goals(v, ["sign-off", "2027", "--draft", code ?? ""]);
+  assert.equal(edited.code, 3);
+  assert.match(edited.stderr, /the draft has changed since it was shown/);
+  assert.deepEqual(files(v), before);
+
+  execFileSync("rm", [path.join(v.root, DRAFT)]);
+  assert.equal((await goals(v, ["sign-off", "2027", "--draft", code ?? ""])).code, 3);
+}));
+
+test("with --over or --draft, the other refusals keep their exit codes", () => withVault(async (v) => {
+  assert.equal((await goals(v, ["save-draft", "2027", "--over", "none"], "{not json")).code, EXIT.refused);
+  assert.equal((await goals(v, ["save-draft", "2027", "--over", "none"], {})).code, EXIT.refused);
+  for (const args of [
+    ["save-draft", "2027", "--over"],
+    ["save-draft", "2027", "--over", ""],
+    ["save-draft", "27", "--over", "none"],
+    ["save-draft", "2027", "{}", "--over", "none"],
+    ["save-draft", "2027", "--draft", "none"],
+    ["sign-off", "2027", "--draft"],
+    ["sign-off", "2027", "--over", "none"],
+    ["sign-off", "2027", "--draft", "a", "b"],
+  ]) {
+    const r = await goals(v, args, GARDEN);
+    assert.equal(r.code, EXIT.usage, args.join(" "));
+    assert.match(r.stderr, /^usage: mycelia goals /);
+  }
+}));

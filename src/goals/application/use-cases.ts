@@ -5,19 +5,34 @@ import { isIsoDate, type Change, type Diagnostic, type MainGoal, type SecondaryG
 import { parse, parseDetailed } from "../domain/parse.ts";
 import { renderDraft } from "../domain/render.ts";
 import { hasErrors, validate } from "../domain/validate.ts";
-import { draftCode, notOnChart, type YearView } from "../domain/view.ts";
+import { draftCode, NO_DRAFT, notOnChart, type YearView } from "../domain/view.ts";
 import { cells, checkLinks, duplicates, proposeCells, traceCell, traceNote, unnamedCells, type Cell, type CellTrace } from "../domain/trace.ts";
 import type { AreaIndex, Clock, IgnoreProbe, NoteCatalog, NoteReader, VisionVault } from "./ports.ts";
 
-/** A use case that changed nothing. `cant-start` is an environment fault; `refused` is about the note or the input. */
+/**
+ * A use case that changed nothing. `cant-start` is an environment fault; `refused` is about the note
+ * or the input; `changed` means the draft isn't the one the caller was shown (#122).
+ */
 export interface Refusal {
   ok: false;
-  kind: "refused" | "cant-start";
+  kind: "refused" | "cant-start" | "changed";
   message: string;
   diagnostics: Diagnostic[];
 }
 
 const refuse = (message: string, diagnostics: Diagnostic[] = []): Refusal => ({ ok: false, kind: "refused", message, diagnostics });
+
+/**
+ * Refuse unless the year's draft is still the one that was shown: the draft with the code `shown`, or
+ * no draft for `NO_DRAFT`. Reads it afresh, so call it again just before writing over or moving it.
+ */
+async function ensureShown(vault: VisionVault, year: number, shown: string | undefined): Promise<Refusal | null> {
+  if (shown === undefined) return null;
+  const draft = await vault.readDraft(year);
+  if ((draft === null ? NO_DRAFT : draftCode(draft)) === shown) return null;
+  const what = draft === null ? `there is no draft for ${year} any more` : "the draft has changed since it was shown";
+  return { ok: false, kind: "changed", message: `${what}. Look at it again with \`npx mycelia goals show ${year}\`. Nothing was changed.`, diagnostics: [] };
+}
 
 async function knownAreas(areas: AreaIndex | undefined): Promise<ReadonlySet<string> | null> {
   return areas ? new Set(await areas.list()) : null;
@@ -117,11 +132,15 @@ export interface DraftBody {
 
 export type SaveResult = { ok: true; path: string; diagnostics: Diagnostic[] } | Refusal;
 
+/** Write the year's draft. With `over`, only over the draft that has that code, or `NO_DRAFT`. */
 export async function saveDraft(
   year: number,
   body: DraftBody,
   deps: { vault: VisionVault; probe: IgnoreProbe; clock: Clock; areas?: AreaIndex },
+  over?: string,
 ): Promise<SaveResult> {
+  const changed = await ensureShown(deps.vault, year, over);
+  if (changed) return changed;
   if (body.mainGoals.length === 0 && body.secondaryGoals.length === 0) {
     return refuse("the draft has no goal at all: agree at least one centre goal or secondary goal before saving. Nothing was changed.");
   }
@@ -141,6 +160,8 @@ export async function saveDraft(
   if (hasErrors(diagnostics)) return refuse("the draft isn't a valid year-goals note. Nothing was changed.", diagnostics);
   const fault = await ensureIgnored(deps.probe, deps.vault.writePaths(year, today));
   if (fault) return fault;
+  const changedSince = await ensureShown(deps.vault, year, over);
+  if (changedSince) return changedSince;
   const path = await deps.vault.writeDraft(year, text);
   return { ok: true, path, diagnostics };
 }
@@ -160,12 +181,16 @@ export function updateEntry(date: string, earlierSignedOff: string | null): Chan
 /**
  * Make the year's inbox draft its current goals. Writes, in order: the new
  * note to a temporary file in 01-vision/, a copy of the earlier note to the
- * archive, the rename into place, then removal of the inbox draft.
+ * archive, the rename into place, then removal of the inbox draft. With
+ * `shown`, only the draft that has that code.
  */
 export async function signOff(
   year: number,
   deps: { vault: VisionVault; probe: IgnoreProbe; clock: Clock; areas?: AreaIndex },
+  shown?: string,
 ): Promise<SignOffResult> {
+  const changed = await ensureShown(deps.vault, year, shown);
+  if (changed) return changed;
   const draft = await deps.vault.readDraft(year);
   if (draft === null) return refuse(`no draft for ${year} in 00-inbox/ (expected 00-inbox/${year}-goals.md). Run \`npx mycelia goals session ${year}\` first. Nothing was changed.`);
   const note = readNote(`00-inbox/${year}-goals.md`, draft, year, "draft", await knownAreas(deps.areas), "signed off");
@@ -179,6 +204,8 @@ export async function signOff(
   const carried = current === null ? [] : [...parse(current).changes, updateEntry(today, parse(current).signedOff)];
   const text = applySignOff(draft, today, carried);
 
+  const changedSince = await ensureShown(deps.vault, year, shown);
+  if (changedSince) return changedSince;
   await deps.vault.writeCurrentTemp(year, text);
   const archived = current === null ? null : await deps.vault.archiveCurrent(year, today);
   const path = await deps.vault.commitCurrent(year);

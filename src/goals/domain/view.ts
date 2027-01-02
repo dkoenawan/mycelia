@@ -20,6 +20,9 @@ export interface YearView {
   knownAreas: string[];
 }
 
+/** In place of a draft's code: the year has no draft. */
+export const NO_DRAFT = "none";
+
 /** The code of a draft: the first 12 characters of the SHA-256 of the whole note, so any edit changes it. */
 export function draftCode(text: string): string {
   return createHash("sha256").update(text, "utf8").digest("hex").slice(0, 12);
