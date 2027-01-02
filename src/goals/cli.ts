@@ -27,6 +27,7 @@ import type { Clock } from "./application/ports.ts";
 import { checkCellLinks, saveDraft, showYear, signOff, trace, validateNote, type TraceQuery, type DraftBody, type Refusal } from "./application/use-cases.ts";
 import type { Cell } from "./domain/trace.ts";
 import type { Diagnostic, YearGoals } from "./domain/model.ts";
+import type { YearView } from "./domain/view.ts";
 
 export const EXIT = { ok: 0, refused: 1, usage: 2, changed: 3 } as const;
 
@@ -143,11 +144,13 @@ export function parseDraftJson(text: string): { ok: true; body: DraftBody } | { 
 
 // --- subcommands ----------------------------------------------------------
 
-/** Print a year as JSON. `<` is written as an escape, so the text can't close a script block it is pasted into. */
+/** A year as `show` prints it. `<` is written as an escape, so the text can't close the script block it is pasted into. */
+export const showJson = (view: YearView): string => JSON.stringify(view, null, 2).replaceAll("<", "\\u003c");
+
 async function printYear(year: number, deps: CliDeps): Promise<number> {
   const r = await showYear(year, { vault: new FsVisionVault(deps.root), areas: new FsAreaIndex(deps.root) });
   if (!r.ok) return printRefusal(deps.io, `show ${year}`, r);
-  deps.io.out(JSON.stringify(r.view, null, 2).replaceAll("<", "\\u003c"));
+  deps.io.out(showJson(r.view));
   return EXIT.ok;
 }
 
