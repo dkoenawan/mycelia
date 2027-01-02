@@ -44,7 +44,7 @@
     {
       "id": "s2",
       "type": "frontend",
-      "label": "Edit and sign off",
+      "label": "See and sign off",
       "icon": "none",
       "pos": [
         470,
@@ -54,7 +54,7 @@
         190,
         60
       ],
-      "sublabel": "the draft"
+      "sublabel": "the draft as a chart"
     },
     {
       "id": "s3",

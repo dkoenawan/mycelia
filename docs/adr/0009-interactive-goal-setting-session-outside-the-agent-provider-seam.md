@@ -6,6 +6,8 @@ status: accepted
 deciders: [operator]
 ---
 
+> **Amended 2027-01-02 (#122):** goals can also be set from the operator's own Claude project, through the Mycelia plugin's `goals` skill. That is the kind of skill this decision rejected, because there instructions limit Claude and not code. It is accepted there for the reason in D23: the operator talks and approves in that project. The commands still check every save and sign-off, and refuse a draft that changed since it was shown. The terminal session below is unchanged. See D28 in the [decisions](../explanation/solution-design/08-decisions.md).
+
 ## Context
 
 Setting the year's goals takes a conversation. The operator and the agent work through

@@ -8,7 +8,7 @@ Markdown with the vault's frontmatter, so it reads as text in any Markdown previ
 mycelia or Obsidian plugins.
 
 - **Template:** [`template.md`](template.md), a valid note with placeholder text. Copy it,
-  or let the goal-setting session write the draft for you.
+  or [talk it through with Claude](../../how-to/set-the-years-goals.md), which writes the draft for you.
 - **Example:** [`example-2027-goals.md`](example-2027-goals.md), a complete signed-off note:
   2 main goals (8 and 3 pillars, one pillar with 8 actions), 2 secondary goals and 1 change.
   It uses only the default areas from `control/areas.example.yaml`, so validating it in a
@@ -21,7 +21,7 @@ Commands: `npx mycelia goals …` (see [Commands](#commands)).
 
 | File | What it is | Written by |
 |---|---|---|
-| `00-inbox/<year>-goals.md` | The draft for the year, `status: draft`. In the inbox root, so it's never ingested | `mycelia goals session` (through `save-draft`), or the operator |
+| `00-inbox/<year>-goals.md` | The draft for the year, `status: draft`. In the inbox root, so it's never ingested | `mycelia goals save-draft`, run for the operator by the goals skill or `goals session`, or the operator |
 | `01-vision/<year>-goals.md` | The year's **current goals**, `status: signed-off` | `mycelia goals sign-off` only |
 | `40-archive/vision/<year>-goals-replaced-<date>.md` | A signed-off note replaced by a later sign-off on `<date>`, byte for byte as it was. Its `name:` keeps the original `<year>-goals`, an accepted exception for archived goals | `mycelia goals sign-off` |
 
@@ -117,7 +117,7 @@ goals: two cells with one id are an error.
   routine in an area note.
 - **Note to cell:** the note names its cells in frontmatter: `serves: ["2027/endurance"]`
   (`<year>/<cell id>`, one entry per cell).
-- `Cadence:` and `Notes:` are read from the note's text. A draft the goal-setting session
+- `Cadence:` and `Notes:` are read from the note's text. A draft that `save-draft`
   re-renders from its JSON doesn't carry them, so add them to the signed-off note.
 
 | Command | Does | Exit codes |
@@ -162,11 +162,13 @@ Run from the repository root, as `npx mycelia goals …`, `npm run mycelia -- go
 
 | Command | Does | Exit codes |
 |---|---|---|
+| `goals show <year>` | Prints what is saved for the year as JSON (see [below](#what-show-prints)): the draft if there is one, otherwise the signed-off goals, otherwise `none`. Changes nothing | 0 printed · 1 refused: the note has errors, is for another year or is in the wrong state · 2 usage error |
 | `goals validate <path>` | Checks one note: prints each error and warning with its location, then a summary of the goals found | 0 no errors (warnings allowed) · 1 errors · 2 usage error or unreadable file |
 | `goals session <year> [--continue]` | Checks that Claude Code is installed and logged in, then starts the goal-setting conversation. The agent can't write anything except through `save-draft` for that year (read-only commands inside the repo are allowed), which it runs after each agreed step, so stopping early keeps what was agreed. Refuses if the year already has a draft in the inbox, unless `--continue` is given, which starts from that draft and rewrites it. When the conversation ends, it validates the draft and prints the sign-off command | 0 a valid draft was written · 1 no draft, or a draft with errors · 2 can't start: bad year, Claude Code missing or logged out, a draft exists without `--continue`, or an output path isn't gitignored. Nothing was changed |
 | `goals save-draft <year> [<json>]` | Writes the draft `00-inbox/<year>-goals.md` from a structured draft, given as the one argument or on stdin (see below). Keeps the existing draft's `created` date | 0 saved · 1 refused, nothing changed: invalid JSON or shape, no goal at all, or the inbox file for the year isn't a draft · 2 usage error, or an output path isn't gitignored |
+| `goals save-draft <year> --over <code>` | The same, from JSON on stdin, but only over the draft that has that code. `--over none` is for a year with no draft yet. Then prints what `show` prints. The draft is read again just before it is written over | as above · 3 the draft isn't the one with that code, nothing changed |
 | `goals trace`, `goals links` | Cell to vault traceability, see [Traceability](#traceability-to-the-vault) | |
-| `goals sign-off <year>` | Validates the year's inbox draft, prints any warnings, and on no errors makes it the year's current goals: sets `status: signed-off`, `signed_off` and `updated` to today, and moves it to `01-vision/`. If the year already has current goals, the earlier note moves unchanged to `40-archive/vision/`, its changes entries are carried over, and one dated entry records the update | 0 signed off · 1 refused, nothing changed: no draft, errors, not a draft, or a different year in its frontmatter · 2 usage error, or an output path isn't gitignored |
+| `goals sign-off <year> [--draft <code>]` | Validates the year's inbox draft, prints any warnings, and on no errors makes it the year's current goals: sets `status: signed-off`, `signed_off` and `updated` to today, and moves it to `01-vision/`. If the year already has current goals, the earlier note moves unchanged to `40-archive/vision/`, its changes entries are carried over, and one dated entry records the update. With `--draft`, signs off only the draft that has that code, read again just before it is moved | 0 signed off · 1 refused, nothing changed: no draft, errors, not a draft, or a different year in its frontmatter · 2 usage error, or an output path isn't gitignored · 3 the draft isn't the one with that code, nothing changed |
 
 Sign-off writes in this order: the new note to a temporary file in `01-vision/`, a copy of
 the earlier note to the archive, the temporary file renamed into place, then the inbox draft
@@ -194,6 +196,37 @@ after a crash is safe.
 `pillars`, `areas`, `actions` and `secondaryGoals` may be left out or empty. Every text is
 one line. Area names are slugs, written with or without `[[ ]]`.
 
+### What `show` prints
+
+```json
+{
+  "year": 2027,
+  "state": "draft",
+  "code": "3f9a1c20b7de",
+  "mainGoals": [
+    { "centre": "Grow vegetables",
+      "pillars": [ { "name": "Planting", "areas": ["home-environment"], "actions": ["Draw a bed plan"] } ] }
+  ],
+  "secondaryGoals": [ { "text": "Learn to bake bread", "areas": [] } ],
+  "notOnChart": ["Draw a bed plan: Cadence: weekly"],
+  "replaces": { "signedOff": "2026-12-20", "notOnChart": [] },
+  "warnings": [],
+  "knownAreas": ["career", "home-environment"]
+}
+```
+
+| Field | Holds |
+|---|---|
+| `state` | `none`, `draft` or `signed-off` |
+| `code` | The first 12 characters of the SHA-256 of the whole draft note, so any edit changes it. Null unless the state is `draft` |
+| `mainGoals`, `secondaryGoals` | The goals, in the shape `save-draft` takes |
+| `notOnChart` | What the note holds beyond goals, pillars, actions and areas, in note order: a cadence, linked notes, the operator's own text and, in a draft, its changes entries. A save drops these, a sign-off keeps them. Frontmatter isn't listed |
+| `replaces` | Null unless a note is already in `01-vision/` beside the draft. What a sign-off would archive: its sign-off date, and what it holds beyond the chart. Its changes entries aren't listed, since they are carried over |
+| `warnings` | The validator's warnings, as `<where>: <message>` |
+| `knownAreas` | The names of the notes in `20-areas/` |
+
+A `<` inside a text is written as `\u003c`, which is the same JSON, so the output can be pasted into a page safely.
+
 ## Reading the goals from code
 
 Downstream features read a year's goals through the application layer, never by reading
@@ -220,4 +253,4 @@ files themselves:
   (the session), [ADR-0010](../../adr/0010-taskfile-install-only-and-the-mycelia-command.md)
   (the `mycelia` command)
 
-Origin: #36, #37
+Origin: #36, #37, #122

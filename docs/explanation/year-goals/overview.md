@@ -17,7 +17,8 @@ goal is written into an area note.
 It serves:
 
 - **The operator, before or early in each year**, who sets the year's goals in a guided
-  conversation instead of writing the structure by hand.
+  conversation, in their own Claude project or in the terminal, instead of writing the
+  structure by hand.
 - **The operator at any later point**, for whom nothing counts as the year's goals until
   they sign it off.
 - **Downstream goal-pursuit agents**, which need one dependable, machine-readable
@@ -71,7 +72,14 @@ flowchart LR
   DS["Downstream goal-pursuit features"] -->|"currentGoals(year)"| APP
 ```
 
-**The session.** The operator runs `npx mycelia goals session 2027`. The launcher checks
+**In a Claude project.** The operator talks with Claude in their own project, and the
+Mycelia plugin's `goals` skill guides it. On the machine, Claude runs only `goals show`,
+`goals save-draft --over` and `goals sign-off --draft`. It draws each main goal as a 9 × 9
+chart on one private page for the year, from what `show` printed and never from the
+conversation, so the operator signs off what they see. The steps are in
+[set the year's goals](../../how-to/set-the-years-goals.md).
+
+**In the terminal: the session.** The operator runs `npx mycelia goals session 2027`. The launcher checks
 the year and that Claude Code is installed and logged in, checks that the paths it may
 write are gitignored, and lists the existing areas. It refuses if the year already has a
 draft in the inbox, unless `--continue` is given, which starts from that draft and
@@ -81,7 +89,8 @@ actions and each pillar's areas, offering the existing areas by name. Then it as
 secondary goals.
 
 **Saving.** After each agreed step, the agent passes the whole draft so far, as
-structured JSON, to `save-draft`. That command checks the shape, renders the note and
+structured JSON, to `save-draft`. In a Claude project, a save comes after the pillars and
+after each finished pillar. That command checks the shape, renders the note and
 writes `00-inbox/<year>-goals.md` with `status: draft`. Stopping early keeps the last
 saved step. The draft sits in the inbox root, not in `00-inbox/capture/`, so the inbox
 ingester never touches it. When Claude Code exits, the launcher validates the draft and
@@ -143,13 +152,27 @@ or archived, and re-running sign-off after a crash loses nothing. An archive nam
 already taken by an identical copy is reused, and one taken by different content gets
 the next free `-2`, `-3` … suffix.
 
+### Only the draft that was shown
+
+In a Claude project, time passes between seeing a draft and acting on it, and the operator
+can edit the note by hand in between. So `show` gives each draft a code made from the whole
+note, and a save or a sign-off names the code it means. Any edit changes the code, and the
+command then refuses and changes nothing until the draft has been shown again. A save
+that would drop something the chart can't hold is the operator's choice, so `show` lists
+what that is. The terminal session works without codes, as it always has.
+
+One gap is left. The commands read the draft again just before they write, but an edit
+saved in that same moment can be lost. That is accepted for now.
+
 ### Headings and lists, not a grid
 
 A Mandala Chart is written as headings and lists (`## Main goal:`, `### Pillar:`, list
 items for actions), not as a 9 × 9 table or in YAML frontmatter. It reads as text in any
 Markdown preview, including Obsidian with no plugins, a partly filled chart looks
-natural, and extra content fits around it. The cost is that it doesn't look like the
-grid.
+natural, and extra content fits around it. The cost is that the note doesn't look like the
+grid. The grid is a page that Claude draws from the note (D28 in the
+[decisions](../solution-design/08-decisions.md)). It holds nothing of its own, so it can be
+deleted and drawn again.
 
 ### One runtime command
 
@@ -169,9 +192,10 @@ own material, whether draft, signed off or archived.
 The code lives in `src/goals/`, layered like the Notion connector, and ESLint enforces
 the direction of imports:
 
-- `domain/`: pure. The `YearGoals` model, `parse`, `validate`, the draft renderer and
-  the text-preserving edits that sign-off makes. No I/O. The known areas are passed in.
-- `application/`: the use cases (`validateNote`, `currentGoals`, `saveDraft`, `signOff`)
+- `domain/`: pure. The `YearGoals` model, `parse`, `validate`, the draft renderer,
+  the text-preserving edits that sign-off makes, and what `show` tells about a year. No I/O.
+  The known areas are passed in.
+- `application/`: the use cases (`showYear`, `validateNote`, `currentGoals`, `saveDraft`, `signOff`)
   and their ports (`VisionVault`, `AreaIndex`, `IgnoreProbe`, `Clock`, `NoteReader`).
   `VisionVault` can reach only the inbox draft, the current note and the archive.
   `NoteReader` reads the one arbitrary path `validate` is given.
@@ -191,8 +215,9 @@ Downstream features import the domain types and `currentGoals`, and add their ow
   check) and `src/lib/claude-bin.ts` (resolving `claude`). The vault's `.gitignore`, which
   keeps the content of `00-inbox/`, `01-vision/` and `40-archive/` local.
 - **External:** Node.js 22.18 or later; the `yaml` and `zod` packages already pinned by
-  ADR-0007; a logged-in Claude Code CLI for the session only. Validate and sign-off need
-  no model.
+  ADR-0007; a logged-in Claude Code CLI for the terminal session only. Show, validate and
+  sign-off need no model. Setting goals from a project needs the Mycelia plugin, and a
+  private Claude project that can reach the machine.
 - **Assumptions still held:**
   - The operator sets goals for one year at a time, before or early in that year.
   - A partly filled chart is the normal case at the first sitting.
@@ -206,10 +231,10 @@ Downstream features import the domain types and `currentGoals`, and add their ow
 - **A mistyped heading drops a goal silently.** `## Main gaol: …` is read as extra
   content. `mycelia goals validate` prints a summary of what it found, so check the
   counts.
-- **`--continue` rewrites the draft.** The agent starts from the existing draft, but
+- **A save rewrites the draft.** The agent starts from the existing draft, but
   every save renders the note from structured input. Content the structured draft can't
-  hold, such as a hand-written quarterly breakdown, is lost. Add extras after the
-  session.
+  hold, such as a hand-written quarterly breakdown, is lost. In a Claude project Claude asks first; the terminal session doesn't, so add
+  extras after it.
 - **The example assumes the default areas.** The committed example uses only the area
   slugs from `control/areas.example.yaml`. Validating it in a vault without one of those
   areas gives a warning.
@@ -229,6 +254,7 @@ Downstream features import the domain types and `currentGoals`, and add their ow
 
 ## Related
 
+- How-to: [set the year's goals from a Claude project](../../how-to/set-the-years-goals.md)
 - Reference: [year-goals note format](../../reference/year-goals/format.md),
   [template](../../reference/year-goals/template.md),
   [example](../../reference/year-goals/example-2027-goals.md),
@@ -238,4 +264,4 @@ Downstream features import the domain types and `currentGoals`, and add their ow
   (the `mycelia` command), [ADR-0007](../../adr/0007-typescript-node-runners-and-agent-provider.md)
   (TypeScript runners and the provider seam)
 
-Origin: #36
+Origin: #36, #122
